@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v9';
+const VERSION = 'kora-v10';
 const FILES = [
   './',
   'index.html',
@@ -67,6 +67,8 @@ const FILES = [
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/favicon-48.png',
 ];
 
 self.addEventListener('install', (e) => {
