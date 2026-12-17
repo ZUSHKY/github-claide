@@ -17,6 +17,13 @@ Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, p
 - **Cordes sacrées**, **planches manquantes**, **virage raté** : fin de la partie.
 - La vitesse augmente avec la distance. Le record est gardé sur le téléphone.
 
+### Direction artistique : « Estampe au crépuscule »
+
+Papier chaud, encre, laque vermillon. Le temps passe avec la distance parcourue :
+**heure dorée → crépuscule → nuit étoilée → aube**, puis ça recommence. Ciel peint, montagnes à facettes
+éclairées par le soleil et coiffées de neige, mer de nuages, îles flottantes avec pins et pagodes,
+cerfs-volants au loin, pétales dans le vent. Les lanternes de pierre et de papier s'allument quand la nuit tombe.
+
 Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
 
 ## Jouer sur son téléphone
@@ -46,11 +53,17 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `index.html`, `src/style.css` | Page unique : canvas 3D, score, menus |
 | `manifest.webmanifest`, `sw.js` | Installation sur l'écran d'accueil et mode hors ligne |
 | `src/main.js` | Boucle de jeu : course, virages, sauts, glissades, collisions, caméra, écrans. Les réglages (vitesse, saut…) sont en haut du fichier |
-| `src/world.js` | Passerelle générée à l'infini, obstacles, bobines, ciel, montagnes, tempête |
+| `src/world.js` | Passerelle générée à l'infini, obstacles, bobines, lumières des lanternes, tempête |
+| `src/atmosphere.js` | Palettes de couleurs, cycle jour/nuit, ciel peint (shader), soleil, brouillard |
+| `src/materials.js` | Textures dessinées en code et shaders : nuages, montagnes, mer de nuages, halos |
+| `src/scenery.js` | Décors (portiques, lanternes, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
 | `src/kora.js` | Le personnage : masque de papier et rubans simulés |
 | `src/input.js` | Gestes de glissement et clavier |
-| `src/palette.js` | Couleurs (papier de riz, encre, vermillon) |
-| `vendor/three.module.min.js` | [Three.js](https://threejs.org) r187 (licence MIT), inclus pour fonctionner hors ligne |
+| `src/palette.js` | Couleurs du personnage |
+| `vendor/` | [Three.js](https://threejs.org) r187 et `BufferGeometryUtils` (licence MIT), inclus pour fonctionner hors ligne |
+
+Les décors de chaque segment sont fusionnés en quelques maillages (≈ 50 appels de dessin par image),
+et la résolution baisse toute seule si le téléphone n'arrive pas à suivre.
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles).
 

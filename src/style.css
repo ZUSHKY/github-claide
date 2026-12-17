@@ -35,13 +35,14 @@ canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh;
 #hud { position: fixed; inset: 0; pointer-events: none; }
 .hud-score {
   position: absolute; top: var(--top); left: 18px;
-  font-size: 34px; font-weight: 700; letter-spacing: .02em;
-  text-shadow: 0 1px 0 rgba(255,255,255,.6);
+  font-size: 34px; font-weight: 700; letter-spacing: .02em; color: #fbf6ec;
+  text-shadow: 0 1px 2px rgba(29,26,23,.75), 0 0 10px rgba(29,26,23,.35);
 }
 .hud-score small { font-size: 16px; margin-left: 3px; opacity: .7; }
 .hud-threads {
   position: absolute; top: calc(var(--top) + 46px); left: 18px;
-  font-size: 22px; display: flex; align-items: center; gap: 8px; color: #7a5413;
+  font-size: 22px; display: flex; align-items: center; gap: 8px; color: #ffd98a;
+  text-shadow: 0 1px 2px rgba(29,26,23,.75);
 }
 .spool {
   display: inline-block; width: 16px; height: 16px; border-radius: 50%;
@@ -63,7 +64,11 @@ canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh;
 }
 #screen-title { justify-content: flex-start; padding-top: calc(var(--top) + 6vh); background: none; }
 #screen-title .btn { margin-top: auto; }
-#screen-title .help { margin-bottom: 4vh; }
+#screen-title .help {
+  margin-bottom: 4vh; padding: 8px 16px; border-radius: 14px;
+  background: rgba(251,246,236,.82); box-shadow: 0 2px 12px rgba(29,26,23,.15); opacity: 1;
+}
+#screen-title .best { color: #fbf6ec; opacity: .9; text-shadow: 0 1px 2px rgba(29,26,23,.8); margin-bottom: 2vh; }
 h1 { font-size: min(22vw, 104px); margin: 0; line-height: 1; }
 h2 { font-size: min(8vw, 36px); margin: 0 0 18px; }
 .sub { color: #9e2516; font-size: 20px; margin: 6px 0 0; letter-spacing: .1em; }

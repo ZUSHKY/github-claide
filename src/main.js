@@ -1,9 +1,10 @@
 // Kõra — boucle principale : course, virages, sauts, glissades, collisions, caméra, écrans.
 import * as THREE from 'three';
-import { C } from './palette.js';
 import { Input } from './input.js';
 import { Kora } from './kora.js';
-import { Track, Sky, Storm, W, LANES, DIRS, rightOf, yawOf } from './world.js';
+import { Atmosphere, U } from './atmosphere.js';
+import { Distant, Petals } from './scenery.js';
+import { Track, Storm, LanternLights, W, LANES, DIRS, rightOf, yawOf } from './world.js';
 
 // ---------- Réglages du gameplay ----------
 const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
@@ -18,23 +19,21 @@ const START_DIST = +(new URLSearchParams(location.search).get('depart') || 0);
 
 // ---------- Rendu ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(pixelRatio);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(C.paper);
-scene.fog = new THREE.Fog(C.paper, 30, 150);
-scene.add(new THREE.HemisphereLight(0xffffff, 0xcbb89a, 2.4));
-const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.4);
-sunLight.position.set(-1, 2, 1.2);
-scene.add(sunLight);
-const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 1400);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 2200);
 
 function resize() {
   const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w < h ? 72 : 58;
   camera.updateProjectionMatrix();
+  // Taille des halos lumineux en pixels
+  U.uPointScale.value = h * pixelRatio / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 }
 addEventListener('resize', resize);
 resize();
@@ -53,8 +52,11 @@ resize();
 
 // ---------- Monde ----------
 const input = new Input();
+const atmosphere = new Atmosphere(scene);
+const distant = new Distant(scene);
+const petals = new Petals(scene);
+const lanternLights = new LanternLights(scene);
 const track = new Track(scene);
-const sky = new Sky(scene);
 const storm = new Storm(scene);
 const kora = new Kora(scene);
 
@@ -242,7 +244,10 @@ function updateCamera(dt) {
 function updateWorld(dt, time) {
   for (const seg of track.segs) for (const it of seg.items) if (!it.taken) it.mesh.rotation.y += dt * 3;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
-  sky.update(camera);
+  atmosphere.update(time, state === 'title' ? 0 : distance, camera);
+  distant.update(camera, time);
+  petals.update(dt, time, kora.root.position);
+  lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
 
   const seg = track.segs[p.seg];
   const overGap = seg.onGap(p.s) || p.s > seg.len + W / 2;
@@ -306,6 +311,17 @@ $('btn-pause').onclick = () => pause(true);
 $('btn-resume').onclick = () => pause(false);
 document.addEventListener('visibilitychange', () => document.hidden && pause(true));
 
+// ---------- Qualité adaptative ----------
+// Si le téléphone n'arrive pas à suivre (moins de ~45 images/s), on réduit la résolution.
+let perfTime = 0, perfFrames = 0;
+function adaptQuality(dt) {
+  perfTime += dt; perfFrames++;
+  if (perfTime < 3) return;
+  const fps = perfFrames / perfTime;
+  perfTime = 0; perfFrames = 0;
+  if (fps < 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); }
+}
+
 // ---------- Boucle ----------
 reset();
 let last = performance.now();
@@ -321,9 +337,10 @@ function frame(now) {
     updateWorld(dt, time);
   }
   renderer.render(scene, camera);
+  adaptQuality(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { renderer, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

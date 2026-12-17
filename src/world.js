@@ -1,7 +1,11 @@
-// Le monde : une passerelle de bois suspendue au-dessus d'une mer de nuages,
+// Le monde : une passerelle de bois laqué suspendue au-dessus d'une mer de nuages,
 // générée à l'infini, segment par segment, avec un virage au bout de chaque segment.
 import * as THREE from 'three';
-import { C } from './palette.js';
+import { U } from './atmosphere.js';
+import { MAT } from './materials.js';
+import {
+  Batch, T, G, COL, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
+} from './scenery.js';
 
 export const W = 5.4;                 // largeur de la passerelle
 export const LANES = [-1.7, 0, 1.7];  // trois voies
@@ -12,125 +16,17 @@ export const DIRS = [
 export const rightOf = (d) => DIRS[(d + 1) % 4];
 export const yawOf = (d) => -d * Math.PI / 2;
 
-const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// ---------- Matériaux et géométries partagés ----------
-function plankTexture() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#a0714a'; g.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 600; i++) {
-    g.fillStyle = `rgba(${Math.random() < 0.5 ? '60,35,20' : '200,160,110'},${Math.random() * 0.12})`;
-    g.fillRect(Math.random() * 128, Math.random() * 256, 20 + Math.random() * 40, 1.5);
-  }
-  g.fillStyle = 'rgba(40,24,14,0.75)';
-  for (let y = 0; y < 256; y += 64) g.fillRect(0, y, 128, 4);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-const M = {
-  plank: new THREE.MeshLambertMaterial({ map: plankTexture() }),
-  woodDark: new THREE.MeshLambertMaterial({ color: C.woodDark }),
-  red: new THREE.MeshLambertMaterial({ color: C.vermilion }),
-  ink: new THREE.MeshLambertMaterial({ color: C.ink }),
-  stone: new THREE.MeshLambertMaterial({ color: C.stone, flatShading: true }),
-  glow: new THREE.MeshBasicMaterial({ color: 0xf2c46b }),
-  rope: new THREE.MeshLambertMaterial({ color: 0xd8c49a }),
-  paper: new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }),
-  gold: new THREE.MeshLambertMaterial({ color: C.gold, emissive: 0x6b4a10 }),
-  cloud: new THREE.MeshLambertMaterial({ color: C.cloud, flatShading: true }),
-};
-
-const G = {
-  box: new THREE.BoxGeometry(1, 1, 1),
-  post: new THREE.BoxGeometry(0.16, 0.8, 0.16),
-  pillar: new THREE.CylinderGeometry(0.22, 0.26, 1, 10),
-  lanternBase: new THREE.BoxGeometry(0.8, 0.22, 0.8),
-  lanternShaft: new THREE.CylinderGeometry(0.13, 0.17, 0.65, 8),
-  lanternBox: new THREE.BoxGeometry(0.55, 0.45, 0.55),
-  lanternRoof: new THREE.ConeGeometry(0.62, 0.38, 4),
-  lanternTip: new THREE.SphereGeometry(0.09, 8, 6),
-  spool: new THREE.TorusGeometry(0.26, 0.1, 8, 18),
-  spoolCore: new THREE.CylinderGeometry(0.17, 0.17, 0.22, 12),
-  shide: new THREE.PlaneGeometry(0.14, 0.5),
-  puff: new THREE.IcosahedronGeometry(1, 1),
-  rope: new THREE.TubeGeometry(
-    new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-W / 2 - 0.1, 1.55, 0), new THREE.Vector3(0, 1.15, 0), new THREE.Vector3(W / 2 + 0.1, 1.55, 0)
-    ), 16, 0.09, 6, false
-  ),
-};
-
-function box(mat, sx, sy, sz, x, y, z) {
-  const m = new THREE.Mesh(G.box, mat);
-  m.scale.set(sx, sy, sz); m.position.set(x, y, z);
-  return m;
-}
-
-// ---------- Éléments de décor et obstacles (en coordonnées locales du segment : avant = −z) ----------
-function makeTorii() {
-  const g = new THREE.Group();
-  const x = W / 2 + 0.45;
-  for (const k of [-1, 1]) {
-    const p = new THREE.Mesh(G.pillar, M.red);
-    p.scale.y = 5.2; p.position.set(k * x, 2.6 - 0.3, 0);
-    g.add(p);
-  }
-  g.add(box(M.red, W + 1.6, 0.3, 0.35, 0, 4.2, 0));      // nuki
-  g.add(box(M.ink, W + 2.8, 0.38, 0.6, 0, 5.0, 0));      // kasagi
-  g.add(box(M.red, 0.3, 0.6, 0.3, 0, 4.6, 0));
-  return g;
-}
-
-function makeLantern() {
-  const g = new THREE.Group();
-  const add = (geo, mat, y, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.y = ry; g.add(m); };
-  add(G.lanternBase, M.stone, 0.11);
-  add(G.lanternShaft, M.stone, 0.55);
-  add(G.lanternBox, M.glow, 1.1);
-  add(G.lanternRoof, M.stone, 1.5, Math.PI / 4);
-  add(G.lanternTip, M.stone, 1.72);
-  return g;
-}
-
-function makeRope() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(G.rope, M.rope));
-  for (const k of [-1, 1]) g.add(box(M.ink, 0.22, 1.9, 0.22, k * (W / 2 + 0.1), 0.95, 0));
-  for (let i = -2; i <= 2; i++) {
-    const s = new THREE.Mesh(G.shide, M.paper);
-    const x = i * 0.95;
-    s.position.set(x, 1.25 - (1 - (x / (W / 2)) ** 2) * 0.35 - 0.1, 0);
-    s.rotation.z = (i % 2 ? 0.15 : -0.15);
-    g.add(s);
-  }
-  return g;
-}
-
+// Bobine de fil doré (objet à ramasser)
+const spoolGeo = new THREE.TorusGeometry(0.26, 0.1, 8, 18);
+const spoolCore = new THREE.CylinderGeometry(0.17, 0.17, 0.22, 12);
 function makeSpool() {
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(G.spool, M.gold));
-  const core = new THREE.Mesh(G.spoolCore, M.red);
+  g.add(new THREE.Mesh(spoolGeo, MAT.gold));
+  const core = new THREE.Mesh(spoolCore, MAT.red);
   core.rotation.x = Math.PI / 2;
   g.add(core);
-  return g;
-}
-
-function makeCloud() {
-  const g = new THREE.Group();
-  const n = 3 + Math.floor(Math.random() * 3);
-  for (let i = 0; i < n; i++) {
-    const m = new THREE.Mesh(G.puff, M.cloud);
-    const s = rand(1.2, 2.6);
-    m.scale.set(s * 1.4, s * 0.8, s);
-    m.position.set(i * 1.8 - n, rand(-0.4, 0.4), rand(-0.8, 0.8));
-    g.add(m);
-  }
   return g;
 }
 
@@ -163,7 +59,6 @@ class Segment {
         const half = 1.6;
         this.obstacles.push({ type: 'gap', s, half });
         this.gaps.push([s - half, s + half]);
-        // Arc de fils au-dessus du trou
         for (let i = -2; i <= 2; i++) this._spool(s + i * 1.4, LANES[1], 1.2 + (2 - Math.abs(i)) * 0.5);
       } else if (r < 0.42 && diff > 0.06) {
         this.obstacles.push({ type: 'rope', s, half: 0.35 });
@@ -175,7 +70,6 @@ class Segment {
       }
       s += spacing();
     }
-    // Ligne de fils dans la dernière ligne droite
     if (Math.random() < 0.6) {
       const l = pick(LANES);
       for (let i = 0; i < 5; i++) this._spool(stop - 6 + i * 1.8, l, 0.9);
@@ -185,11 +79,14 @@ class Segment {
   _spool(s, lx, y) { this.items.push({ s, lx, y, taken: false, mesh: null }); }
 
   onGap(s) { return this.gaps.some(([a, b]) => s > a && s < b); }
+  _inGap(s, margin = 0.6) { return this.gaps.some(([a, b]) => s > a - margin && s < b + margin); }
 
   _build(first) {
-    const g = this.group;
+    const b = new Batch();
     const s0 = first ? -12 : W / 2, s1 = this.len + W / 2;
-    // Découpe du plancher autour des trous
+    const r0 = first ? -12 : W / 2, r1 = this.len - W / 2;   // zone des rambardes (hors carré du virage)
+
+    // Plancher découpé autour des trous
     const pieces = [];
     let a = s0;
     for (const [ga, gb] of [...this.gaps].sort((x, y) => x[0] - y[0])) { pieces.push([a, ga]); a = gb; }
@@ -199,67 +96,77 @@ class Segment {
       const L = p1 - p0, mid = -(p0 + p1) / 2;
       const top = new THREE.PlaneGeometry(W, L);
       const uv = top.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 2.2);
-      const floor = new THREE.Mesh(top, M.plank);
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.set(0, 0, mid);
-      g.add(floor);
-      g.add(box(M.woodDark, W - 0.2, 0.5, L, 0, -0.26, mid));        // épaisseur
-      g.add(box(M.ink, 0.35, 0.35, L, -W / 2 + 0.6, -0.65, mid));    // poutres
-      g.add(box(M.ink, 0.35, 0.35, L, W / 2 - 0.6, -0.65, mid));
-      // Bordures vermillon (pas dans le carré du virage)
-      const r0 = Math.max(p0, first ? -12 : W / 2), r1 = Math.min(p1, this.len - W / 2);
-      if (r1 > r0) {
+      for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 3.2);
+      b.add('floor', top, T(0, 0, mid, 0, 1, 1, 1, -Math.PI / 2));
+      top.dispose();
+      b.add('decor', G.box, T(0, -0.28, mid, 0, W - 0.1, 0.5, L), COL.woodDark);
+      for (const k of [-1, 1]) {
+        b.add('decor', G.box, T(k * (W / 2 - 0.02), -0.18, mid, 0, 0.2, 0.42, L), COL.lacquer);   // bord laqué
+        b.add('decor', G.box, T(k * (W / 2 - 0.7), -0.7, mid, 0, 0.4, 0.4, L), COL.ink);          // poutres
+      }
+      // Rambardes
+      const q0 = Math.max(p0, r0), q1 = Math.min(p1, r1);
+      if (q1 - q0 > 0.5) {
         for (const k of [-1, 1]) {
-          g.add(box(M.red, 0.18, 0.16, r1 - r0, k * (W / 2 - 0.05), 0.08, -(r0 + r1) / 2));
-          g.add(box(M.red, 0.12, 0.1, r1 - r0, k * (W / 2 - 0.05), 0.78, -(r0 + r1) / 2));
+          const x = k * (W / 2 - 0.05), m = -(q0 + q1) / 2;
+          b.add('decor', G.box, T(x, 0.12, m, 0, 0.16, 0.12, q1 - q0), COL.lacquer);
+          b.add('decor', G.box, T(x, 0.82, m, 0, 0.14, 0.1, q1 - q0), COL.lacquer);
+          for (let s = q0; s <= q1; s += 2.5) {
+            b.add('decor', G.box, T(x, 0.45, -s, 0, 0.16, 0.9, 0.16), COL.ink);
+            b.add('decor', G.ball, T(x, 0.97, -s, 0, 0.17, 0.2, 0.17), COL.gold);
+          }
         }
-        const count = Math.floor((r1 - r0) / 2.5) + 1;
-        const inst = new THREE.InstancedMesh(G.post, M.ink, count * 2);
-        const m4 = new THREE.Matrix4();
-        let n = 0;
-        for (let i = 0; i < count; i++) {
-          const s = r0 + i * 2.5;
-          for (const k of [-1, 1]) inst.setMatrixAt(n++, m4.makeTranslation(k * (W / 2 - 0.05), 0.4, -s));
-        }
-        inst.count = n;
-        g.add(inst);
-        this.instanced = (this.instanced || []).concat(inst);
       }
     }
 
-    // Portique à l'entrée du segment
-    const t = makeTorii();
-    t.position.z = -(first ? 8 : W / 2 + 3);
-    g.add(t);
-
-    for (const o of this.obstacles) {
-      let m;
-      if (o.type === 'lantern') { m = makeLantern(); m.position.set(LANES[o.lane], 0, -o.s); }
-      else if (o.type === 'rope') { m = makeRope(); m.position.z = -o.s; }
-      if (m) g.add(m);
+    // Piliers qui plongent dans les nuages (style temple à flanc de falaise)
+    for (let s = r0 + 6; s < this.len; s += 18) {
+      if (this._inGap(s, 1.5)) continue;
+      for (const k of [-1, 1]) b.add('decor', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), COL.woodDark);
+      for (const y of [-5, -15, -27]) b.add('decor', G.box, T(0, y, -s, 0, W - 0.4, 0.45, 0.5), COL.wood);
     }
+
+    // Lanternes de papier le long des rambardes
+    let side = Math.random() < 0.5 ? -1 : 1;
+    for (let s = r0 + 7; s < r1 - 2; s += 11) {
+      if (this._inGap(s)) continue;
+      chochin(b, T(side * (W / 2 + 0.15), 0, -s), side);
+      side = -side;
+    }
+
+    // Portique à l'entrée
+    torii(b, T(0, 0, -(first ? 8 : W / 2 + 3)), W);
+
+    // Obstacles
+    for (const o of this.obstacles) {
+      if (o.type === 'lantern') stoneLantern(b, T(LANES[o.lane], 0, -o.s));
+      else if (o.type === 'rope') sacredRope(b, T(0, 0, -o.s), W);
+    }
+
+    // Îles flottantes et nuages de part et d'autre
+    for (let s = rand(0, 20); s < this.len; s += rand(22, 40)) {
+      const k = Math.random() < 0.5 ? -1 : 1;
+      island(b, T(k * rand(21, 48), rand(-12, 2), -s, rand(0, 6)), rand(3, 8));
+    }
+    for (let i = 0; i < Math.ceil(this.len / 18); i++) {
+      const k = Math.random() < 0.5 ? -1 : 1;
+      cloudPuff(b, T(k * rand(8, 30), rand(-14, -4), -rand(0, this.len), rand(0, 3)), rand(0.8, 1.6));
+    }
+
+    this.meshes = b.build(this.group);
+    this.group.updateMatrixWorld(true);
+    this.lights = b.lights.map((v) => v.applyMatrix4(this.group.matrixWorld));
+
     for (const it of this.items) {
       it.mesh = makeSpool();
       it.mesh.position.set(it.lx, it.y, -it.s);
-      g.add(it.mesh);
-    }
-    // Nuages flottants sous et à côté de la passerelle
-    for (let i = 0; i < Math.ceil(this.len / 22); i++) {
-      const c = makeCloud();
-      const side = Math.random() < 0.5 ? -1 : 1;
-      c.position.set(side * rand(9, 26), rand(-9, -3), -rand(0, this.len));
-      c.rotation.y = rand(0, Math.PI);
-      g.add(c);
+      this.group.add(it.mesh);
     }
   }
 
   dispose() {
     this.group.removeFromParent();
-    this.group.traverse((o) => {
-      if (o.isMesh && o.geometry.type === 'PlaneGeometry' && o.material === M.plank) o.geometry.dispose();
-    });
-    (this.instanced || []).forEach((i) => i.dispose());
+    this.meshes.forEach((m) => m.geometry.dispose());
   }
 }
 
@@ -307,49 +214,29 @@ export class Track {
   }
 }
 
-// ---------- Ciel : soleil et montagnes à l'encre, qui suivent la caméra ----------
-export class Sky {
-  constructor(scene) {
-    this.group = new THREE.Group();
-    scene.add(this.group);
-    this.sun = new THREE.Mesh(
-      new THREE.CircleGeometry(38, 48),
-      new THREE.MeshBasicMaterial({ color: C.vermilion, fog: false })
-    );
-    this.sun.position.set(-160, 90, -420);
-    this.group.add(this.sun);
-
-    const tiers = [
-      { r: 520, color: 0xd9ccb4, n: 22, h: [90, 170] },
-      { r: 440, color: 0xb9ab95, n: 18, h: [70, 140] },
-      { r: 370, color: 0x6d655b, n: 16, h: [50, 110] },
-    ];
-    const cone = new THREE.ConeGeometry(1, 1, 5);
-    for (const t of tiers) {
-      const mat = new THREE.MeshBasicMaterial({ color: t.color, fog: false });
-      for (let i = 0; i < t.n; i++) {
-        const a = (i / t.n) * Math.PI * 2 + rand(-0.1, 0.1);
-        const h = rand(...t.h), w = h * rand(0.7, 1.1);
-        const m = new THREE.Mesh(cone, mat);
-        m.scale.set(w, h, w);
-        m.position.set(Math.cos(a) * t.r, h / 2 - 60, Math.sin(a) * t.r);
-        m.rotation.y = rand(0, Math.PI);
-        this.group.add(m);
-      }
-    }
-    // Mer de nuages
-    const sea = new THREE.Mesh(
-      new THREE.CircleGeometry(700, 32),
-      new THREE.MeshBasicMaterial({ color: C.cloud, fog: false })
-    );
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = -40;
-    this.group.add(sea);
+// ---------- Lumières des lanternes ----------
+// Quelques vraies lumières (coûteuses) sont déplacées vers les lanternes les plus proches de Kõra ;
+// toutes les autres brillent grâce aux halos et aux flaques de lumière (gratuits).
+export class LanternLights {
+  constructor(scene, n = 4) {
+    this.lights = Array.from({ length: n }, () => {
+      const l = new THREE.PointLight(0xff9a48, 0, 9, 1.6);
+      scene.add(l);
+      return l;
+    });
   }
 
-  update(camera) {
-    this.group.position.set(camera.position.x, 0, camera.position.z);
-    this.sun.lookAt(camera.position);
+  update(track, focus) {
+    const cands = [];
+    for (const seg of track.segs) for (const v of seg.lights) {
+      const d = v.distanceToSquared(focus);
+      if (d < 900) cands.push([d, v]);
+    }
+    cands.sort((a, b) => a[0] - b[0]);
+    this.lights.forEach((l, i) => {
+      const c = cands[i];
+      if (c) { l.position.copy(c[1]); l.intensity = 5 * U.uGlow.value; } else l.intensity = 0;
+    });
   }
 }
 
@@ -357,18 +244,18 @@ export class Sky {
 export class Storm {
   constructor(scene) {
     this.group = new THREE.Group();
-    const mat = new THREE.MeshLambertMaterial({ color: C.storm, flatShading: true });
+    const mat = new THREE.MeshLambertMaterial({ color: 0x2a2430, flatShading: true });
     this.puffs = [];
-    for (let i = 0; i < 14; i++) {
-      const m = new THREE.Mesh(G.puff, mat);
-      const s = rand(0.9, 1.9);
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(G.blob, mat);
+      const s = rand(0.9, 2.0);
       m.scale.setScalar(s);
-      m.position.set(rand(-3.5, 3.5), rand(0.5, 3.8), rand(0, 2.5));
+      m.position.set(rand(-3.8, 3.8), rand(0.5, 4.2), rand(0, 2.5));
       m.userData = { base: m.position.clone(), ph: rand(0, 6) };
       this.group.add(m);
       this.puffs.push(m);
     }
-    this.light = new THREE.PointLight(0xfff3d0, 0, 18);
+    this.light = new THREE.PointLight(0xd8e4ff, 0, 22);
     this.light.position.set(0, 3, 1);
     this.group.add(this.light);
     scene.add(this.group);
@@ -382,7 +269,6 @@ export class Storm {
       const { base, ph } = p.userData;
       p.position.set(base.x + Math.sin(time * 2 + ph) * 0.3, base.y + Math.sin(time * 3 + ph) * 0.25, base.z);
     }
-    // Éclairs
-    this.light.intensity = Math.random() < 0.04 ? 60 : this.light.intensity * 0.8;
+    this.light.intensity = Math.random() < 0.04 ? 80 : this.light.intensity * 0.8;
   }
 }
