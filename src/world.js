@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { U } from './atmosphere.js';
 import { MAT } from './materials.js';
 import {
-  Batch, T, G, COL, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
+  Batch, T, G, COL, THEMES, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
 } from './scenery.js';
+
+export const SKY_RISE = 26;   // hauteur gagnée par l'escalier vers le monde des nuages
 
 export const W = 5.4;                 // largeur de la passerelle
 export const LANES = [-1.7, 0, 1.7];  // trois voies
@@ -32,22 +34,36 @@ function makeSpool() {
 
 // ---------- Segment ----------
 class Segment {
-  constructor(start, dir, len, turn, difficulty, first) {
+  // kind : 'normal' ou 'stairs' ; theme : 'temple' ou 'cloud'
+  constructor(start, dir, len, turn, difficulty, first, kind = 'normal', theme = 'temple') {
     this.start = start.clone();
     this.dir = dir;
     this.len = len;
-    this.turn = turn;           // +1 : virage à droite au bout, −1 : à gauche
+    this.turn = turn;           // +1 : virage à droite au bout, −1 : à gauche, 0 : tout droit
+    this.kind = kind;
+    this.theme = theme;
+    this.th = THEMES[theme];
+    this.rise = kind === 'stairs' ? SKY_RISE : 0;
     this.obstacles = [];        // { type, s, lane?, half, hit }
     this.items = [];            // { s, lx, y, mesh, taken }
     this.gaps = [];             // [s0, s1]
     this.group = new THREE.Group();
     this.group.position.copy(start);
     this.group.rotation.y = yawOf(dir);
-    this._populate(difficulty, first);
-    this._build(first);
+    if (kind === 'stairs') this._buildStairs();
+    else { this._populate(difficulty, first); this._build(first); }
   }
 
-  end() { return this.start.clone().addScaledVector(DIRS[this.dir], this.len); }
+  end() { return this.start.clone().addScaledVector(DIRS[this.dir], this.len).setY(this.start.y + this.rise); }
+
+  // Hauteur du sol à l'abscisse s (l'escalier monte entre W/2 et len).
+  groundAt(s) {
+    if (!this.rise) return this.start.y;
+    return this.start.y + this.rise * Math.min(1, Math.max(0, (s - W / 2) / (this.len - W / 2)));
+  }
+
+  // Avancement dans l'escalier (0 → 1)
+  stairsProgress(s) { return Math.min(1, Math.max(0, (s - W / 2) / (this.len - W / 2))); }
 
   _populate(diff, first) {
     let s = first ? 45 : 22;
@@ -82,9 +98,10 @@ class Segment {
   _inGap(s, margin = 0.6) { return this.gaps.some(([a, b]) => s > a - margin && s < b + margin); }
 
   _build(first) {
-    const b = new Batch();
+    const b = new Batch(), th = this.th;
     const s0 = first ? -12 : W / 2, s1 = this.len + W / 2;
-    const r0 = first ? -12 : W / 2, r1 = this.len - W / 2;   // zone des rambardes (hors carré du virage)
+    // Zone des rambardes : hors du carré du virage (sauf si la piste continue tout droit)
+    const r0 = first ? -12 : W / 2, r1 = this.turn === 0 ? s1 : this.len - W / 2;
 
     // Plancher découpé autour des trous
     const pieces = [];
@@ -97,71 +114,121 @@ class Segment {
       const top = new THREE.PlaneGeometry(W, L);
       const uv = top.attributes.uv;
       for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * L / 3.2);
-      b.add('floor', top, T(0, 0, mid, 0, 1, 1, 1, -Math.PI / 2));
+      b.add(th.floor, top, T(0, 0, mid, 0, 1, 1, 1, -Math.PI / 2));
       top.dispose();
-      b.add('decor', G.box, T(0, -0.28, mid, 0, W - 0.1, 0.5, L), COL.woodDark);
+      b.add('decor', G.box, T(0, -0.28, mid, 0, W - 0.1, 0.5, L), th.body);
       for (const k of [-1, 1]) {
-        b.add('decor', G.box, T(k * (W / 2 - 0.02), -0.18, mid, 0, 0.2, 0.42, L), COL.lacquer);   // bord laqué
-        b.add('decor', G.box, T(k * (W / 2 - 0.7), -0.7, mid, 0, 0.4, 0.4, L), COL.ink);          // poutres
+        b.add('decor', G.box, T(k * (W / 2 - 0.02), -0.18, mid, 0, 0.2, 0.42, L), th.edge);   // bord
+        b.add('decor', G.box, T(k * (W / 2 - 0.7), -0.7, mid, 0, 0.4, 0.4, L), th.beam);      // poutres
       }
       // Rambardes
       const q0 = Math.max(p0, r0), q1 = Math.min(p1, r1);
       if (q1 - q0 > 0.5) {
         for (const k of [-1, 1]) {
           const x = k * (W / 2 - 0.05), m = -(q0 + q1) / 2;
-          b.add('decor', G.box, T(x, 0.12, m, 0, 0.16, 0.12, q1 - q0), COL.lacquer);
-          b.add('decor', G.box, T(x, 0.82, m, 0, 0.14, 0.1, q1 - q0), COL.lacquer);
+          b.add('decor', G.box, T(x, 0.12, m, 0, 0.16, 0.12, q1 - q0), th.rail);
+          b.add('decor', G.box, T(x, 0.82, m, 0, 0.14, 0.1, q1 - q0), th.rail);
           for (let s = q0; s <= q1; s += 2.5) {
-            b.add('decor', G.box, T(x, 0.45, -s, 0, 0.16, 0.9, 0.16), COL.ink);
-            b.add('decor', G.ball, T(x, 0.97, -s, 0, 0.17, 0.2, 0.17), COL.gold);
+            b.add('decor', G.box, T(x, 0.45, -s, 0, 0.16, 0.9, 0.16), th.post);
+            b.add('decor', G.ball, T(x, 0.97, -s, 0, 0.17, 0.2, 0.17), th.cap);
           }
         }
       }
     }
 
-    // Piliers qui plongent dans les nuages (style temple à flanc de falaise)
-    for (let s = r0 + 6; s < this.len; s += 18) {
-      if (this._inGap(s, 1.5)) continue;
-      for (const k of [-1, 1]) b.add('decor', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), COL.woodDark);
-      for (const y of [-5, -15, -27]) b.add('decor', G.box, T(0, y, -s, 0, W - 0.4, 0.45, 0.5), COL.wood);
+    if (th.pillars) {
+      // Piliers qui plongent dans les nuages (style temple à flanc de falaise)
+      for (let s = r0 + 6; s < this.len; s += 18) {
+        if (this._inGap(s, 1.5)) continue;
+        for (const k of [-1, 1]) b.add('decor', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), COL.woodDark);
+        for (const y of [-5, -15, -27]) b.add('decor', G.box, T(0, y, -s, 0, W - 0.4, 0.45, 0.5), COL.wood);
+      }
+    } else {
+      // Monde des nuages : la passerelle repose sur un lit de nuages
+      for (let s = s0 + 2; s < s1; s += 5) {
+        if (this._inGap(s, 1)) continue;
+        cloudPuff(b, T(rand(-0.8, 0.8), -3.4, -s, rand(0, 3)), 0.9, G.blob);
+      }
     }
 
     // Lanternes de papier le long des rambardes
     let side = Math.random() < 0.5 ? -1 : 1;
     for (let s = r0 + 7; s < r1 - 2; s += 11) {
       if (this._inGap(s)) continue;
-      chochin(b, T(side * (W / 2 + 0.15), 0, -s), side);
+      chochin(b, T(side * (W / 2 + 0.15), 0, -s), side, th);
       side = -side;
     }
 
     // Portique à l'entrée
-    torii(b, T(0, 0, -(first ? 8 : W / 2 + 3)), W);
+    torii(b, T(0, 0, -(first ? 8 : W / 2 + 3)), W, th);
 
     // Obstacles
     for (const o of this.obstacles) {
-      if (o.type === 'lantern') stoneLantern(b, T(LANES[o.lane], 0, -o.s));
-      else if (o.type === 'rope') sacredRope(b, T(0, 0, -o.s), W);
+      if (o.type === 'lantern') stoneLantern(b, T(LANES[o.lane], 0, -o.s), th);
+      else if (o.type === 'rope') sacredRope(b, T(0, 0, -o.s), W, th);
     }
 
     // Îles flottantes et nuages de part et d'autre
     for (let s = rand(0, 20); s < this.len; s += rand(22, 40)) {
       const k = Math.random() < 0.5 ? -1 : 1;
-      island(b, T(k * rand(21, 48), rand(-12, 2), -s, rand(0, 6)), rand(3, 8));
+      island(b, T(k * rand(21, 48), rand(-12, 2), -s, rand(0, 6)), rand(3, 8), th);
     }
     for (let i = 0; i < Math.ceil(this.len / 18); i++) {
       const k = Math.random() < 0.5 ? -1 : 1;
       cloudPuff(b, T(k * rand(8, 30), rand(-14, -4), -rand(0, this.len), rand(0, 3)), rand(0.8, 1.6));
     }
 
-    this.meshes = b.build(this.group);
-    this.group.updateMatrixWorld(true);
-    this.lights = b.lights.map((v) => v.applyMatrix4(this.group.matrixWorld));
-
+    this._finish(b);
     for (const it of this.items) {
       it.mesh = makeSpool();
       it.mesh.position.set(it.lx, it.y, -it.s);
       this.group.add(it.mesh);
     }
+  }
+
+  _finish(b) {
+    this.meshes = b.build(this.group);
+    this.group.updateMatrixWorld(true);
+    this.lights = b.lights.map((v) => v.applyMatrix4(this.group.matrixWorld));
+  }
+
+  // Le grand escalier vers le monde des nuages, sous un tunnel de portiques
+  // qui passent du vermillon à l'or. Pas d'obstacle : Kõra monte tout seul.
+  _buildStairs() {
+    const b = new Batch(), len = this.len, rise = this.rise;
+    const a0 = W / 2, run = len - a0;
+    const n = Math.round(rise / 0.45), d = run / n;
+    const stoneA = new THREE.Color(0xb9b2a6), stoneB = new THREE.Color(0xf4efe8);
+    for (let i = 0; i < n; i++) {
+      const top = rise * i / n, s = a0 + (i + 0.5) * d;
+      b.add('decor', G.box, T(0, top - 0.6, -s, 0, W, 1.2, d + 0.02), stoneA.clone().lerp(stoneB, i / n).getHex());
+    }
+    // Murets inclinés
+    const slope = Math.atan2(rise, run), L = Math.hypot(rise, run);
+    for (const k of [-1, 1]) b.add('decor', G.box, T(k * (W / 2 + 0.2), rise / 2 + 0.2, -(a0 + run / 2), 0, 0.5, 0.9, L, slope), 0xcfc6b8);
+    // Palier en haut
+    const top = new THREE.PlaneGeometry(W, W / 2 + 0.5);
+    b.add('floorCloud', top, T(0, rise, -(len + W / 4 - 0.25), 0, 1, 1, 1, -Math.PI / 2));
+    top.dispose();
+    b.add('decor', G.box, T(0, rise - 0.6, -(len + W / 4), 0, W, 1.2, W / 2 + 0.6), 0xf4efe8);
+    // Tunnel de portiques
+    const red = new THREE.Color(COL.lacquer), gold = new THREE.Color(0xe0b04a);
+    for (let s = a0 + 1; s < len - 1; s += 3.4) {
+      const k = (s - a0) / run;
+      const th = { ...THEMES.temple, toriiMain: red.clone().lerp(gold, k).getHex(), toriiTop: k > 0.6 ? 0xfbf7ef : COL.ink };
+      // Portiques plus hauts que d'habitude : la caméra passe dessous
+      torii(b, T(0, this.groundAt(s) - this.start.y, -s, 0, 1.3, 2.0, 1), W, th);
+    }
+    // Lanternes le long de l'escalier, et nuages de plus en plus denses vers le haut
+    for (let s = a0 + 3; s < len; s += 7) {
+      const y = this.groundAt(s) - this.start.y;
+      for (const k of [-1, 1]) stoneLantern(b, T(k * (W / 2 + 1.3), y, -s), s / len > 0.5 ? THEMES.cloud : THEMES.temple, k === 1);
+    }
+    for (let i = 0; i < 16; i++) {
+      const s = rand(len * 0.3, len + 4), k = Math.random() < 0.5 ? -1 : 1;
+      cloudPuff(b, T(k * rand(4, 14), this.groundAt(s) - this.start.y + rand(-6, 2), -s), rand(0.9, 1.8), G.blob);
+    }
+    this._finish(b);
   }
 
   dispose() {
@@ -177,11 +244,16 @@ export class Track {
     this.segs = [];
   }
 
-  reset(diff = 0) {
+  // startDist : distance au départ ; skyAt : distance où l'escalier vers les nuages commence.
+  reset(diff = 0, startDist = 0, skyAt = Infinity) {
     this.segs.forEach((s) => s.dispose());
     this.segs = [];
     this.history = [];
-    this._add(new THREE.Vector3(0, 0, 0), 0, diff, true);
+    this.skyAt = skyAt;
+    this.theme = startDist > skyAt ? 'cloud' : 'temple';
+    this.stairsNext = false;
+    this.cum = startDist - 2;   // distance parcourue au début du prochain segment
+    this._add(new THREE.Vector3(0, this.theme === 'cloud' ? SKY_RISE : 0, 0), 0, diff, true);
     this.ensure(0, diff);
   }
 
@@ -195,8 +267,18 @@ export class Track {
   }
 
   _add(start, dir, diff, first = false) {
-    const len = first ? 90 : rand(55, 85);
-    const seg = new Segment(start, dir, len, this._nextTurn(), diff, first);
+    let len = first ? 90 : rand(55, 85), turn, kind = 'normal', theme = this.theme;
+    if (this.stairsNext) {
+      // L'escalier, tout droit, puis on reste dans le monde des nuages
+      kind = 'stairs'; len = 36; turn = 0; theme = 'stairs';
+      this.stairsNext = false; this.theme = 'cloud';
+    } else if (this.theme === 'temple' && this.cum + len >= this.skyAt) {
+      // Ce segment s'arrête pile au point de départ de l'escalier et continue tout droit.
+      len = Math.max(first ? 90 : 34, this.skyAt - this.cum);
+      turn = 0; this.stairsNext = true;
+    } else turn = this._nextTurn();
+    const seg = new Segment(start, dir, len, turn, diff, first, kind, theme === 'stairs' ? 'temple' : theme);
+    this.cum += len;
     this.segs.push(seg);
     this.scene.add(seg.group);
     return seg;
@@ -263,7 +345,7 @@ export class Storm {
 
   update(dt, time, pos, yaw, dist) {
     // Derrière le joueur : l'avant vaut (−sin yaw, 0, −cos yaw).
-    this.group.position.set(pos.x + Math.sin(yaw) * dist, 0, pos.z + Math.cos(yaw) * dist);
+    this.group.position.set(pos.x + Math.sin(yaw) * dist, this.groundY || 0, pos.z + Math.cos(yaw) * dist);
     this.group.rotation.y = yaw;
     for (const p of this.puffs) {
       const { base, ph } = p.userData;

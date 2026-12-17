@@ -23,6 +23,22 @@ Papier chaud, encre, laque vermillon. Le temps passe avec la distance parcourue 
 **heure dorée → crépuscule → nuit étoilée → aube**, puis ça recommence. Ciel peint, montagnes à facettes
 éclairées par le soleil et coiffées de neige, mer de nuages, îles flottantes avec pins et pagodes,
 cerfs-volants au loin, pétales dans le vent. Les lanternes de pierre et de papier s'allument quand la nuit tombe.
+Un arbre sur trois est un cerisier en fleurs. Des vols d'oiseaux et de grues traversent le ciel, et de temps en temps
+**un grand dragon coloré** passe devant le joueur… de quoi le distraire.
+
+### Le monde des nuages
+
+À un moment tiré au hasard **entre 950 et 1 020 m**, la passerelle débouche sur un grand escalier
+sous un tunnel de portiques (du vermillon à l'or). Kõra le monte tout seul pendant environ 2 secondes,
+traverse un voile de nuages, et arrive dans le **monde céleste** : passerelle de marbre et d'or posée sur les nuages,
+lanternes de jade, lanternes de papier flottantes, îles de nuages fleuries, arc-en-ciel.
+
+### Son
+
+Musique et bruitages **entièrement synthétisés en code** (aucun fichier audio) : koto sur une gamme pentatonique
+japonaise, nappe, flûte, taiko dont l'intensité suit la vitesse ; gamme plus lumineuse et carillons dans le monde
+des nuages. Clochette qui monte d'une note quand on enchaîne les bobines. Bouton 🔊 pour couper le son.
+Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
 
 Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
 
@@ -59,13 +75,17 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/scenery.js` | Décors (portiques, lanternes, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
 | `src/kora.js` | Le personnage : masque de papier et rubans simulés |
 | `src/input.js` | Gestes de glissement et clavier |
+| `src/fauna.js` | Oiseaux, grues et dragon |
+| `src/fx.js` | Étincelles des bobines |
+| `src/audio.js` | Musique générative et bruitages (Web Audio) |
 | `src/palette.js` | Couleurs du personnage |
 | `vendor/` | [Three.js](https://threejs.org) r187 et `BufferGeometryUtils` (licence MIT), inclus pour fonctionner hors ligne |
 
 Les décors de chaque segment sont fusionnés en quelques maillages (≈ 50 appels de dessin par image),
 et la résolution baisse toute seule si le téléphone n'arrive pas à suivre.
 
-Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles).
+Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
+directement dans le monde des nuages). `?depart=900` permet de voir l'escalier arriver très vite.
 
 Après une modification, augmenter `VERSION` dans `sw.js` pour que les joueurs reçoivent la mise à jour.
 

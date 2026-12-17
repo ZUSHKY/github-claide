@@ -44,6 +44,31 @@ const plankTex = canvasTex(256, 512, (g, w, h) => {
   g.fillStyle = ao; g.fillRect(0, 0, w, h);
 }, true);
 
+// Marbre nacré incrusté d'or, motif de vagues japonaises (seigaiha), pour le monde des nuages.
+const cloudFloorTex = canvasTex(256, 512, (g, w, h) => {
+  g.fillStyle = '#f7f1ea'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 400; i++) {
+    g.fillStyle = `rgba(${Math.random() < .5 ? '200,190,215' : '255,255,255'},${Math.random() * .25})`;
+    g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 2 + Math.random() * 10, 0, 7); g.fill();
+  }
+  const r = 32;
+  for (let row = -1; row < h / (r / 2) + 2; row++) {
+    for (let x = (row % 2) * r - r; x < w + r; x += r * 2) {
+      const y = row * r / 2;
+      for (let k = 4; k >= 1; k--) {
+        g.beginPath(); g.arc(x, y, r * k / 4, Math.PI, 0);
+        g.fillStyle = k % 2 ? 'rgba(247,241,234,1)' : 'rgba(236,228,238,1)';
+        g.fill();
+        g.strokeStyle = 'rgba(205,165,80,.55)'; g.lineWidth = 1.6; g.stroke();
+      }
+    }
+  }
+  const edge = g.createLinearGradient(0, 0, w, 0);
+  edge.addColorStop(0, 'rgba(210,170,80,.9)'); edge.addColorStop(.04, 'rgba(210,170,80,0)');
+  edge.addColorStop(.96, 'rgba(210,170,80,0)'); edge.addColorStop(1, 'rgba(210,170,80,.9)');
+  g.fillStyle = edge; g.fillRect(0, 0, w, h);
+}, true);
+
 const radialTex = canvasTex(128, 128, (g) => {
   const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.35, 'rgba(255,255,255,.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
@@ -64,6 +89,7 @@ export const kiteTex = canvasTex(128, 160, (g) => {
 // ---------- Matériaux simples ----------
 export const MAT = {
   floor: new THREE.MeshLambertMaterial({ map: plankTex }),
+  floorCloud: new THREE.MeshLambertMaterial({ map: cloudFloorTex }),
   decor: new THREE.MeshLambertMaterial({ vertexColors: true }),
   emissive: new THREE.MeshBasicMaterial({ vertexColors: true }),
   pool: new THREE.MeshBasicMaterial({
@@ -139,7 +165,7 @@ export const cloudMat = new THREE.ShaderMaterial({
 export const mountainMat = new THREE.ShaderMaterial({
   uniforms: {
     uSunDir: U.uSunDir, uMLit: U.uMLit, uMShade: U.uMShade, uMSnow: U.uMSnow,
-    uFog: U.uFog, uSunGlow: U.uSunGlow,
+    uFog: U.uFog, uSunGlow: U.uSunGlow, uSeaY: U.uSeaY,
   },
   vertexShader: /* glsl */`
     varying vec3 vW;
@@ -149,6 +175,7 @@ export const mountainMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     uniform vec3 uSunDir, uMLit, uMShade, uMSnow, uFog, uSunGlow;
+    uniform float uSeaY;
     varying vec3 vW;
     ${NOISE_GLSL}
     void main() {
@@ -166,7 +193,7 @@ export const mountainMat = new THREE.ShaderMaterial({
       // Perspective atmosphérique + brume au pied
       vec3 rel = vW - cameraPosition;
       float haze = smoothstep(180., 900., length(rel.xz)) * .85;
-      float mist = 1. - smoothstep(-48., 18., vW.y);
+      float mist = 1. - smoothstep(uSeaY - 14., uSeaY + 52., vW.y);
       c = mix(c, uFog, clamp(haze + mist, 0., 1.));
       gl_FragColor = vec4(c, 1.);
       #include <colorspace_fragment>
@@ -196,6 +223,34 @@ export const seaMat = new THREE.ShaderMaterial({
       c += uSunGlow * pow(sd, 10.) * .45 * smoothstep(.4, .8, m);
       c = mix(c, uFog, smoothstep(60., 850., length(vW.xz - cameraPosition.xz)) * .92);
       gl_FragColor = vec4(c, 1.);
+      #include <colorspace_fragment>
+    }`,
+});
+
+// Étincelles (ramassage des bobines) : mêmes halos, intensité indépendante de l'heure.
+export const sparkMat = glowMat.clone();
+sparkMat.uniforms.uPointScale = U.uPointScale;
+sparkMat.uniforms.uTime = U.uTime;
+sparkMat.uniforms.uGlow = { value: 1.3 };
+
+// Arc-en-ciel du monde des nuages
+export const rainbowMat = new THREE.ShaderMaterial({
+  uniforms: { uWorld: U.uWorld, uNight: U.uNight },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: /* glsl */`
+    uniform float uWorld, uNight;
+    varying vec2 vUv;
+    vec3 hue(float h) { return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
+    void main() {
+      float v = vUv.y;                       // tour du tube : 0 → 1
+      float band = smoothstep(.0, .5, v) * smoothstep(1., .5, v);
+      float ends = smoothstep(0., .12, vUv.x) * smoothstep(1., .88, vUv.x);
+      vec3 c = mix(vec3(1.), hue(v * .8), .55);
+      float a = band * ends * uWorld * (1. - uNight * .8) * .38;
+      gl_FragColor = vec4(c, a);
       #include <colorspace_fragment>
     }`,
 });
