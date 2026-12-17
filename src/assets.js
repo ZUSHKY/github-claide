@@ -8,6 +8,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 // nom → fichier. Les crédits et licences sont listés dans assets/CREDITS.md.
 export const MODEL_FILES = {
   fox: 'assets/models/fox.glb',
+  boulder: 'assets/models/boulder.glb',
+  rock: 'assets/models/rock.glb',
 };
 
 export const models = {};   // nom → gltf chargé (scene, animations)
@@ -40,7 +42,15 @@ export function staticParts(name) {
   const parts = [];
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
-    const geometry = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(norm, o.matrixWorld));
+    // Les attributs compressés (meshopt : entiers normalisés) sont convertis en flottants avant transformation.
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(o.geometry.attributes)) {
+      const arr = new Float32Array(a.count * a.itemSize);
+      for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) arr[i * a.itemSize + k] = a.getComponent(i, k);
+      geometry.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    if (o.geometry.index) geometry.setIndex(Array.from(o.geometry.index.array));
+    geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(norm, o.matrixWorld));
     parts.push({ geometry, material: o.material });
   });
   gltf.parts = parts;

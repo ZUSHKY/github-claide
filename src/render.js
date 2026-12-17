@@ -145,7 +145,26 @@ export class Renderer {
     this.bloom.intensity = 1.0 + night * 0.9;
   }
 
+  // Reflets du ciel sur les matériaux PBR : on « photographie » le ciel peint dans une carte
+  // d'environnement filtrée (PMREM), rafraîchie de temps en temps pour suivre l'heure du jour.
+  setupEnvironment(sky) {
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envScene = new THREE.Scene();
+    this.envScene.add(new THREE.Mesh(sky.geometry, sky.material));
+    this.envTimer = 0;
+    this.scene.environmentIntensity = 0.55;
+    this.updateEnvironment();
+  }
+
+  updateEnvironment() {
+    const old = this.envRT;
+    this.envRT = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 2000);
+    this.scene.environment = this.envRT.texture;
+    old?.dispose();
+  }
+
   render(dt) {
+    if (this.envScene && (this.envTimer += dt) > 4) { this.envTimer = 0; this.updateEnvironment(); }
     this.composer.render(dt);
   }
 

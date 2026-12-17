@@ -10,6 +10,7 @@ import { Sparkles, WindStreaks } from './fx.js';
 import { Sound } from './audio.js';
 import { Renderer } from './render.js';
 import { loadAssets } from './assets.js';
+import { texturesLoaded } from './pbr.js';
 import { Kitsune } from './kitsune.js';
 
 // ---------- Réglages du gameplay ----------
@@ -58,13 +59,18 @@ addEventListener('resize', resize);
 // ---------- Chargement des modèles 3D ----------
 const playBtn = document.getElementById('btn-play');
 playBtn.disabled = true;
-await loadAssets((k) => { playBtn.textContent = `Chargement ${Math.round(k * 100)} %`; });
+{
+  let a = 0, b = 0;
+  const label = () => { playBtn.textContent = `Chargement ${Math.round((a + b) * 50)} %`; };
+  await Promise.all([loadAssets((k) => { a = k; label(); }), texturesLoaded((k) => { b = k; label(); })]);
+}
 playBtn.textContent = 'Jouer'; playBtn.disabled = false;
 
 // ---------- Monde ----------
 const input = new Input();
 const atmosphere = new Atmosphere(scene);
 view.attachSun(atmosphere.sun);
+view.setupEnvironment(atmosphere.sky);
 resize();
 const distant = new Distant(scene);
 const petals = new Petals(scene);
@@ -241,11 +247,11 @@ function updatePlay(dt) {
   // Fils
   for (const it of seg.items) {
     if (!it.taken && Math.abs(p.s - it.s) < 0.9 && Math.abs(p.lx - it.lx) < 0.95 && Math.abs(p.y - it.y) < 1.0) {
-      it.taken = true; it.mesh.visible = false; threads++;
+      it.taken = true; threads++;
       const now = performance.now() / 1000;
       combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
       sound.coin(combo);
-      sparkles.burst(it.mesh.getWorldPosition(tmp2));
+      sparkles.burst(seg.worldOf(it.lx, it.y, it.s));
     }
   }
 
@@ -308,7 +314,7 @@ function updateCamera(dt) {
 }
 
 function updateWorld(dt, time) {
-  for (const seg of track.segs) for (const it of seg.items) if (!it.taken) it.mesh.rotation.y += dt * 3;
+  for (const seg of track.segs) seg.spools?.update(time);
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
   kitsune.update(dt, time, state === 'title' ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);

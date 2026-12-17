@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { MAT, cloudMat, glowMat, mountainMat, seaMat, rainbowMat } from './materials.js';
 import { U } from './atmosphere.js';
+import { staticParts } from './assets.js';
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -17,23 +18,26 @@ export const COL = {
 };
 
 // ---------- Regroupement ----------
+const LIT = ['position', 'normal', 'color'];
+const PBR_KEYS = ['wood', 'stone', 'granite', 'rock', 'moss', 'foliage', 'bark', 'sakuraBark', 'roof', 'plaster', 'metal'];
 const ATTRS = {
   floor: ['position', 'normal', 'uv'],
   floorCloud: ['position', 'normal', 'uv'],
-  decor: ['position', 'normal', 'color'],
-  decorFar: ['position', 'normal', 'color'],
+  decor: LIT,
   emissive: ['position', 'color'],
   pool: ['position', 'uv', 'color'],
   cloud: ['position', 'normal'],
 };
-const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, decorFar: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+for (const k of PBR_KEYS) ATTRS[k] = LIT;
+const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+for (const k of PBR_KEYS) MATERIAL[k] = MAT[k];
+const SHADOW = new Set(['decor', ...PBR_KEYS]);
 const _c = new THREE.Color();
 
 export class Batch {
   constructor() { this.parts = {}; this.glows = []; this.lights = []; }
 
   add(key, geo, matrix, color) {
-    if (this.far && key === 'decor') key = 'decorFar';   // décor lointain : ne projette pas d'ombre
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(matrix);
     for (const name of Object.keys(g.attributes)) if (!ATTRS[key].includes(name)) g.deleteAttribute(name);
@@ -43,7 +47,21 @@ export class Batch {
       for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
       g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     }
-    (this.parts[key] ||= []).push(g);
+    // Le décor lointain est regroupé à part : il ne projette pas d'ombre.
+    (this.parts[this.far && SHADOW.has(key) ? key + '|far' : key] ||= []).push(g);
+  }
+
+  // Pièces d'un modèle glTF (normalisé : hauteur 1, posé au sol) ; faux si le modèle manque.
+  model(name, matrix) {
+    const parts = staticParts(name);
+    if (!parts) return false;
+    parts.forEach((part, i) => {
+      const key = `m:${name}:${i}`;
+      ATTRS[key] ||= ['position', 'normal', 'uv'];
+      if (!MATERIAL[key]) { MATERIAL[key] = part.material; SHADOW.add(key); }
+      this.add(key, part.geometry, matrix);
+    });
+    return true;
   }
 
   glow(v, size, color) { this.glows.push({ v: v.clone(), size, color: new THREE.Color(color) }); }
@@ -51,13 +69,14 @@ export class Batch {
 
   build(group) {
     const out = [];
-    for (const [key, list] of Object.entries(this.parts)) {
+    for (const [id, list] of Object.entries(this.parts)) {
+      const [key, far] = id.split('|');
       const geo = mergeGeometries(list);
       list.forEach((g) => g.dispose());
       const m = new THREE.Mesh(geo, MATERIAL[key]);
       if (key === 'pool') m.renderOrder = 2;
-      m.castShadow = key === 'decor';
-      m.receiveShadow = key === 'decor' || key === 'floor' || key === 'floorCloud';
+      m.castShadow = !far && SHADOW.has(key);
+      m.receiveShadow = !far && (SHADOW.has(key) || key === 'floor' || key === 'floorCloud');
       group.add(m); out.push(m);
     }
     if (this.glows.length) {
@@ -100,6 +119,20 @@ export const G = {
     new THREE.Vector3(-2.8, 1.55, 0), new THREE.Vector3(0, 1.15, 0), new THREE.Vector3(2.8, 1.55, 0)), 16, 0.09, 6, false),
 };
 
+// Touffe de feuillage : icosaèdre déformé par un bruit 3D (silhouette organique, pas une sphère)
+G.leaf = (() => {
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const n = Math.sin(v.x * 5.1 + 1.3) * Math.sin(v.y * 4.7 + 0.4) * Math.sin(v.z * 5.3 + 2.1)
+      + 0.5 * Math.sin(v.x * 11.3 + v.z * 9.1) * Math.sin(v.y * 10.7);
+    v.multiplyScalar(1 + n * 0.22 - (v.y < -0.3 ? 0.18 : 0));   // dessous un peu aplati
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+
 // ---------- Thèmes : monde des temples et monde des nuages ----------
 export const THEMES = {
   temple: {
@@ -119,28 +152,70 @@ export const THEMES = {
 };
 
 // ---------- Éléments ----------
-export function torii(b, P, W, th = THEMES.temple) {
-  const x = W / 2 + 0.5;
-  for (const k of [-1, 1]) {
-    b.add('decor', G.cyl, mul(P, T(k * x, 2.2, 0, 0, 0.48, 6.4, 0.48)), th.toriiMain);
-    b.add('decor', G.cyl, mul(P, T(k * x, -0.8, 0, 0, 0.62, 0.8, 0.62)), th.toriiTop);
+// ---------- Formes sculptées (profils tournés, poutres cintrées) ----------
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const lathe = (pts, n) => new THREE.LatheGeometry(pts.map(([x, y]) => V2(x, y)), n);
+// Lanterne de pierre de style Kasuga : socle, fût, plateau, chambre du feu, toit aux coins relevés, joyau.
+const TORO = {
+  base: lathe([[0, 0], [0.46, 0], [0.46, 0.1], [0.38, 0.16], [0.3, 0.2], [0.2, 0.24], [0, 0.24]], 6),
+  post: lathe([[0, 0.22], [0.15, 0.22], [0.12, 0.3], [0.12, 0.42], [0.155, 0.45], [0.12, 0.48], [0.11, 0.78], [0.14, 0.82], [0, 0.84]], 10),
+  table: lathe([[0, 0.8], [0.16, 0.8], [0.34, 0.9], [0.37, 0.9], [0.37, 0.97], [0.3, 0.99], [0, 0.99]], 6),
+  roof: lathe([[0, 1.38], [0.52, 1.38], [0.6, 1.43], [0.56, 1.46], [0.42, 1.52], [0.2, 1.66], [0.12, 1.7], [0, 1.71]], 6),
+  jewel: lathe([[0, 1.68], [0.08, 1.7], [0.08, 1.74], [0.12, 1.79], [0.1, 1.86], [0.05, 1.92], [0, 1.95]], 10),
+  fire: new THREE.CylinderGeometry(0.2, 0.2, 0.34, 6),
+};
+// Poutre faîtière cintrée (kasagi) : les extrémités se relèvent comme des ailes.
+function curvedBeam(len, h, d, lift) {
+  const g = new THREE.BoxGeometry(len, h, d, 28, 1, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getX(i) / (len / 2);
+    p.setY(i, p.getY(i) * (1 - 0.25 * t * t) + lift * Math.pow(Math.abs(t), 3.2));
   }
-  b.add('decor', G.box, mul(P, T(0, 4.3, 0, 0, W + 1.8, 0.32, 0.36)), th.toriiMain);
-  b.add('decor', G.box, mul(P, T(0, 5.05, 0, 0, W + 2.6, 0.32, 0.55)), th.toriiMain);
-  b.add('decor', G.box, mul(P, T(0, 5.35, 0, 0, W + 3.4, 0.28, 0.7)), th.toriiTop);
-  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 1.65), 5.5, 0, 0, 0.6, 0.18, 0.7, 0, k * 0.35)), th.toriiTop);
-  b.add('decor', G.box, mul(P, T(0, 4.7, 0, 0, 0.35, 0.7, 0.3)), th.toriiTop);
+  g.computeVertexNormals();
+  return g;
+}
+const TORII = {
+  kasagi: curvedBeam(8.8, 0.3, 0.72, 0.55),
+  shimaki: curvedBeam(8.2, 0.3, 0.58, 0.42),
+  pillar: new THREE.CylinderGeometry(0.21, 0.26, 1, 16),
+  foot: new THREE.CylinderGeometry(0.32, 0.36, 1, 16),
+};
+
+// ---------- Éléments ----------
+// Portique torii (myōjin) : piliers légèrement fuselés, linteaux cintrés, plaque centrale.
+export function torii(b, P, W, th = THEMES.temple) {
+  const x = W / 2 + 0.5, k0 = (W + 3.4) / 8.8;
+  for (const k of [-1, 1]) {
+    b.add('wood', TORII.pillar, mul(P, T(k * x, 2.2, 0, 0, 1, 6.4, 1)), th.toriiMain);
+    b.add('wood', TORII.foot, mul(P, T(k * x, -0.75, 0, 0, 1, 0.9, 1)), th.toriiTop);
+    b.add('wood', G.box, mul(P, T(k * x, 4.3, 0.22, 0, 0.16, 0.28, 0.1)), th.toriiTop);   // cales (kusabi)
+  }
+  b.add('wood', G.box, mul(P, T(0, 4.3, 0, 0, W + 2.2, 0.32, 0.3)), th.toriiMain);        // nuki
+  b.add('wood', TORII.shimaki, mul(P, T(0, 5.02, 0, 0, k0, 1, 1)), th.toriiMain);
+  b.add('wood', TORII.kasagi, mul(P, T(0, 5.34, 0, 0, k0, 1, 1)), th.toriiTop);
+  b.add('wood', G.box, mul(P, T(0, 4.66, 0, 0, 0.3, 0.58, 0.26)), th.toriiMain);         // gakuzuka
+  b.add('wood', G.box, mul(P, T(0, 4.7, 0.08, 0, 0.5, 0.62, 0.12)), th.toriiTop);         // plaque
+  b.add('metal', G.box, mul(P, T(0, 4.7, 0.15, 0, 0.36, 0.48, 0.02)), COL.gold);
 }
 
 // Lanterne de pierre (obstacle, ou décor le long de l'escalier), avec feu, halo et flaque de lumière.
 export function stoneLantern(b, P, th = THEMES.temple, withLight = true) {
-  b.add('decor', G.box, mul(P, T(0, 0.1, 0, 0, 0.9, 0.2, 0.9)), th.stoneDark);
-  b.add('decor', G.cylLow, mul(P, T(0, 0.55, 0, 0, 0.3, 0.7, 0.3)), th.stone);
-  b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.7, 0.12, 0.7)), th.stone);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add('decor', G.box, mul(P, T(x * 0.22, 1.2, z * 0.22, 0, 0.1, 0.42, 0.1)), th.stone);
-  b.add('emissive', G.box, mul(P, T(0, 1.2, 0, 0, 0.36, 0.36, 0.36)), th.fire);
-  b.add('decor', G.cone4, mul(P, T(0, 1.58, 0, Math.PI / 4, 1.05, 0.42, 1.05)), th.stoneDark);
-  b.add('decor', G.ball, mul(P, T(0, 1.83, 0, 0, 0.2, 0.2, 0.2)), th.stone);
+  const r = rand(-0.2, 0.2);
+  b.add('stone', TORO.base, mul(P, T(0, 0, 0, r)), th.stoneDark);
+  b.add('stone', TORO.post, mul(P, T(0, 0, 0, r)), th.stone);
+  b.add('stone', TORO.table, mul(P, T(0, 0, 0, r)), th.stone);
+  for (let i = 0; i < 6; i++) {
+    const a = r + i * Math.PI / 3;
+    b.add('stone', G.box, mul(P, T(Math.sin(a) * 0.25, 1.18, Math.cos(a) * 0.25, a, 0.08, 0.4, 0.08)), th.stone);
+  }
+  b.add('emissive', TORO.fire, mul(P, T(0, 1.18, 0, r)), th.fire);
+  b.add('stone', TORO.roof, mul(P, T(0, 0, 0, r)), th.stoneDark);
+  for (let i = 0; i < 6; i++) {   // volutes aux coins du toit (warabite)
+    const a = r + i * Math.PI / 3;
+    b.add('stone', G.ball, mul(P, T(Math.sin(a) * 0.6, 1.47, Math.cos(a) * 0.6, a, 0.09, 0.11, 0.09)), th.stoneDark);
+  }
+  b.add('stone', TORO.jewel, mul(P, T(0, 0, 0, r)), th.stone);
   b.glow(at(P, 0, 1.2, 0), 4.2, th.fireGlow);
   b.add('pool', G.plane, mul(P, T(0, 0.03, 0, 0, 3.2, 3.2, 1, -Math.PI / 2)), th.pool);
   if (withLight) b.light(at(P, 0, 1.3, 0));
@@ -150,12 +225,12 @@ export function stoneLantern(b, P, th = THEMES.temple, withLight = true) {
 export function chochin(b, P, side, th = THEMES.temple) {
   const x = side * 0.55, y = th.posts ? 1.45 : 1.9;
   if (th.posts) {
-    b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.12, 1.9, 0.12)), COL.ink);
-    b.add('decor', G.box, mul(P, T(x / 2, 1.85, 0, 0, Math.abs(x) + 0.1, 0.08, 0.08)), COL.ink);
+    b.add('wood', G.box, mul(P, T(0, 0.95, 0, 0, 0.12, 1.9, 0.12)), COL.ink);
+    b.add('wood', G.box, mul(P, T(x / 2, 1.85, 0, 0, Math.abs(x) + 0.1, 0.08, 0.08)), COL.ink);
   }
   b.add('emissive', G.ball, mul(P, T(x, y, 0, 0, 0.42, 0.56, 0.42)), th.chochin);
-  b.add('decor', G.cylLow, mul(P, T(x, y + 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
-  b.add('decor', G.cylLow, mul(P, T(x, y - 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
+  b.add('wood', G.cylLow, mul(P, T(x, y + 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
+  b.add('wood', G.cylLow, mul(P, T(x, y - 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
   b.glow(at(P, x, y, 0), 3.6, th.chochinGlow);
   b.add('pool', G.plane, mul(P, T(-side * 0.6, 0.03, 0, 0, 2.6, 2.6, 1, -Math.PI / 2)), th.chochinPool);
   b.light(at(P, x, y, 0));
@@ -163,7 +238,7 @@ export function chochin(b, P, side, th = THEMES.temple) {
 
 export function sacredRope(b, P, W, th = THEMES.temple) {
   b.add('decor', G.rope, P, th.rope);
-  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 0.1), 0.95, 0, 0, 0.22, 1.9, 0.22)), th.ropePost);
+  for (const k of [-1, 1]) b.add('wood', G.box, mul(P, T(k * (W / 2 + 0.1), 0.95, 0, 0, 0.22, 1.9, 0.22)), th.ropePost);
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.95, y = 1.15 + (x / 2.8) ** 2 * 0.4 - 0.32;
     for (let j = 0; j < 3; j++) b.add('emissive', G.plane, mul(P, T(x + (j % 2) * 0.06, y - j * 0.14, 0.01, 0, 0.12, 0.15, 1, 0, (j % 2 ? .3 : -.3))), COL.paper);
@@ -175,27 +250,27 @@ export function pine(b, P, s = 1) {
   const top = trunk(b, P, s, COL.woodDark);
   for (let i = 0; i < 4; i++) {
     const px = top.x + rand(-1.4, 1.4) * s, py = top.y - i * 0.55 * s, pz = rand(-1, 1) * s;
-    b.add('decor', G.blob, mul(P, T(px, py, pz, rand(0, 3), 1.3 * s, 0.45 * s, 1.1 * s)), i % 2 ? COL.pine : COL.pineLight);
+    b.add('foliage', G.leaf, mul(P, T(px, py, pz, rand(0, 3), 1.3 * s, 0.45 * s, 1.1 * s)), i % 2 ? COL.pine : COL.pineLight);
   }
 }
 
 // Cerisier japonais (sakura) : nuages de fleurs roses.
 export function sakura(b, P, s = 1) {
-  const top = trunk(b, P, s, 0x5a3d35);
+  const top = trunk(b, P, s, 0x5a3d35, 'sakuraBark');
   const pinks = [0xf4a6c0, 0xf9c9d8, 0xef8fb0, 0xfbd9e4];
-  for (let i = 0; i < 6; i++) {
-    const px = top.x + rand(-1.6, 1.6) * s, py = top.y + rand(-0.9, 0.5) * s, pz = rand(-1.3, 1.3) * s;
-    const r = rand(0.8, 1.2) * s;
-    b.add('decor', G.blob, mul(P, T(px, py, pz, rand(0, 3), r * 1.2, r * 0.85, r)), pinks[i % 4]);
+  for (let i = 0; i < 9; i++) {
+    const px = top.x + rand(-1.7, 1.7) * s, py = top.y + rand(-0.9, 0.6) * s, pz = rand(-1.4, 1.4) * s;
+    const r = rand(0.6, 1.0) * s;
+    b.add('foliage', G.leaf, mul(P, T(px, py, pz, rand(0, 3), r * 1.2, r * 0.85, r)), pinks[i % 4]);
   }
 }
 
-function trunk(b, P, s, color) {
+function trunk(b, P, s, color, key = 'bark') {
   let x = 0, y = 0;
   for (let i = 0; i < 3; i++) {
     const nx = x + rand(-0.5, 0.5) * s, ny = y + 1.4 * s;
     const len = Math.hypot(nx - x, ny - y);
-    b.add('decor', G.cylLow, mul(P, T((x + nx) / 2, (y + ny) / 2, 0, 0, 0.3 * s, len, 0.3 * s, 0, -Math.atan2(nx - x, ny - y))), color);
+    b.add(key, G.cylLow, mul(P, T((x + nx) / 2, (y + ny) / 2, 0, 0, 0.3 * s, len, 0.3 * s, 0, -Math.atan2(nx - x, ny - y))), color);
     x = nx; y = ny;
   }
   return { x, y };
@@ -206,15 +281,15 @@ export function tree(b, P, s, th) {
 }
 
 export function pagoda(b, P, th = THEMES.temple) {
-  b.add('decor', G.box, mul(P, T(0, 0.3, 0, 0, 3.4, 0.6, 3.4)), th.stoneDark);
+  b.add('granite', G.box, mul(P, T(0, 0.3, 0, 0, 3.4, 0.6, 3.4)), th.stoneDark);
   for (let i = 0; i < 3; i++) {
     const s = 1 - i * 0.22, y = 0.6 + i * 2.1;
-    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.3 * s, 1.5, 2.3 * s)), th.wall);
-    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.35 * s, 0.25, 2.35 * s)), th.band);
-    b.add('decor', G.cone4, mul(P, T(0, y + 1.85, 0, Math.PI / 4, 4.6 * s, 0.75, 4.6 * s)), th.roof);
+    b.add('plaster', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.3 * s, 1.5, 2.3 * s)), th.wall);
+    b.add('wood', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.35 * s, 0.25, 2.35 * s)), th.band);
+    b.add('roof', G.cone4, mul(P, T(0, y + 1.85, 0, Math.PI / 4, 4.6 * s, 0.75, 4.6 * s)), th.roof);
     b.add('emissive', G.box, mul(P, T(0, y + 0.7, 1.16 * s, 0, 0.5, 0.6, 0.02)), th.windowC);
   }
-  b.add('decor', G.cyl, mul(P, T(0, 7.6, 0, 0, 0.1, 1.6, 0.1)), COL.gold);
+  b.add('metal', G.cyl, mul(P, T(0, 7.6, 0, 0, 0.1, 1.6, 0.1)), COL.gold);
 }
 
 // Île flottante : plateau herbeux sur roche en pointe (temples), ou socle de nuages (monde céleste).
@@ -225,11 +300,21 @@ export function island(b, P, size, th = THEMES.temple) {
       const a = rand(0, 6.28), r = rand(0, size * 0.5), rr = size * rand(0.35, 0.5);
       b.add('cloud', G.puff, mul(P, T(Math.cos(a) * r, -size * 0.3 + rand(-0.5, 0.5), Math.sin(a) * r, 0, rr * 1.3, rr * 0.7, rr)));
     }
-    b.add('decor', G.cyl, mul(P, T(0, 0, 0, 0, size * 1.5, size * 0.12, size * 1.5)), 0xf3ede6);
+    b.add('granite', G.cyl, mul(P, T(0, 0, 0, 0, size * 1.5, size * 0.12, size * 1.5)), 0xf3ede6);
   } else {
-    b.add('decor', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);
-    b.add('decor', G.cone8, mul(P, T(0, -size * 0.9, 0, rand(0, 3), size * 1.9, size * 1.8, size * 1.9, Math.PI)), COL.rock);
-    b.add('decor', G.cone8, mul(P, T(size * 0.3, -size * 1.4, size * 0.2, rand(0, 3), size * 0.9, size * 1.6, size * 0.9, Math.PI)), COL.rockDark);
+    b.add('moss', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);
+    // Socle : rocher photoscanné retourné (Poly Haven), sinon cônes de roche.
+    const ry = rand(0, 6.28);
+    if (b.model('boulder', mul(P, T(0, size * 0.15, 0, ry, size * 0.8, size * 2.2, size * 1.45, Math.PI)))) {
+      b.model('boulder', mul(P, T(size * 0.25, -size * 1.1, -size * 0.1, ry + 2, size * 0.42, size * 1.3, size * 0.75, Math.PI)));
+      for (let i = 0; i < 2; i++) {
+        const a = rand(0, 6.28), r = size * rand(0.55, 0.8);
+        b.model('rock', mul(P, T(Math.cos(a) * r, size * 0.05, Math.sin(a) * r, rand(0, 6), size * 0.3, size * 0.3, size * 0.3)));
+      }
+    } else {
+      b.add('rock', G.cone8, mul(P, T(0, -size * 0.9, 0, rand(0, 3), size * 1.9, size * 1.8, size * 1.9, Math.PI)), COL.rock);
+      b.add('rock', G.cone8, mul(P, T(size * 0.3, -size * 1.4, size * 0.2, rand(0, 3), size * 0.9, size * 1.6, size * 0.9, Math.PI)), COL.rockDark);
+    }
   }
   const n = Math.floor(rand(1, 3.5));
   for (let i = 0; i < n; i++) {
@@ -311,14 +396,12 @@ export class Distant {
     // Cerfs-volants sacrés au loin (ceux dont Kõra cherche les fils)
     this.kites = [];
     const kiteGeo = new THREE.PlaneGeometry(9, 11);
+    const tailGeo = mergeGeometries([0, 1, 2, 3, 4].map((j) =>
+      G.plane.clone().applyMatrix4(T(Math.sin(j * 0.9) * j * 0.35, -6.5 - j * 2.2, 0, 0, 1.6, 0.7, 1))));
     for (let i = 0; i < 7; i++) {
       const k = new THREE.Group();
       k.add(new THREE.Mesh(kiteGeo, MAT.kite));
-      for (let j = 0; j < 5; j++) {
-        const bow = new THREE.Mesh(G.plane, MAT.red);
-        bow.scale.set(1.6, 0.7, 1); bow.position.set(0, -6.5 - j * 2.2, 0);
-        k.add(bow);
-      }
+      k.add(new THREE.Mesh(tailGeo, MAT.red));   // queue : 5 nœuds fusionnés en un seul maillage
       const a = rand(0, Math.PI * 2), r = rand(160, 280);
       k.position.set(Math.cos(a) * r, rand(35, 95), Math.sin(a) * r);
       k.userData = { ph: rand(0, 6), y: k.position.y };
@@ -337,7 +420,7 @@ export class Distant {
       k.lookAt(camera.position.x, k.position.y, camera.position.z);
       k.rotateZ(Math.sin(time * 0.8 + ph) * 0.25);
       k.position.y = y + Math.sin(time * 0.5 + ph) * 3;
-      k.children.forEach((c, j) => { if (j) c.position.x = Math.sin(time * 2 + ph + j * 0.7) * j * 0.5; });
+      k.children[1].rotation.z = Math.sin(time * 2 + ph) * 0.12;
     }
   }
 }

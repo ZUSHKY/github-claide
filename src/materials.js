@@ -1,5 +1,6 @@
 // Textures et matériaux partagés, dont les shaders « peints » (nuages, montagnes, mer de nuages, halos).
 import * as THREE from 'three';
+import { triplanar, planks } from './pbr.js';
 import { U, NOISE_GLSL } from './atmosphere.js';
 
 U.uPointScale = { value: 500 };
@@ -16,35 +17,6 @@ function canvasTex(w, h, draw, repeat = false) {
 }
 
 // Planches de bois patinées, posées en travers de la passerelle.
-const plankTex = canvasTex(256, 512, (g, w, h) => {
-  const plankH = 64;
-  for (let y = 0; y < h; y += plankH) {
-    const tone = 0.85 + Math.random() * 0.3;
-    g.fillStyle = `rgb(${158 * tone | 0},${108 * tone | 0},${70 * tone | 0})`;
-    g.fillRect(0, y, w, plankH);
-    // veines
-    for (let i = 0; i < 26; i++) {
-      g.strokeStyle = `rgba(${Math.random() < .5 ? '70,40,20' : '215,170,120'},${0.05 + Math.random() * 0.12})`;
-      g.lineWidth = 1 + Math.random() * 1.5;
-      const yy = y + 4 + Math.random() * (plankH - 8);
-      g.beginPath(); g.moveTo(0, yy);
-      for (let x = 0; x <= w; x += 32) g.lineTo(x, yy + Math.sin(x * 0.05 + i) * 2);
-      g.stroke();
-    }
-    // joints et clous
-    g.fillStyle = 'rgba(35,20,10,.85)'; g.fillRect(0, y, w, 4);
-    g.fillStyle = 'rgba(255,230,190,.12)'; g.fillRect(0, y + 4, w, 2);
-    g.fillStyle = 'rgba(40,30,25,.8)';
-    for (const x of [22, w - 22]) { g.beginPath(); g.arc(x, y + plankH / 2, 3, 0, 7); g.fill(); }
-  }
-  // Bords plus sombres (occlusion près des rambardes)
-  const ao = g.createLinearGradient(0, 0, w, 0);
-  ao.addColorStop(0, 'rgba(30,15,5,.55)'); ao.addColorStop(.12, 'rgba(30,15,5,0)');
-  ao.addColorStop(.88, 'rgba(30,15,5,0)'); ao.addColorStop(1, 'rgba(30,15,5,.55)');
-  g.fillStyle = ao; g.fillRect(0, 0, w, h);
-}, true);
-
-// Marbre nacré incrusté d'or, motif de vagues japonaises (seigaiha), pour le monde des nuages.
 const cloudFloorTex = canvasTex(256, 512, (g, w, h) => {
   g.fillStyle = '#f7f1ea'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 400; i++) {
@@ -88,7 +60,19 @@ export const kiteTex = canvasTex(128, 160, (g) => {
 
 // ---------- Matériaux simples ----------
 export const MAT = {
-  floor: new THREE.MeshLambertMaterial({ map: plankTex }),
+  floor: planks(0xffe6cc),
+  // Matériaux PBR texturés (Poly Haven, CC0), teintés par la palette
+  wood: triplanar('japanese_cedar_planks', { scale: 0.9, rough: 0.5, detail: 0.6, normal: 0.8 }),
+  stone: triplanar('mossy_rock', { scale: 0.9, rough: 0.9, detail: 0.9, keepHue: 0.6 }),
+  granite: triplanar('granite_wall', { scale: 0.45, rough: 0.85, detail: 0.8 }),
+  rock: triplanar('rock_face', { scale: 0.12, rough: 0.95, detail: 1, keepHue: 0.3, normal: 1.3 }),
+  moss: triplanar('leafy_grass', { scale: 0.35, rough: 1, detail: 1, keepHue: 0.2 }),
+  foliage: triplanar('leafy_grass', { scale: 0.8, rough: 0.9, detail: 0.8, normal: 1.4 }),
+  bark: triplanar('pine_bark', { scale: 1.2, rough: 0.95, detail: 1, normal: 1.4 }),
+  sakuraBark: triplanar('sakura_bark', { scale: 1.4, rough: 0.9, detail: 1, normal: 1.4, keepHue: 0.4 }),
+  roof: triplanar('grey_roof_tiles', { scale: 0.9, rough: 0.7, detail: 0.9, normal: 1.2 }),
+  plaster: triplanar('clay_plaster', { scale: 0.5, rough: 0.95, detail: 0.6 }),
+  metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.85 }),
   floorCloud: new THREE.MeshLambertMaterial({ map: cloudFloorTex }),
   decor: new THREE.MeshLambertMaterial({ vertexColors: true }),
   emissive: new THREE.MeshBasicMaterial({ vertexColors: true }),
