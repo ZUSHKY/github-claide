@@ -1,14 +1,15 @@
 // Direction artistique : papier de riz, encre, vermillon.
 export const C = {
-  paper: '#f3ead8',
-  paperDark: '#e6d9bf',
-  ink: '#1d1a17',
-  inkSoft: 'rgba(29, 26, 23, 0.55)',
-  inkFaint: 'rgba(29, 26, 23, 0.18)',
-  vermilion: '#d23a26',
-  vermilionDark: '#9e2516',
-  gold: '#c9973f',
-  mask: '#fbf6ec',
+  paper: 0xf3ead8,
+  paperDark: 0xe6d9bf,
+  cloud: 0xfbf6ec,
+  ink: 0x1d1a17,
+  vermilion: 0xd23a26,
+  vermilionDark: 0x9e2516,
+  gold: 0xc9973f,
+  wood: 0xa0714a,
+  woodDark: 0x5b3a24,
+  stone: 0x8d877d,
+  mask: 0xfbf6ec,
+  storm: 0x2b2622,
 };
-
-export const FONT = '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif';

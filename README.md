@@ -1,10 +1,23 @@
 # Kõra — l'esprit du vent
 
-Jeu mobile open source. Kõra est un petit esprit en forme de masque de papier, porté par le vent.
+Course sans fin en 3D pour téléphone, open source. Kõra est un petit esprit en forme de masque de papier, porté par le vent.
 Les cerfs-volants sacrés qui retenaient les orages ont été coupés : Kõra doit retrouver les fils
 dispersés au sommet du monde avant que la Grande Tempête ne s'abatte sur la vallée.
 
-> État : prototype. Écran titre et bac à sable de contrôle. Le gameplay arrive.
+Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, poursuivi par la Grande Tempête.
+
+| Geste | Action |
+| --- | --- |
+| Glisser à gauche / à droite | Changer de voie, ou **tourner** à l'approche d'un virage |
+| Glisser vers le haut | Sauter (par-dessus les planches manquantes et les lanternes) |
+| Glisser vers le bas | Passer sous les cordes sacrées (et retomber vite pendant un saut) |
+
+- **Bobines de fil doré** : à ramasser (+10 points chacune).
+- **Lanternes de pierre** : Kõra trébuche et la tempête se rapproche. Deux chocs en 5 secondes et elle le rattrape.
+- **Cordes sacrées**, **planches manquantes**, **virage raté** : fin de la partie.
+- La vitesse augmente avec la distance. Le record est gardé sur le téléphone.
+
+Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
 
 ## Jouer sur son téléphone
 
@@ -30,13 +43,16 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 
 | Fichier | Rôle |
 | --- | --- |
-| `index.html` | Page unique, canvas plein écran |
+| `index.html`, `src/style.css` | Page unique : canvas 3D, score, menus |
 | `manifest.webmanifest`, `sw.js` | Installation sur l'écran d'accueil et mode hors ligne |
-| `src/engine.js` | Boucle de jeu, écran net (retina), entrées tactiles, scènes |
-| `src/palette.js` | Couleurs et police (papier de riz, encre, vermillon) |
-| `src/kora.js` | Le personnage, dessiné en code, rubans simulés |
-| `src/scenery.js` | Décor : soleil, montagnes à l'encre en parallaxe, vent |
-| `src/scenes/` | Écran titre et bac à sable |
+| `src/main.js` | Boucle de jeu : course, virages, sauts, glissades, collisions, caméra, écrans. Les réglages (vitesse, saut…) sont en haut du fichier |
+| `src/world.js` | Passerelle générée à l'infini, obstacles, bobines, ciel, montagnes, tempête |
+| `src/kora.js` | Le personnage : masque de papier et rubans simulés |
+| `src/input.js` | Gestes de glissement et clavier |
+| `src/palette.js` | Couleurs (papier de riz, encre, vermillon) |
+| `vendor/three.module.min.js` | [Three.js](https://threejs.org) r187 (licence MIT), inclus pour fonctionner hors ligne |
+
+Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles).
 
 Après une modification, augmenter `VERSION` dans `sw.js` pour que les joueurs reçoivent la mise à jour.
 

@@ -1,17 +1,17 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v1';
+const VERSION = 'kora-v2';
 const FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'src/style.css',
   'src/main.js',
-  'src/engine.js',
+  'src/input.js',
   'src/palette.js',
   'src/kora.js',
-  'src/scenery.js',
-  'src/scenes/title.js',
-  'src/scenes/sandbox.js',
+  'src/world.js',
+  'vendor/three.module.min.js',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
