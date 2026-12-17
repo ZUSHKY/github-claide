@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { U } from './atmosphere.js';
 import { MAT } from './materials.js';
 import {
-  Batch, T, G, COL, THEMES, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
+  Batch, T, G, COL, THEMES, DIM_THEME, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
+  bambooStalk, kelp, mask,
 } from './scenery.js';
 
 export const SKY_RISE = 26;   // hauteur gagnée par l'escalier vers le monde des nuages
@@ -44,7 +45,7 @@ class Spools {
 
 // ---------- Segment ----------
 class Segment {
-  // spec : { start, dir, len, turn, kind ('normal' | 'stairs'), theme ('temple' | 'cloud'), first }
+  // spec : { start, dir, len, turn, kind ('normal' | 'stairs' | 'portal'), theme, from, to, first }
   // clear(pointMonde, rayon) : faux si un décor à cet endroit gênerait la vue sur la piste.
   constructor(spec, difficulty, clear = () => true) {
     const { start, dir, len, turn, first, kind, theme } = spec;
@@ -65,6 +66,7 @@ class Segment {
     this.group.position.copy(start);
     this.group.rotation.y = yawOf(dir);
     if (kind === 'stairs') this._buildStairs();
+    else if (kind === 'portal') this._buildPortal();
     else { this._populate(difficulty, first); this._build(first); }
   }
 
@@ -81,7 +83,10 @@ class Segment {
     return this.start.y + this.rise * Math.min(1, Math.max(0, (s - W / 2) / (this.len - W / 2)));
   }
 
-  // Avancement dans l'escalier (0 → 1)
+  // Passage vers une autre dimension (escalier ou portail) ?
+  get transition() { return this.kind === 'stairs' || this.kind === 'portal'; }
+
+  // Avancement dans l'escalier ou le portail (0 → 1)
   stairsProgress(s) { return Math.min(1, Math.max(0, (s - W / 2) / (this.len - W / 2))); }
 
   _populate(diff, first) {
@@ -159,8 +164,8 @@ class Segment {
       // Piliers qui plongent dans les nuages (style temple à flanc de falaise)
       for (let s = r0 + 6; s < this.len; s += 18) {
         if (this._inGap(s, 1.5)) continue;
-        for (const k of [-1, 1]) b.add('wood', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), COL.woodDark);
-        for (const y of [-5, -15, -27]) b.add('wood', G.box, T(0, y, -s, 0, W - 0.4, 0.45, 0.5), COL.wood);
+        for (const k of [-1, 1]) b.add('wood', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), th.pillar || COL.woodDark);
+        for (const y of [-5, -15, -27]) b.add('wood', G.box, T(0, y, -s, 0, W - 0.4, 0.45, 0.5), th.pillarBeam || COL.wood);
       }
     } else {
       // Monde des nuages : la passerelle repose sur un lit de nuages
@@ -172,7 +177,7 @@ class Segment {
 
     // Lanternes de papier le long des rambardes
     let side = Math.random() < 0.5 ? -1 : 1;
-    for (let s = r0 + 7; s < r1 - 2; s += 11) {
+    for (let s = r0 + 7; s < r1 - 2; s += th.lanternGap || 11) {
       if (this._inGap(s)) continue;
       chochin(b, T(side * (W / 2 + 0.15), 0, -s), side, th);
       side = -side;
@@ -200,9 +205,55 @@ class Segment {
       if (y < -9 || this.clear(this.worldOf(x, y, s), size * 4.5)) cloudPuff(b, T(x, y, -s, rand(0, 3)), size);
     }
 
+    this._sides(b, r0, r1);
     b.far = false;
     this._finish(b);
     if (this.items.length) this.spools = new Spools(this.group, this.items);
+  }
+
+  // Décor qui borde la passerelle, propre à chaque dimension. Comme pour les îles, on écarte
+  // tout ce qui empiéterait sur un couloir de passage : la vue sur la piste reste dégagée.
+  _sides(b, r0, r1) {
+    const th = this.th;
+    if (th.side === 'bamboo' || th.side === 'kelp') {
+      for (const k of [-1, 1]) {
+        for (let s = rand(0, 3); s < this.len; s += rand(2.8, 4.5)) {
+          const x = k * rand(5.4, 13);
+          if (!this.clear(this.worldOf(x, 1, s), 0.5)) continue;
+          if (th.side === 'bamboo') bambooStalk(b, T(x, -16, -s), rand(24, 31), 0.13, rand(-0.05, 0.05), rand(0, 1) < 0.5 ? 0x7a9a44 : 0x6a8a3a, 14);
+          else kelp(b, T(x, -24, -s, rand(0, 6)), rand(18, 27));
+        }
+      }
+    } else if (th.side === 'snowbank') {
+      b.far = false;
+      for (const k of [-1, 1]) {
+        for (let s = r0 + rand(0, 1); s < r1; s += rand(2, 3)) {
+          if (this._inGap(s)) continue;
+          b.add('decor', G.blob, T(k * (W / 2 - 0.2), 0.02, -s, rand(0, 3), rand(0.14, 0.22), 0.1, rand(0.7, 1.1)), 0xe8eef8);
+          b.add('decor', G.cone4, T(k * (W / 2 - 0.05), -0.62, -s, 0, 0.12, rand(0.3, 0.7), 0.12, Math.PI), 0xdff0ff);   // stalactites de glace
+        }
+      }
+      b.far = true;
+    } else if (th.side === 'garland') {
+      // Guirlandes de lanternes tendues au-dessus de la passerelle (bien au-dessus de la caméra)
+      b.far = false;
+      for (let s = r0 + 9; s < r1 - 3; s += 16) {
+        if (this._inGap(s, 1.5)) continue;
+        for (const k of [-1, 1]) b.add('wood', G.box, T(k * (W / 2 + 0.3), 2.9, -s, 0, 0.16, 5.8, 0.16), COL.ink);
+        b.add('decor', G.rope, T(0, 4.1, -s, 0, (W + 0.6) / 5.6, 1, 1), 0x2a2020);
+        for (let i = -2; i <= 2; i++) {
+          const x = i * 1.15, y = 5.05 + (x / 2.8) ** 2 * 0.4 - 0.32;
+          b.add('emissive', G.ball, T(x, y, -s, 0, 0.3, 0.4, 0.3), i % 2 ? 0xffd08a : th.chochin);
+          b.glow(new THREE.Vector3(x, y, -s).applyMatrix4(T()), 1.8, th.chochinGlow);
+        }
+      }
+      // Masques qui flottent sur les côtés
+      b.far = true;
+      for (let s = rand(4, 12); s < this.len; s += rand(10, 18)) {
+        const k = Math.random() < 0.5 ? -1 : 1, x = k * rand(6, 11), y = rand(1.5, 5);
+        if (this.clear(this.worldOf(x, y, s), 1.2)) mask(b, T(x, y, -s, -k * 0.6 + rand(-0.3, 0.3), 0.8, 0.8, 0.8));
+      }
+    }
   }
 
   _finish(b) {
@@ -251,6 +302,40 @@ class Segment {
     this._finish(b);
   }
 
+  // Portail vers une autre dimension : passerelle droite sous un tunnel de portiques qui prennent
+  // peu à peu les couleurs du monde suivant. Pas d'obstacle : Kõra se laisse porter.
+  _buildPortal() {
+    const b = new Batch(), len = this.len, th = this.th, to = THEMES[DIM_THEME[this.spec.to]];
+    const s0 = W / 2, s1 = len + W / 2;
+    const top = new THREE.PlaneGeometry(W, s1 - s0);
+    const uv = top.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 2.2, uv.getY(i) * (s1 - s0) / 2.2);
+    b.add(th.floor, top, T(0, 0, -(s0 + s1) / 2, 0, 1, 1, 1, -Math.PI / 2));
+    top.dispose();
+    b.add('wood', G.box, T(0, -0.28, -(s0 + s1) / 2, 0, W - 0.1, 0.5, s1 - s0), th.body);
+    for (const k of [-1, 1]) {
+      const x = k * (W / 2 - 0.05);
+      b.add('wood', G.box, T(x, 0.12, -(s0 + s1) / 2, 0, 0.16, 0.12, s1 - s0), th.rail);
+      b.add('wood', G.box, T(x, 0.82, -(s0 + s1) / 2, 0, 0.14, 0.1, s1 - s0), th.rail);
+      for (let s = s0; s <= s1; s += 2.5) b.add('wood', G.box, T(x, 0.45, -s, 0, 0.16, 0.9, 0.16), th.post);
+    }
+    for (let s = s0 + 4; s < s1; s += 12) {
+      for (const k of [-1, 1]) b.add('wood', G.box, T(k * (W / 2 - 0.7), -24, -s, 0, 0.75, 47, 0.75), th.pillar || COL.woodDark);
+    }
+    const a = new THREE.Color(th.toriiMain), z = new THREE.Color(to.toriiMain), glowA = new THREE.Color(th.fireGlow), glowZ = new THREE.Color(to.fireGlow);
+    for (let s = s0 + 1; s < len - 1; s += 3.4) {
+      const k = (s - s0) / (len - s0);
+      const thk = { ...th, toriiMain: a.clone().lerp(z, k).getHex(), toriiTop: k > 0.5 ? to.toriiTop : th.toriiTop };
+      torii(b, T(0, 0, -s, 0, 1.3, 2.0, 1), W, thk);
+      b.glow(new THREE.Vector3(0, 9.3, -s), 5, glowA.clone().lerp(glowZ, k));
+    }
+    for (let s = s0 + 3; s < len; s += 7) {
+      const k = s / len;
+      for (const side of [-1, 1]) stoneLantern(b, T(side * (W / 2 + 1.3), 0, -s), k > 0.5 ? to : th, side === 1);
+    }
+    this._finish(b);
+  }
+
   dispose() {
     this.group.removeFromParent();
     this.meshes.forEach((m) => m.geometry.dispose());
@@ -280,14 +365,17 @@ export class Track {
     this.segs = [];
   }
 
-  // startDist : distance au départ ; skyAt : distance où l'escalier vers les nuages commence.
-  reset(diff = 0, startDist = 0, skyAt = Infinity) {
+  // startDist : distance au départ.
+  // schedule : changements de dimension prévus [{ at, dim, kind: 'stairs' | 'portal' }], triés.
+  reset(diff = 0, startDist = 0, schedule = []) {
     this.segs.forEach((s) => s.dispose());
     this.segs = [];
     this.history = [];
-    this.skyAt = skyAt;
-    this.theme = startDist > skyAt ? 'cloud' : 'temple';
-    this.stairsNext = false;
+    this.schedule = schedule.filter((c) => c.at > startDist);
+    const past = schedule.filter((c) => c.at <= startDist);
+    this.dim = this.startDim = past.length ? past[past.length - 1].dim : 0;   // dim : tête de la planification
+    this.baseY = past.some((c) => c.kind === 'stairs') ? SKY_RISE : 0;
+    this.transNext = null;
     this.cum = startDist - 2;   // distance parcourue au début du prochain segment planifié
     this.plan = [];
     this.tail = null;
@@ -307,22 +395,24 @@ export class Track {
   // Planifie le segment qui suit « prev » (ou le premier).
   _spec(prev) {
     const first = !prev;
-    const start = first ? new THREE.Vector3(0, this.theme === 'cloud' ? SKY_RISE : 0, 0) : prev.end.clone();
+    const start = first ? new THREE.Vector3(0, this.baseY, 0) : prev.end.clone();
     const dir = first ? 0 : (prev.dir + prev.turn + 4) % 4;
-    let len = first ? 90 : rand(55, 85), turn, kind = 'normal', theme = this.theme;
-    if (this.stairsNext) {
-      // L'escalier, tout droit, puis on reste dans le monde des nuages
-      kind = 'stairs'; len = 36; turn = 0; theme = 'temple';
-      this.stairsNext = false; this.theme = 'cloud';
-    } else if (this.theme === 'temple' && this.cum + len >= this.skyAt) {
-      // Ce segment s'arrête pile au point de départ de l'escalier et continue tout droit.
-      len = Math.max(first ? 90 : 34, this.skyAt - this.cum);
-      turn = 0; this.stairsNext = true;
+    let len = first ? 90 : rand(55, 85), turn, kind = 'normal', from = this.dim, to = this.dim;
+    const theme = DIM_THEME[this.dim];
+    const next = this.schedule[0];
+    if (this.transNext) {
+      // L'escalier (vers les nuages) ou le portail, tout droit, puis on change de dimension.
+      kind = this.transNext.kind; len = 36; turn = 0; to = this.transNext.dim;
+      this.transNext = null; this.dim = to;
+    } else if (next && this.cum + len >= next.at) {
+      // Ce segment s'arrête pile au point de départ du passage et continue tout droit.
+      len = Math.max(first ? 90 : 34, next.at - this.cum);
+      turn = 0; this.transNext = this.schedule.shift();
     } else turn = this._nextTurn();
     this.cum += len;
     const end = start.clone().addScaledVector(DIRS[dir], len);
     if (kind === 'stairs') end.y += SKY_RISE;
-    return (this.tail = { start, end, dir, len, turn, kind, theme, first });
+    return (this.tail = { start, end, dir, len, turn, kind, theme, from, to, first });
   }
 
   _build(diff) {
@@ -356,6 +446,12 @@ export class LanternLights {
       scene.add(l);
       return l;
     });
+  }
+
+  setColor(hex) {
+    if (this.color === hex) return;
+    this.color = hex;
+    for (const l of this.lights) l.color.set(hex);
   }
 
   update(track, focus) {

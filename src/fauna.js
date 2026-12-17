@@ -50,16 +50,17 @@ export class Birds {
     f.crane = Math.random() < 0.3;
     f.scale = f.crane ? 2.2 : 1;
     f.pos.copy(cam).addScaledVector(fwd, dist).addScaledVector(right, -side * rand(70, 110));
-    f.pos.y = cam.y + rand(6, 30);
+    f.pos.y = cam.y + (this.fish ? rand(-6, 14) : rand(6, 30));
     f.vel.copy(right).multiplyScalar(side * (f.crane ? 7 : 11)).addScaledVector(fwd, rand(-3, 3));
     // Formation en V (grues) ou nuée lâche (petits oiseaux)
     f.birds.forEach((b, i) => {
       const k = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
       if (f.crane) b.off.set(k * 2.6, rand(-0.3, 0.3), -Math.abs(k) * 2.2);
       else b.off.set(rand(-5, 5), rand(-2, 2), rand(-5, 5));
-      const c = f.crane ? (i % 2 ? 0xffffff : 0xf4f0ea) : 0x2a2622;
+      let c = f.crane ? (i % 2 ? 0xffffff : 0xf4f0ea) : 0x2a2622;
+      if (this.fish) c = [0xff6a2a, 0xfff4ea, 0xe8402a, 0xffa040][i % 4];   // carpes koï
       const color = new THREE.Color(c);
-      this.body.setColorAt(b.idx, f.crane ? new THREE.Color(0xf6f2ea) : color);
+      this.body.setColorAt(b.idx, f.crane && !this.fish ? new THREE.Color(0xf6f2ea) : color);
       this.wingL.setColorAt(b.idx, color); this.wingR.setColorAt(b.idx, color);
     });
     for (const m of [this.body, this.wingL, this.wingR]) m.instanceColor.needsUpdate = true;

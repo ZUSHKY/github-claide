@@ -20,16 +20,17 @@ export const COL = {
 // ---------- Regroupement ----------
 const LIT = ['position', 'normal', 'color'];
 const PBR_KEYS = ['wood', 'stone', 'granite', 'rock', 'moss', 'foliage', 'bark', 'sakuraBark', 'roof', 'plaster', 'metal'];
+const FLOORS = ['floor', 'floorCloud', 'floorSea', 'floorAutumn', 'floorMarket', 'floorSnow', 'floorBamboo'];
 const ATTRS = {
-  floor: ['position', 'normal', 'uv'],
-  floorCloud: ['position', 'normal', 'uv'],
   decor: LIT,
   emissive: ['position', 'color'],
   pool: ['position', 'uv', 'color'],
   cloud: ['position', 'normal'],
 };
 for (const k of PBR_KEYS) ATTRS[k] = LIT;
-const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+for (const k of FLOORS) ATTRS[k] = ['position', 'normal', 'uv'];
+const MATERIAL = { decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+for (const k of FLOORS) MATERIAL[k] = MAT[k];
 for (const k of PBR_KEYS) MATERIAL[k] = MAT[k];
 const SHADOW = new Set(['decor', ...PBR_KEYS]);
 const _c = new THREE.Color();
@@ -76,7 +77,7 @@ export class Batch {
       const m = new THREE.Mesh(geo, MATERIAL[key]);
       if (key === 'pool') m.renderOrder = 2;
       m.castShadow = !far && SHADOW.has(key);
-      m.receiveShadow = !far && (SHADOW.has(key) || key === 'floor' || key === 'floorCloud');
+      m.receiveShadow = !far && (SHADOW.has(key) || FLOORS.includes(key));
       group.add(m); out.push(m);
     }
     if (this.glows.length) {
@@ -150,6 +151,39 @@ export const THEMES = {
     wall: 0xfbf7f0, band: 0xd8b25a, roof: 0x6a7fc0, windowC: 0xfff3c4,
   },
 };
+
+// Les cinq autres dimensions. Chaque thème choisit ses couleurs, son plancher, ses arbres,
+// le style de ses îles et le décor qui borde la passerelle.
+THEMES.temple.tree = 'temple'; THEMES.temple.island = 'temple'; THEMES.temple.side = 'none';
+THEMES.cloud.tree = 'temple'; THEMES.cloud.island = 'cloud'; THEMES.cloud.side = 'none';
+THEMES.ocean = {
+  ...THEMES.temple, floor: 'floorSea', body: 0x24484e, edge: 0xe0705a, beam: 0x14303a, rail: 0xe0705a, post: 0x14303a, cap: 0xf4ead0,
+  toriiMain: 0xd65a46, toriiTop: 0x1a4446, stone: 0x6fa89a, stoneDark: 0x3f7268, fire: 0xb8fdff,
+  fireGlow: 0x5fe0ff, pool: 0x40c0e0, chochin: 0xa8f4ff, chochinGlow: 0x5fd8ff, chochinPool: 0x40b8e8, posts: false,
+  rope: 0xd8c89b, ropePost: 0x1a4446, pillar: 0x2a5656, pillarBeam: 0x386a66, moss: 0xd8c8a0,
+  wall: 0xd8e0d0, band: 0xd65a46, roof: 0x1e4050, windowC: 0xb8fdff, tree: 'coral', island: 'reef', side: 'kelp', sakura: 0,
+};
+THEMES.autumn = {
+  ...THEMES.temple, floor: 'floorAutumn', moss: 0xb86e34, chochin: 0xf08a3c, chochinGlow: 0xff9a4a,
+  tree: 'maple', island: 'autumn', side: 'none', sakura: 0,
+};
+THEMES.market = {
+  ...THEMES.temple, floor: 'floorMarket', body: 0x2a1418, edge: 0xd8302a, beam: 0x140a0c, rail: 0xd8302a, post: 0x140a0c,
+  toriiMain: 0xd8302a, toriiTop: 0x140a0c, stone: 0x7a6a66, stoneDark: 0x4a3e3c, chochin: 0xff5a34, chochinGlow: 0xff6a3a,
+  chochinPool: 0xff5a2a, pillar: 0x2a1418, pillarBeam: 0x401c1c, moss: 0x3a2a2a, wall: 0x3a2420, band: 0xd8302a, roof: 0x1a1418,
+  tree: 'none', island: 'market', side: 'garland', lanternGap: 6.5, sakura: 0,
+};
+THEMES.snow = {
+  ...THEMES.temple, floor: 'floorSnow', body: 0x4a3a34, cap: 0xf4f8ff, toriiTop: 0xf4f8ff, stone: 0xb8bcc4, stoneDark: 0xeef3fb,
+  pillar: 0x3a2e2a, pillarBeam: 0x5a4a40, moss: 0xf2f6fc, roof: 0xf2f6fc, tree: 'snow', island: 'snow', side: 'snowbank', sakura: 0,
+};
+THEMES.bamboo = {
+  ...THEMES.temple, floor: 'floorBamboo', body: 0x3a3020, edge: 0x6a7a3a, beam: 0x1a1a14, rail: 0x7a8a40, post: 0x3a4a24, cap: 0xd8c890,
+  stone: 0x8a9088, stoneDark: 0x5a6058, fire: 0xffd08a, fireGlow: 0xffc070, chochin: 0xfff2dc, chochinGlow: 0xffe0a0, chochinPool: 0xffd890,
+  pillar: 0x3a4a24, pillarBeam: 0x4a5a2c, moss: 0x3a5a34, tree: 'bamboo', island: 'bamboo', side: 'bamboo', sakura: 0,
+};
+// Thème de chaque dimension (0 : temples, 1 : nuages, 2 : océan, 3 : automne, 4 : marché, 5 : neige, 6 : bambous)
+export const DIM_THEME = ['temple', 'cloud', 'ocean', 'autumn', 'market', 'snow', 'bamboo'];
 
 // ---------- Éléments ----------
 // ---------- Formes sculptées (profils tournés, poutres cintrées) ----------
@@ -277,8 +311,117 @@ function trunk(b, P, s, color, key = 'bark') {
 }
 
 export function tree(b, P, s, th) {
-  if (Math.random() < th.sakura) sakura(b, P, s); else pine(b, P, s);
+  switch (th.tree) {
+    case 'maple': return maple(b, P, s);
+    case 'snow': return snowCedar(b, P, s);
+    case 'bamboo': return bambooClump(b, P, s * 1.6);
+    case 'coral': return coral(b, P, s);
+    case 'none': return null;
+    default: if (Math.random() < th.sakura) sakura(b, P, s); else pine(b, P, s);
+  }
 }
+
+// Érable japonais (momiji) : feuillage rouge, orange et or.
+export function maple(b, P, s = 1) {
+  const top = trunk(b, P, s, 0x4a3028);
+  const reds = [0xd8402a, 0xe8662a, 0xf0a030, 0xc02a2a, 0xe05028];
+  for (let i = 0; i < 8; i++) {
+    const px = top.x + rand(-1.6, 1.6) * s, py = top.y + rand(-0.7, 0.7) * s, pz = rand(-1.3, 1.3) * s;
+    const r = rand(0.55, 0.95) * s;
+    b.add('foliage', G.leaf, mul(P, T(px, py, pz, rand(0, 3), r * 1.25, r * 0.8, r)), reds[i % reds.length]);
+  }
+}
+
+// Cèdre sous la neige : étages coniques vert sombre coiffés de blanc.
+export function snowCedar(b, P, s = 1) {
+  b.add('bark', G.cylLow, mul(P, T(0, 0.7 * s, 0, 0, 0.3 * s, 1.4 * s, 0.3 * s)), 0x4a3428);
+  for (let i = 0; i < 4; i++) {
+    const w = (2.3 - i * 0.5) * s, y = (1.3 + i * 1.05) * s;
+    b.add('foliage', G.cone8, mul(P, T(0, y, 0, rand(0, 3), w, 1.5 * s, w)), i % 2 ? 0x2f4a40 : 0x264036);
+    b.add('decor', G.cone8, mul(P, T(0, y + 0.3 * s, 0, rand(0, 3), w * 0.86, 1.0 * s, w * 0.86)), 0xf4f8ff);
+  }
+}
+
+// Bambous : tiges segmentées, légèrement penchées, plumets de feuilles au sommet.
+const STALK = new THREE.CylinderGeometry(0.5, 0.5, 1, 5, 1, true);   // tube ouvert, peu de triangles
+// minY : hauteur (dans le repère de la tige) en dessous de laquelle on ne dessine pas les nœuds.
+export function bambooStalk(b, P, h, r = 0.11, lean = 0, color = 0x7a9a44, minY = 0.8) {
+  const M = mul(P, T(0, 0, 0, rand(0, 6), 1, 1, 1, 0, lean));
+  b.add('decor', STALK, mul(M, T(0, h / 2, 0, 0, r * 2, h, r * 2)), color);
+  for (let y = minY + rand(0, 0.6); y < h - 0.3; y += rand(1.8, 2.4)) b.add('decor', STALK, mul(M, T(0, y, 0, 0, r * 2.3, 0.08, r * 2.3)), 0x4e6a2c);
+  for (let i = 0; i < 2; i++) {
+    const a = rand(0, 6.28), y = h - rand(0, 2.2);
+    b.add('foliage', G.blob, mul(M, T(Math.cos(a) * 0.7, y, Math.sin(a) * 0.7, a, 0.9, 0.22, 0.4)), i % 2 ? 0x4f7a34 : 0x6a8f3c);
+  }
+}
+export function bambooClump(b, P, s = 1) {
+  const n = 4 + Math.floor(rand(0, 4));
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, 6.28), d = rand(0, 0.8) * s;
+    bambooStalk(b, mul(P, T(Math.cos(a) * d, 0, Math.sin(a) * d)), rand(5, 9) * s, 0.09 * s, rand(-0.12, 0.12), pick([0x7a9a44, 0x8aa84c, 0x6a8a3a]));
+  }
+}
+
+// Corail : branches colorées et éventails.
+const CORALS = [0xff7a6a, 0xff9ab8, 0xb07ae0, 0xffb060, 0xff5a7a];
+export function coral(b, P, s = 1) {
+  const c = pick(CORALS);
+  for (let i = 0; i < 6; i++) {
+    const a = rand(0, 6.28), lean = rand(0.2, 0.7), h = rand(0.8, 1.6) * s;
+    const M = mul(P, T(0, 0, 0, a, 1, 1, 1, lean));
+    b.add('decor', G.cylLow, mul(M, T(0, h / 2, 0, 0, 0.16 * s, h, 0.16 * s)), c);
+    b.add('decor', G.ball, mul(M, T(0, h, 0, 0, 0.26 * s, 0.26 * s, 0.26 * s)), c);
+  }
+  b.add('decor', G.blob, mul(P, T(rand(-0.6, 0.6) * s, 0.9 * s, 0, rand(0, 3), 0.1 * s, 0.9 * s, 0.7 * s)), pick(CORALS));   // éventail
+}
+
+// Algue géante : ruban ondulé.
+export function kelp(b, P, h, color = 0x3f7a46) {
+  const n = Math.max(3, Math.round(h / 1.6)), ph = rand(0, 6);
+  for (let i = 0; i < n; i++) {
+    const y = (i + 0.5) * h / n, x = Math.sin(i * 0.9 + ph) * 0.35;
+    b.add('foliage', G.box, mul(P, T(x, y, 0, i * 0.5 + ph, 0.42, h / n + 0.15, 0.06, 0, Math.sin(i + ph) * 0.2)), i % 2 ? color : 0x568a44);
+  }
+}
+
+// Échoppe du marché des esprits (yatai) : comptoir, toit, rideaux et lanternes.
+export function stall(b, P, th) {
+  b.add('wood', G.box, mul(P, T(0, 0.55, 0, 0, 2.2, 1.1, 1.2)), 0x4a2a1e);
+  for (const k of [-1, 1]) b.add('wood', G.box, mul(P, T(k * 1.05, 1.5, -0.5, 0, 0.1, 3, 0.1)), COL.ink);
+  b.add('roof', G.box, mul(P, T(0, 3.05, -0.1, 0, 2.7, 0.14, 1.7, -0.25)), th.roof);
+  for (let i = -2; i <= 2; i++) b.add('decor', G.plane, mul(P, T(i * 0.44, 2.55, 0.55, 0, 0.4, 0.7, 1)), i % 2 ? 0x2a2440 : 0xd8302a);   // noren
+  for (const k of [-1, 1]) {
+    b.add('emissive', G.ball, mul(P, T(k * 0.8, 2.2, 0.75, 0, 0.36, 0.48, 0.36)), th.chochin);
+    b.glow(at(P, k * 0.8, 2.2, 0.75), 3, th.chochinGlow);
+  }
+}
+
+// Masque de yōkai flottant : kitsune blanc ou oni rouge.
+export function mask(b, P, kind = Math.random() < 0.6 ? 'kitsune' : 'oni') {
+  const face = kind === 'kitsune' ? 0xf6f0e6 : 0xc8302a;
+  b.add('decor', G.blob, mul(P, T(0, 0, 0, 0, 0.9, 1.1, 0.35)), face);
+  if (kind === 'kitsune') {
+    for (const k of [-1, 1]) {
+      b.add('decor', G.cone4, mul(P, T(k * 0.55, 1.05, 0, 0, 0.45, 0.7, 0.2, 0, -k * 0.35)), face);
+      b.add('emissive', G.box, mul(P, T(k * 0.32, 0.15, 0.33, 0, 0.32, 0.07, 0.02, 0, k * 0.4)), 0xff3a2a);
+    }
+    b.add('emissive', G.box, mul(P, T(0, 0.62, 0.3, 0, 0.08, 0.3, 0.02)), 0xff3a2a);
+  } else {
+    for (const k of [-1, 1]) {
+      b.add('decor', G.cone8, mul(P, T(k * 0.45, 1.15, 0, 0, 0.22, 0.6, 0.22, 0, -k * 0.3)), 0xf4ead0);
+      b.add('emissive', G.ball, mul(P, T(k * 0.3, 0.2, 0.3, 0, 0.2, 0.14, 0.05)), 0xffd040);
+    }
+  }
+  b.glow(at(P, 0, 0, 0.4), 2.2, kind === 'kitsune' ? 0xffb090 : 0xff6040);
+}
+
+// Cascade : rideau d'eau clair et nuage d'écume en bas.
+export function waterfall(b, P, h) {
+  b.add('cloud', G.box, mul(P, T(0, -h / 2, 0, 0, 1.4, h, 0.25)));
+  cloudPuff(b, mul(P, T(0, -h, 0)), 0.5);
+}
+
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 export function pagoda(b, P, th = THEMES.temple) {
   b.add('granite', G.box, mul(P, T(0, 0.3, 0, 0, 3.4, 0.6, 3.4)), th.stoneDark);
@@ -302,7 +445,11 @@ export function island(b, P, size, th = THEMES.temple) {
     }
     b.add('granite', G.cyl, mul(P, T(0, 0, 0, 0, size * 1.5, size * 0.12, size * 1.5)), 0xf3ede6);
   } else {
-    b.add('moss', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);
+    const style = th.island;
+    if (style === 'snow') b.add('decor', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.3, size)), th.moss);
+    else if (style === 'reef') b.add('rock', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.25, size)), th.moss);
+    else if (style === 'market') b.add('wood', G.cyl, mul(P, T(0, 0.05, 0, 0, size * 1.6, size * 0.12, size * 1.6)), 0x3a1e1a);
+    else b.add('moss', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), th.moss || COL.moss);
     // Socle : rocher photoscanné retourné (Poly Haven), sinon cônes de roche.
     const ry = rand(0, 6.28);
     if (b.model('boulder', mul(P, T(0, size * 0.15, 0, ry, size * 0.8, size * 2.2, size * 1.45, Math.PI)))) {
@@ -316,12 +463,34 @@ export function island(b, P, size, th = THEMES.temple) {
       b.add('rock', G.cone8, mul(P, T(size * 0.3, -size * 1.4, size * 0.2, rand(0, 3), size * 0.9, size * 1.6, size * 0.9, Math.PI)), COL.rockDark);
     }
   }
-  const n = Math.floor(rand(1, 3.5));
+  const style = th.island;
+  if (style === 'market') {
+    // Échoppes et masques flottants au-dessus
+    stall(b, mul(P, T(0, size * 0.12, 0, rand(0, 6), size * 0.35, size * 0.35, size * 0.35)), th);
+    for (let i = 0; i < 2; i++) mask(b, mul(P, T(rand(-size, size) * 0.6, size * rand(0.8, 1.3), rand(-size, size) * 0.5, rand(-0.5, 0.5), size * 0.22, size * 0.22, size * 0.22)));
+    return;
+  }
+  const n = style === 'bamboo' ? 3 : Math.floor(rand(1, 3.5));
   for (let i = 0; i < n; i++) {
     const a = rand(0, 6.28), r = rand(0, size * 0.55);
     tree(b, mul(P, T(Math.cos(a) * r, size * 0.2, Math.sin(a) * r, rand(0, 6))), size * 0.32, th);
   }
-  if (size > 5 && Math.random() < 0.45) pagoda(b, mul(P, T(-size * 0.3, size * 0.2, 0, rand(0, 6), 0.8, 0.8, 0.8)), th);
+  if (style === 'reef') {
+    for (let i = 0; i < 3; i++) {
+      const a = rand(0, 6.28), r = rand(0.3, 0.9) * size;
+      kelp(b, mul(P, T(Math.cos(a) * r, size * 0.1, Math.sin(a) * r, rand(0, 6))), rand(4, 9) * size * 0.25);
+    }
+    // Portique englouti, penché
+    if (Math.random() < 0.35) torii(b, mul(P, T(0, size * 0.1, 0, rand(0, 6), size * 0.18, size * 0.18, size * 0.18, 0, rand(-0.35, 0.35))), 5.4, th);
+  }
+  if (style === 'autumn' && size > 4 && Math.random() < 0.6) {
+    const a = rand(0, 6.28);
+    waterfall(b, mul(P, T(Math.cos(a) * size * 0.85, size * 0.05, Math.sin(a) * size * 0.85, -a + Math.PI / 2)), size * 1.6);
+  }
+  if (size > 5 && Math.random() < 0.45) {
+    const tilt = style === 'reef' ? rand(-0.3, 0.3) : 0;
+    pagoda(b, mul(P, T(-size * 0.3, size * 0.2, 0, rand(0, 6), 0.8, 0.8, 0.8, tilt)), th);
+  }
 }
 
 export function cloudPuff(b, P, s = 1, geo = G.puff) {
@@ -410,12 +579,17 @@ export class Distant {
     }
   }
 
-  update(camera, time) {
-    this.group.position.set(camera.position.x, 0, camera.position.z);
-    this.sea.position.y = U.uSeaY.value;
-    this.cumulus.position.y = U.uSeaY.value + 34;
+  // P : palette de l'ambiance (hOff, cumulus, kites) ; baseY : hauteur de la passerelle.
+  update(camera, time, P = {}, baseY = 0) {
+    const gy = baseY - (P.hOff || 0);
+    this.group.position.set(camera.position.x, gy, camera.position.z);
+    this.sea.position.y = U.uSeaY.value - gy;
+    this.cumulus.position.y = U.uSeaY.value + 34 - gy;
     this.cumulus.rotation.y = time * 0.004;
+    const cu = P.cumulus ?? 1, ki = P.kites ?? 1;
+    this.cumulus.visible = cu > 0.02; this.cumulus.scale.setScalar(Math.max(0.001, cu));
     for (const k of this.kites) {
+      k.visible = ki > 0.02; k.scale.setScalar(Math.max(0.001, ki));
       const { ph, y } = k.userData;
       k.lookAt(camera.position.x, k.position.y, camera.position.z);
       k.rotateZ(Math.sin(time * 0.8 + ph) * 0.25);
@@ -425,30 +599,53 @@ export class Distant {
   }
 }
 
-// ---------- Pétales portés par le vent ----------
+// ---------- Particules portées par le vent ----------
+// Une seule réserve de particules qui change d'allure selon la dimension :
+// pétales de cerisier, feuilles d'érable, flocons, bulles ou lucioles.
+const MODES = {
+  petals: { tints: [0xf7c3cc, 0xfbe3e3, 0xf3a9b8, 0xffffff], size: 1, wind: 1.2, fall: -0.6, spin: 1, glow: false },
+  leaves: { tints: [0xd8402a, 0xe8662a, 0xf0a030, 0xc02a2a], size: 1.9, wind: 1.6, fall: -0.9, spin: 1.3, glow: false },
+  snow: { tints: [0xffffff, 0xf4f8ff, 0xe8f0ff, 0xffffff], size: 0.75, wind: 0.5, fall: -1.4, spin: 0.3, glow: false },
+  bubbles: { tints: [0xd8fbff, 0xb8f0ff, 0xffffff, 0xa8e8f8], size: 0.8, wind: 0.2, fall: 1.3, spin: 0, glow: true, round: true },
+  fireflies: { tints: [0xffe08a, 0xfff0a0, 0xffc860, 0xe8ff90], size: 0.55, wind: 0.3, fall: 0, spin: 0, glow: true, round: true },
+  embers: { tints: [0xffb060, 0xff8040, 0xffd080, 0xff6a3a], size: 0.5, wind: 0.6, fall: 0.5, spin: 0, glow: true, round: true },
+};
+export const DIM_PARTICLES = ['petals', 'petals', 'bubbles', 'leaves', 'embers', 'snow', 'fireflies'];
+
 export class Petals {
   constructor(scene, n = 140) {
-    const geo = new THREE.PlaneGeometry(0.16, 0.11);
-    this.mesh = new THREE.InstancedMesh(geo, MAT.petal, n);
-    this.mesh.frustumCulled = false;
+    this.flat = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.16, 0.11), MAT.petal, n);
+    this.round = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.06, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }), n);
+    for (const m of [this.flat, this.round]) { m.frustumCulled = false; scene.add(m); }
     this.p = [];
-    const tints = [0xf7c3cc, 0xfbe3e3, 0xf3a9b8, 0xffffff];
     for (let i = 0; i < n; i++) {
       this.p.push({
         pos: new THREE.Vector3(rand(-22, 22), rand(-3, 12), rand(-22, 22)),
         rot: new THREE.Euler(rand(0, 6), rand(0, 6), rand(0, 6)), spin: rand(1, 4), ph: rand(0, 6),
       });
-      this.mesh.setColorAt(i, new THREE.Color(tints[i % tints.length]));
     }
-    scene.add(this.mesh);
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._one = new THREE.Vector3(1, 1, 1);
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3();
+    this.setMode('petals');
+  }
+
+  setMode(name) {
+    if (this.modeName === name) return;
+    this.modeName = name;
+    const M = this.mode = MODES[name] || MODES.petals;
+    this.mesh = M.round ? this.round : this.flat;
+    this.flat.visible = !M.round; this.round.visible = !!M.round;
+    const c = new THREE.Color();
+    for (let i = 0; i < this.p.length; i++) this.mesh.setColorAt(i, c.set(M.tints[i % M.tints.length]));
+    this.mesh.instanceColor.needsUpdate = true;
   }
 
   update(dt, time, center) {
+    const M = this.mode;
     for (let i = 0; i < this.p.length; i++) {
       const q = this.p[i];
-      q.pos.x += (1.2 + Math.sin(time + q.ph)) * dt;
-      q.pos.y += (-0.6 + Math.sin(time * 2 + q.ph) * 0.4) * dt;
+      q.pos.x += (M.wind + Math.sin(time + q.ph)) * dt * (M.round ? 0.4 : 1);
+      q.pos.y += (M.fall + Math.sin(time * 2 + q.ph) * 0.4) * dt;
       q.pos.z += Math.cos(time * 0.7 + q.ph) * 0.8 * dt;
       // Enroulement autour du joueur
       for (const ax of ['x', 'z']) {
@@ -456,8 +653,11 @@ export class Petals {
         if (d > 22) q.pos[ax] -= 44; else if (d < -22) q.pos[ax] += 44;
       }
       if (q.pos.y < center.y - 3) q.pos.y += 15;
-      q.rot.x += q.spin * dt; q.rot.y += q.spin * 0.7 * dt;
-      this.mesh.setMatrixAt(i, this._m.compose(q.pos, this._q.setFromEuler(q.rot), this._one));
+      else if (q.pos.y > center.y + 12) q.pos.y -= 15;
+      q.rot.x += q.spin * M.spin * dt; q.rot.y += q.spin * 0.7 * M.spin * dt;
+      let sc = M.size;
+      if (this.modeName === 'fireflies') sc *= 0.5 + 0.5 * Math.max(0, Math.sin(time * 2.5 + q.ph * 3));   // clignotement
+      this.mesh.setMatrixAt(i, this._m.compose(q.pos, this._q.setFromEuler(q.rot), this._s.setScalar(sc)));
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }

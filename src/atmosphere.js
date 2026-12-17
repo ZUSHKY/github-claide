@@ -71,13 +71,99 @@ const CLOUD_KEYS = [
   },
 ].map(parse);
 
+// Les nouvelles dimensions : une palette de « jour » et une de « nuit », les quatre moments
+// de la journée en sont des mélanges (crépuscule et aube un peu plus chauds).
+function cycle(day, night) {
+  const [d, n] = [parse(day), parse(night)];
+  const mix = (k) => {
+    const o = {};
+    for (const key in d) o[key] = d[key].isColor ? d[key].clone().lerp(n[key], k) : d[key] + (n[key] - d[key]) * k;
+    return o;
+  };
+  return [d, mix(0.42), n, mix(0.18)];
+}
+
+const OCEAN = cycle({ // Palais du Dragon des mers : sous l'eau, la lumière tombe de la surface
+  top: 0x6fd2e2, mid: 0x1f86a4, horizon: 0x0f557e, fog: 0x135d7e,
+  sun: 0xe6fdff, sunGlow: 0x7fe0f0, streak: 0xbff4ff, sunSize: 0.992, sunElev: 0.9,
+  light: 0xc4ecff, lightI: 1.7, hemiSky: 0x86d6ea, hemiGround: 0x1a3a56, hemiI: 1.5,
+  mLit: 0x2f8098, mShade: 0x143a5c, mSnow: 0x6fc0c8, cLit: 0x2a92aa, cShade: 0x0c3050, glow: 1.5, night: 0.15,
+}, {
+  top: 0x0f4064, mid: 0x0a2a4a, horizon: 0x061c36, fog: 0x082642,
+  sun: 0x9fe8ff, sunGlow: 0x3f90c4, streak: 0x3f80aa, sunSize: 0.994, sunElev: 0.9,
+  light: 0x80b4e4, lightI: 0.85, hemiSky: 0x306c9c, hemiGround: 0x0a1a2c, hemiI: 1.05,
+  mLit: 0x1a4c72, mShade: 0x08203a, mSnow: 0x3f80a0, cLit: 0x165270, cShade: 0x061830, glow: 2.4, night: 0.8,
+});
+const AUTUMN = cycle({ // Monts d'automne : érables flamboyants, lumière d'octobre
+  top: 0x6f9fd0, mid: 0xf2b47c, horizon: 0xffc48a, fog: 0xf0b68c,
+  sun: 0xff6a2a, sunGlow: 0xffa050, streak: 0xffe6c8, sunSize: 0.9975, sunElev: 0.18,
+  light: 0xffc890, lightI: 2.4, hemiSky: 0xffdcb0, hemiGround: 0x8a5a4a, hemiI: 1.4,
+  mLit: 0xe2743c, mShade: 0x7a4a5a, mSnow: 0xfff0e0, cLit: 0xfff0dc, cShade: 0xd8a8a0, glow: 0.6, night: 0,
+}, {
+  top: 0x141a3a, mid: 0x3a2a4a, horizon: 0x6a3a40, fog: 0x4a3040,
+  sun: 0xfff0d0, sunGlow: 0xd08060, streak: 0x6a4a50, sunSize: 0.9988, sunElev: 0.4,
+  light: 0xd0a8a0, lightI: 0.8, hemiSky: 0x6a4a60, hemiGround: 0x241820, hemiI: 1.0,
+  mLit: 0x8a4a40, mShade: 0x2a1a2a, mSnow: 0xd8c8d0, cLit: 0x8a6a70, cShade: 0x3a2a3a, glow: 2.2, night: 1,
+});
+const MARKET = cycle({ // Marché nocturne des esprits : toujours la nuit, ciel rougi par les lanternes
+  top: 0x1c1440, mid: 0x3e2050, horizon: 0x8e3c3c, fog: 0x4c2438,
+  sun: 0xffe8c0, sunGlow: 0xff7a4a, streak: 0x5a2a48, sunSize: 0.9988, sunElev: 0.35,
+  light: 0xffb89a, lightI: 0.95, hemiSky: 0x8e4c6c, hemiGround: 0x2a1020, hemiI: 1.25,
+  mLit: 0x4c2a4c, mShade: 0x1a0c20, mSnow: 0x8a6a8a, cLit: 0x7c3c52, cShade: 0x2a1228, glow: 2.6, night: 0.85,
+}, {
+  top: 0x0e0a24, mid: 0x26123c, horizon: 0x6c2a30, fog: 0x36182c,
+  sun: 0xfff0d8, sunGlow: 0xff6a3a, streak: 0x3a1a34, sunSize: 0.9988, sunElev: 0.4,
+  light: 0xd89a8a, lightI: 0.75, hemiSky: 0x6a3a58, hemiGround: 0x1a0a14, hemiI: 1.05,
+  mLit: 0x3a1e3a, mShade: 0x120814, mSnow: 0x6a5070, cLit: 0x5a2a40, cShade: 0x1a0a1c, glow: 2.8, night: 1,
+});
+const SNOW = cycle({ // Temple sous la neige
+  top: 0x9ab8dc, mid: 0xdfe8f2, horizon: 0xf4f2f0, fog: 0xe6ecf4,
+  sun: 0xfff2d8, sunGlow: 0xffe0c0, streak: 0xffffff, sunSize: 0.998, sunElev: 0.22,
+  light: 0xfff2e4, lightI: 2.2, hemiSky: 0xf0f6ff, hemiGround: 0x9aa8c0, hemiI: 1.6,
+  mLit: 0xf6f8fc, mShade: 0x8a9ac0, mSnow: 0xffffff, cLit: 0xf4f8ff, cShade: 0xa8bcd8, glow: 0.6, night: 0,
+}, {
+  top: 0x08142e, mid: 0x1a2c50, horizon: 0x3a5080, fog: 0x2a3c60,
+  sun: 0xf4f8ff, sunGlow: 0x8ab0e0, streak: 0x3a5078, sunSize: 0.9992, sunElev: 0.45,
+  light: 0xa8c0f0, lightI: 0.9, hemiSky: 0x4a6aa0, hemiGround: 0x1a2238, hemiI: 1.1,
+  mLit: 0x8aa0d0, mShade: 0x2a3658, mSnow: 0xd8e4ff, cLit: 0x6a88b8, cShade: 0x1e2c4c, glow: 2.2, night: 1,
+});
+const BAMBOO = cycle({ // Bambouseraie au clair de lune : grande lune bleue
+  top: 0x0c1c38, mid: 0x1c3a58, horizon: 0x3a6a78, fog: 0x24465a,
+  sun: 0xe8f4ff, sunGlow: 0x7ab0e0, streak: 0x2a4a68, sunSize: 0.9955, sunElev: 0.28,
+  light: 0xa8d0ff, lightI: 1.15, hemiSky: 0x4a7a9a, hemiGround: 0x142420, hemiI: 1.25,
+  mLit: 0x2a5a6a, mShade: 0x0e2030, mSnow: 0x8ab0c8, cLit: 0x3a6a7a, cShade: 0x12283a, glow: 2.0, night: 0.8,
+}, {
+  top: 0x060e22, mid: 0x10243e, horizon: 0x24485a, fog: 0x183244,
+  sun: 0xf0f8ff, sunGlow: 0x6a9ad0, streak: 0x1e3a54, sunSize: 0.9955, sunElev: 0.32,
+  light: 0x90b8ef, lightI: 0.9, hemiSky: 0x3a6488, hemiGround: 0x0e1a18, hemiI: 1.0,
+  mLit: 0x1e4656, mShade: 0x0a1828, mSnow: 0x6a90a8, cLit: 0x2a5464, cShade: 0x0c1e2e, glow: 2.3, night: 1,
+});
+
+// Réglages propres à chaque dimension, communs à toute la journée :
+// brouillard, ligne de neige des montagnes, aurore, effet sous-marin, arc-en-ciel,
+// hauteur de la mer (par rapport à la passerelle) et des montagnes, étalonnage, décor lointain.
+const EXTRA = [
+  { fogNear: 40, fogFar: 240, snowLine: 30, aurora: 0, under: 0, rainbow: 0, seaOff: -34, hOff: 0, sat: 1.1, tintR: 0, tintB: 0, cumulus: 1, kites: 1 },
+  { fogNear: 40, fogFar: 240, snowLine: 30, aurora: 0, under: 0, rainbow: 1, seaOff: -10, hOff: 26, sat: 1.14, tintR: 0, tintB: 0.03, cumulus: 1, kites: 1 },
+  { fogNear: 12, fogFar: 150, snowLine: 999, aurora: 0, under: 1, rainbow: 0, seaOff: -60, hOff: 6, sat: 1.06, tintR: -0.03, tintB: 0.04, cumulus: 0, kites: 0 },
+  { fogNear: 40, fogFar: 230, snowLine: 58, aurora: 0, under: 0, rainbow: 0, seaOff: -34, hOff: 0, sat: 1.14, tintR: 0.02, tintB: -0.02, cumulus: 1, kites: 1 },
+  { fogNear: 30, fogFar: 210, snowLine: 999, aurora: 0, under: 0, rainbow: 0, seaOff: -40, hOff: 0, sat: 1.15, tintR: 0.03, tintB: 0, cumulus: 0, kites: 0 },
+  { fogNear: 30, fogFar: 200, snowLine: -90, aurora: 1, under: 0, rainbow: 0, seaOff: -22, hOff: 0, sat: 0.96, tintR: -0.02, tintB: 0.04, cumulus: 1, kites: 0.6 },
+  { fogNear: 25, fogFar: 190, snowLine: 999, aurora: 0, under: 0, rainbow: 0, seaOff: -30, hOff: 0, sat: 1.0, tintR: -0.02, tintB: 0.02, cumulus: 0, kites: 0 },
+];
+
 // Les valeurs écrites en hexadécimal sont des couleurs ; les autres (intensités, tailles…) des nombres.
 function parse(k) {
+  if (k._parsed) return k;
   const NUM = ['sunSize', 'sunElev', 'lightI', 'hemiI', 'glow', 'night'];
   const o = {};
   for (const [key, v] of Object.entries(k)) o[key] = NUM.includes(key) ? v : col(v);
+  Object.defineProperty(o, '_parsed', { value: true });
   return o;
 }
+
+// Palettes de chaque dimension (0 : temples, 1 : nuages, 2 : océan, 3 : automne, 4 : marché, 5 : neige, 6 : bambous)
+const DIM_KEYS = [KEYS, CLOUD_KEYS, OCEAN, AUTUMN, MARKET, SNOW, BAMBOO];
 
 const PHASE_M = 650;   // mètres par phase de la journée
 
@@ -91,8 +177,11 @@ export const U = {
   uMLit: { value: col(0) }, uMShade: { value: col(0) }, uMSnow: { value: col(0) },
   uCLit: { value: col(0) }, uCShade: { value: col(0) },
   uGlow: { value: 1 }, uNight: { value: 0 },
-  uWorld: { value: 0 },        // 0 : monde des temples, 1 : monde des nuages
+  uWorld: { value: 0 },        // présence de l'arc-en-ciel (monde des nuages)
   uSeaY: { value: -34 },       // hauteur de la mer de nuages
+  uSnowLine: { value: 30 },    // altitude de la neige sur les montagnes
+  uAurora: { value: 0 },       // aurore boréale (temple sous la neige, la nuit)
+  uUnder: { value: 0 },        // 1 : sous l'eau (Palais du Dragon des mers)
 };
 
 // ---------- Ciel ----------
@@ -118,7 +207,7 @@ function makeSky() {
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uTop, uMid, uHorizon, uFog, uSun, uSunGlow, uStreak, uSunDir;
-      uniform float uSunSize, uTime, uNight;
+      uniform float uSunSize, uTime, uNight, uAurora, uUnder;
       varying vec3 vDir;
       ${NOISE_GLSL}
       void main() {
@@ -134,11 +223,26 @@ function makeSky() {
         float n = fbm(sp * vec2(.9, 2.6) + vec2(uTime * .01, 0.));
         float band = smoothstep(0.0, .08, h) * smoothstep(.55, .1, h);
         vec3 cloud = uStreak + uSunGlow * pow(sd, 3.) * .6;
-        c = mix(c, cloud, smoothstep(.52, .78, n) * band * .75);
+        c = mix(c, cloud, smoothstep(.52, .78, n) * band * .75 * (1. - uUnder));
         // Étoiles
         vec3 g = floor(d * 260.);
         float st = step(.9978, hash12(g.xy + g.z * 7.13)) * smoothstep(.04, .35, h);
-        c += st * uNight * (.6 + .4 * sin(uTime * 3. + g.x));
+        c += st * uNight * (.6 + .4 * sin(uTime * 3. + g.x)) * (1. - uUnder);
+        float ang = atan(d.x, d.z);
+        // Aurore boréale : rideaux verts et violets qui ondulent
+        if (uAurora > 0.) {
+          float cur = vnoise(vec2(ang * 5. + uTime * .05, uTime * .03)) * .25 + .28;
+          float curtain = smoothstep(.12, 0., abs(h - cur)) + .5 * smoothstep(.3, 0., h - cur) * step(cur, h);
+          float rays = pow(vnoise(vec2(ang * 40. + uTime * .2, 1.)), 2.);
+          vec3 ac = mix(vec3(.2, 1., .55), vec3(.6, .3, 1.), smoothstep(cur, cur + .25, h));
+          c += ac * curtain * rays * uAurora * uNight * .55 * smoothstep(.02, .15, h);
+        }
+        // Sous l'eau : rayons de lumière depuis la surface et reflets mouvants
+        if (uUnder > 0.) {
+          float shafts = pow(vnoise(vec2(ang * 9. + uTime * .08, uTime * .05)), 3.) * smoothstep(-.1, .8, h);
+          float caust = smoothstep(.55, .9, fbm(d.xz / (h + .25) * 3. + uTime * .15)) * smoothstep(.3, .9, h);
+          c += (uSunGlow * shafts * .7 + uSun * caust * .35) * uUnder;
+        }
         // Disque du soleil (ou de la lune)
         float disc = smoothstep(uSunSize, uSunSize + .0006, dot(d, uSunDir));
         c = mix(c, uSun, disc);
@@ -163,23 +267,30 @@ export class Atmosphere {
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
     scene.add(this.hemi, this.sun, this.sun.target);
     this.azimuth = -0.45;
-    this.set(0);
+    this.set(0, 0);
   }
 
   // t : position dans le cycle (0 = heure dorée, 1 = crépuscule, 2 = nuit, 3 = aube)
-  // world : 0 = temples, 1 = nuages (mélange progressif pendant la transition)
-  set(t, world = 0) {
+  // from → to : dimensions, blend : avancement de la transition (0 → 1)
+  // baseY : hauteur de la passerelle (la mer et les montagnes se placent par rapport à elle)
+  set(t, from = 0, to = from, blend = 0, baseY = 0) {
     const i = Math.floor(t) % 4, f = t - Math.floor(t);
     const k = THREE.MathUtils.smoothstep(f, 0.6, 1); // longue tenue, puis transition
     const L = (x, y, k) => (x.isColor ? x.clone().lerp(y, k) : x + (y - x) * k);
+    const A = DIM_KEYS[from], B = DIM_KEYS[to];
     const P = {};
     for (const key in KEYS[0]) {
-      const a = L(KEYS[i][key], KEYS[(i + 1) % 4][key], k);
-      const c = L(CLOUD_KEYS[i][key], CLOUD_KEYS[(i + 1) % 4][key], k);
-      P[key] = L(a, c, world);
+      const a = L(A[i][key], A[(i + 1) % 4][key], k);
+      const c = L(B[i][key], B[(i + 1) % 4][key], k);
+      P[key] = L(a, c, blend);
     }
-    U.uWorld.value = world;
-    U.uSeaY.value = -34 + world * 50;   // la mer de nuages remonte juste sous la passerelle céleste
+    for (const key in EXTRA[0]) P[key] = L(EXTRA[from][key], EXTRA[to][key], blend);
+    U.uWorld.value = P.rainbow;
+    U.uSeaY.value = baseY + P.seaOff;
+    U.uSnowLine.value = P.snowLine;
+    U.uAurora.value = P.aurora;
+    U.uUnder.value = P.under;
+    this.scene.fog.near = P.fogNear; this.scene.fog.far = P.fogFar;
 
     U.uTop.value.copy(P.top); U.uMid.value.copy(P.mid); U.uHorizon.value.copy(P.horizon);
     U.uFog.value.copy(P.fog); U.uSun.value.copy(P.sun); U.uSunGlow.value.copy(P.sunGlow);
@@ -196,9 +307,9 @@ export class Atmosphere {
     this.palette = P;
   }
 
-  update(time, distance, camera, world = 0) {
+  update(time, distance, camera, from = 0, to = from, blend = 0, baseY = 0) {
     U.uTime.value = time;
-    this.set(distance / PHASE_M, world);
+    this.set(distance / PHASE_M, from, to, blend, baseY);
     this.sky.position.copy(camera.position);
     // La lumière directionnelle suit la caméra (utile si on ajoute des ombres plus tard)
     this.sun.position.copy(camera.position).addScaledVector(U.uSunDir.value, 100);

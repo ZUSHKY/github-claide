@@ -44,12 +44,20 @@ Un arbre sur trois est un cerisier en fleurs. Des vols d'oiseaux et de grues tra
 
 Toutes les ressources tierces et leurs licences sont listées dans [assets/CREDITS.md](assets/CREDITS.md).
 
-### Le monde des nuages
+### Les sept dimensions
 
-À un moment tiré au hasard **entre 950 et 1 020 m**, la passerelle débouche sur un grand escalier
-sous un tunnel de portiques (du vermillon à l'or). Kõra le monte tout seul pendant environ 2 secondes,
-traverse un voile de nuages, et arrive dans le **monde céleste** : passerelle de marbre et d'or posée sur les nuages,
-lanternes de jade, lanternes de papier flottantes, îles de nuages fleuries, arc-en-ciel.
+1. **Le monde de base** : la passerelle vermillon au-dessus de la mer, sakuras et pagodes.
+2. **Le monde des nuages** : toujours en premier. À un moment tiré au hasard **entre 950 et 1 020 m**, Kõra gravit un grand escalier
+   sous un tunnel de portiques et arrive sur une passerelle de marbre et d'or posée sur les nuages.
+3. **Le Palais du Dragon des mers** : monde sous-marin, coraux, algues, poissons koï et bulles.
+4. **Les Monts d'automne** : érables rouges, cascades et feuilles qui tombent.
+5. **Le Marché nocturne des esprits** : guirlandes de lanternes, échoppes et masques flottants.
+6. **Le Temple sous la neige** : cèdres enneigés, flocons et aurore dans le ciel.
+7. **La Bambouseraie au clair de lune** : bambous géants et lucioles.
+
+Après les nuages, **tous les 500 à 600 m**, Kõra traverse un tunnel de portiques (un *portail*) qui l'emmène
+dans une dimension tirée au sort, jamais la même deux fois de suite : chaque partie a son propre parcours.
+La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
 ### Son
 
@@ -114,6 +122,8 @@ ombres et post-traitement compris), et la qualité baisse toute seule si le tél
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
 directement dans le monde des nuages). `?depart=900` permet de voir l'escalier arriver très vite.
+`?dim=3` démarre directement dans une dimension (0 à 6, dans l'ordre de la liste ci-dessus), et `?essai=1`
+change de dimension tous les 150 m environ pour les parcourir rapidement.
 
 Après une modification, augmenter `VERSION` dans `sw.js` pour que les joueurs reçoivent la mise à jour.
 

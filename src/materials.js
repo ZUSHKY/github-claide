@@ -61,6 +61,11 @@ export const kiteTex = canvasTex(128, 160, (g) => {
 // ---------- Matériaux simples ----------
 export const MAT = {
   floor: planks(0xffe6cc),
+  floorSea: planks(0x8ec4c4),
+  floorAutumn: planks(0xffc89a),
+  floorMarket: planks(0xa86a62),
+  floorSnow: planks(0xf4f8ff),
+  floorBamboo: planks(0xc4cca8),
   // Matériaux PBR texturés (Poly Haven, CC0), teintés par la palette
   wood: triplanar('japanese_cedar_planks', { scale: 0.9, rough: 0.5, detail: 0.6, normal: 0.8 }),
   stone: triplanar('mossy_rock', { scale: 0.9, rough: 0.9, detail: 0.9, keepHue: 0.6 }),
@@ -149,7 +154,7 @@ export const cloudMat = new THREE.ShaderMaterial({
 export const mountainMat = new THREE.ShaderMaterial({
   uniforms: {
     uSunDir: U.uSunDir, uMLit: U.uMLit, uMShade: U.uMShade, uMSnow: U.uMSnow,
-    uFog: U.uFog, uSunGlow: U.uSunGlow, uSeaY: U.uSeaY,
+    uFog: U.uFog, uSunGlow: U.uSunGlow, uSeaY: U.uSeaY, uSnowLine: U.uSnowLine,
   },
   vertexShader: /* glsl */`
     varying vec3 vW;
@@ -159,7 +164,7 @@ export const mountainMat = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */`
     uniform vec3 uSunDir, uMLit, uMShade, uMSnow, uFog, uSunGlow;
-    uniform float uSeaY;
+    uniform float uSeaY, uSnowLine;
     varying vec3 vW;
     ${NOISE_GLSL}
     void main() {
@@ -169,7 +174,7 @@ export const mountainMat = new THREE.ShaderMaterial({
       float lit = smoothstep(-.1, .5, l);
       vec3 c = mix(uMShade, uMLit, lit);
       // Neige sur les sommets, plutôt sur les pentes douces
-      float line = 30. + vnoise(vW.xz * .05) * 30.;
+      float line = uSnowLine + vnoise(vW.xz * .05) * 30.;
       float snow = smoothstep(line, line + 8., vW.y) * smoothstep(.3, .7, n.y);
       c = mix(c, mix(uMShade * 1.6, uMSnow, lit), snow);
       // Liseré doré sur les arêtes face au soleil
