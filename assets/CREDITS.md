@@ -36,3 +36,20 @@ avec glTF-Transform. Aucune attribution n'est exigée, mais merci aux auteurs :
 | Clay Plaster (murs des pagodes) | `assets/textures/clay_plaster_*` | Amal Kumar |
 | Namaqualand Boulder 05 (socles des îles) | `assets/models/boulder.glb` | Jenelle van Heerden, Dario Barresi |
 | Moon Rock 02 (rochers) | `assets/models/rock.glb` | Rico Cilliers, Greg Zaal, Jenelle van Heerden |
+
+## Sons et instruments (CC0 1.0 — domaine public)
+
+Tous les sons sont en CC0 : utilisation commerciale autorisée, sans attribution obligatoire.
+Ils ont été découpés, nettoyés, normalisés et convertis en MP3 mono (compatible iOS et Android).
+
+| Ressource | Fichiers | Source |
+|---|---|---|
+| Đàn tranh, cithare sœur du koto (notes et glissandos) | `assets/audio/koto-*` | [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL), Sam Gossner et contributeurs |
+| Psaltérion pincé (joué comme un shamisen) | `assets/audio/shamisen-*` | VCSL |
+| Flûte à bec ténor avec vibrato (jouée comme un shakuhachi : glissé et souffle ajoutés) | `assets/audio/shaku-*` | VCSL |
+| Grosse caisse, tambour sur cadre, tom (joués comme des taiko) | `assets/audio/taiko-*` | VCSL |
+| Tambour à fente (bois), gong, carillons à main | `assets/audio/wood-*`, `gong`, `chime-*` | VCSL |
+| Souffles, tissu, glissade, impacts, pas, interface | `assets/audio/woosh*`, `cloth*`, `slide1`, `land*`, `step-wood`, `hit-*`, `ui-*` | [Kenney](https://kenney.nl) (Foley Sounds, RPG Audio, Casino Audio, Impact Sounds, Interface Sounds), via [open-game-sfx-index](https://github.com/Mcamento8/open-game-sfx-index) et [game-assets](https://github.com/eturner58/game-assets) |
+
+La musique n'est pas un fichier enregistré : elle est composée en direct par le jeu (`src/audio.js`)
+à partir de ces échantillons.

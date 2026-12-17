@@ -53,12 +53,16 @@ lanternes de jade, lanternes de papier flottantes, îles de nuages fleuries, arc
 
 ### Son
 
-Musique et bruitages **entièrement synthétisés en code** (aucun fichier audio) : koto sur une gamme pentatonique
-japonaise, nappe, flûte, taiko dont l'intensité suit la vitesse ; gamme plus lumineuse et carillons dans le monde
-des nuages. Clochette qui monte d'une note quand on enchaîne les bobines. Bouton haut-parleur pour couper le son.
-Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
+Identité sonore japonaise faite de **vrais instruments enregistrés** (banques libres CC0, voir les crédits) :
+koto, shamisen, shakuhachi, taiko, gong et carillons. La musique est **composée en direct** par le jeu :
+- au menu, un koto lent et des phrases de shakuhachi ;
+- en partie, les couches s'ajoutent avec la vitesse (taiko, shamisen, bois), et le tempo accélère ;
+- chaque dimension a sa gamme et ses instruments.
 
-Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
+Bruitages pour les déplacements, sauts, glissades, atterrissages, chocs, bobines (une note de plus à chaque
+bobine enchaînée), enchaînements, records, boutons et fin de partie. La hauteur des sons répétitifs varie
+légèrement, le nombre de voix est limité et un limiteur évite toute saturation.
+Bouton haut-parleur pour couper le son. Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
 
 ## Jouer sur son téléphone
 
@@ -99,7 +103,8 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/input.js` | Gestes de glissement et clavier |
 | `src/fauna.js` | Oiseaux, grues et dragon |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
-| `src/audio.js` | Musique générative et bruitages (Web Audio) |
+| `src/audio.js` | Moteur audio : musique composée en direct à partir d'échantillons, bruitages (Web Audio) |
+| `assets/audio/` | Échantillons d'instruments et bruitages (MP3, CC0) |
 | `src/palette.js` | Couleurs du personnage |
 | `assets/` | Modèles glTF, textures WebP, polices, et `CREDITS.md` (licences) |
 | `vendor/` | [Three.js](https://threejs.org) r187, GLTFLoader, décodeur meshopt et postprocessing, inclus pour fonctionner hors ligne |

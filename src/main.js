@@ -115,7 +115,7 @@ function reset() {
   world = worldTarget = START_DIST > skyAt ? 1 : 0; veil = 0;
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
   Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
-  speed = SPEED_START; threads = 0;
+  speed = SPEED_START; threads = 0; recordCheered = false;
   stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   placeKora();
@@ -147,8 +147,8 @@ function act(a) {
   if (seg.kind === 'stairs') return;   // Kõra monte tout seul
   if (a === 'left' || a === 'right') {
     const sign = a === 'right' ? 1 : -1;
-    if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(); }
-    else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(); }
+    if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(sign); }
+    else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(sign); }
   } else if (a === 'up') {
     if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
   } else if (a === 'down') {
@@ -188,6 +188,13 @@ function die(kind) {
   if (kind === 'rope') p.vy = 5;
 }
 
+// Record battu en pleine course : petite fanfare (une seule fois par partie).
+let recordCheered = false;
+function checkRecord() {
+  if (recordCheered || best <= 0) return;
+  if (Math.floor(distance) + threads * 10 > best) { recordCheered = true; sound.record(); }
+}
+
 const difficulty = () => Math.min(1, distance / 2500);
 
 // ---------- Mise à jour ----------
@@ -199,6 +206,7 @@ function updatePlay(dt) {
   p.slow = Math.max(0, p.slow - dt);
   const v = speed * (p.slow > 0 ? 0.7 : 1);
   p.s += v * dt; distance += v * dt;
+  checkRecord();
 
   // Segment qui continue tout droit : on passe au suivant sans virage.
   if (seg.turn === 0 && p.s >= seg.len) {
@@ -226,6 +234,7 @@ function updatePlay(dt) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
     if (p.y <= HOVER && !seg.onGap(p.s)) {
       p.y = HOVER; p.vy = 0; p.air = false;
+      sound.land();
       sparkles.dust(tmp2.copy(kora.root.position).setY(ground + 0.15));
     }
   } else {
@@ -252,6 +261,7 @@ function updatePlay(dt) {
       const now = performance.now() / 1000;
       combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
       sound.coin(combo);
+      checkRecord();
       sparkles.burst(seg.worldOf(it.lx, it.y, it.s));
     }
   }
@@ -341,7 +351,7 @@ function updateWorld(dt, time) {
   ui.veil.style.opacity = veil.toFixed(3);
 
   sound.intensity = state === 'play' ? 0.3 + 0.7 * (speed - SPEED_START) / (SPEED_MAX - SPEED_START) : 0;
-  sound.world = world; sound.night = U.uNight.value;
+  sound.night = U.uNight.value;
   distant.update(camera, time);
   petals.update(dt, time, kora.root.position);
   lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
@@ -373,6 +383,8 @@ function startGame() {
   sound.unlock(); sound.click();
   if (state !== 'title') reset();
   state = 'play';
+  sound.setDimension(world > 0.5 ? 1 : 0, false);
+  sound.setMode('play');
   input.clear();
   show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true);
 }
@@ -392,11 +404,15 @@ function gameOver() {
   $('over-best').classList.toggle('record', record);
   $('title-best').textContent = best;
   show(ui.hud, false); show(ui.over, true);
+  sound.gameOver(record);
 }
 
 function toTitle() {
+  sound.click();
   reset();
   state = 'title';
+  sound.setDimension(0, false);
+  sound.setMode('menu');
   show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true);
 }
 
@@ -409,16 +425,16 @@ $('btn-play').onclick = startGame;
 $('btn-retry').onclick = startGame;
 $('btn-menu').onclick = toTitle;
 $('btn-quit').onclick = toTitle;
-$('btn-pause').onclick = () => pause(true);
-$('btn-resume').onclick = () => pause(false);
+$('btn-pause').onclick = () => { sound.click(); pause(true); };
+$('btn-resume').onclick = () => { pause(false); sound.click(); };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pause(true); sound.pause(true); }
   else if (state !== 'pause') sound.pause(false);
 });
 // Le son ne peut démarrer qu'après un geste de l'utilisateur (règle des navigateurs mobiles).
-addEventListener('pointerdown', () => sound.unlock());
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, () => sound.unlock(), { passive: true });
 const soundLabel = () => ui.soundBtn.classList.toggle('muted', sound.muted);
-ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); };
+ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); sound.click(); };
 soundLabel();
 
 
