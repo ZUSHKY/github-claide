@@ -286,6 +286,8 @@ function updateDying(dt) {
   if (deathTimer > 1.4) gameOver();
 }
 
+const CAM_LATERAL_LAG = 0.45;   // part du déplacement latéral que la caméra ne suit pas
+const camShift = new THREE.Vector3(), camShiftTarget = new THREE.Vector3();
 function updateCamera(dt) {
   const seg = track.segs[p.seg];
   const yawTarget = yawOf(seg.dir);
@@ -308,7 +310,13 @@ function updateCamera(dt) {
     rotY(0, 0, -7, camYaw, look).add(k);
     look.y = (ground + seg.groundAt(p.s + 7)) / 2 + 1.0 + lift * 0.5;
     camK = Math.min(10, camK + dt * 6);
+    // Changement de voie : la caméra ne suit qu'une partie du déplacement latéral, en douceur,
+    // sans pivoter : c'est Kõra qui glisse à l'écran plutôt que tout le décor.
+    camShiftTarget.copy(rightOf(seg.dir)).multiplyScalar(-p.lx * CAM_LATERAL_LAG);
   }
+  if (state === 'title') camShiftTarget.set(0, 0, 0);
+  camShift.lerp(camShiftTarget, damp(4.5, dt));
+  eye.add(camShift); look.add(camShift);
   camera.position.lerp(eye, damp(camK, dt));
   if (!camera.userData.look) camera.userData.look = look.clone();
   camera.userData.look.lerp(look, damp(camK * 1.2, dt));
@@ -320,7 +328,7 @@ function updateCamera(dt) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * damp(2, dt); camera.updateProjectionMatrix(); }
   shake = Math.max(0, shake - dt * 1.6);
   const t = performance.now() / 1000;
-  camera.rotateZ(p.roll * 0.12 + Math.sin(t * 47) * shake * 0.05);
+  camera.rotateZ(p.roll * 0.06 + Math.sin(t * 47) * shake * 0.05);
   camera.rotateX(Math.sin(t * 61) * shake * 0.04);
 }
 
