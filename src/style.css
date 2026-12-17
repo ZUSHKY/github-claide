@@ -142,13 +142,59 @@ button { font-family: inherit; cursor: pointer; }
 .score { font-size: 15px; margin: 6px 0 2px; letter-spacing: .08em; }
 .score b { font-family: var(--serif); color: var(--vermilion); font-size: 30px; margin-left: 6px; }
 .card .best { color: rgba(29,26,23,.6); margin: 0 0 14px; }
-#over-best.record { color: var(--vermilion); font-weight: 700; animation: pop .5s ease .3s both; }
 
 /* Voile de nuages (passage vers le monde céleste) */
 #veil {
   position: fixed; inset: 0; pointer-events: none; opacity: 0;
   background: radial-gradient(ellipse at center, #fffaf3 0%, #fbeff0 60%, #f3e6ef 100%);
 }
+
+/* Bouton « Jouer » illustré */
+#btn-play {
+  margin-top: auto; padding: 0; border: 0; background: url(../assets/ui-play.webp) center / contain no-repeat;
+  width: min(80vw, 340px); aspect-ratio: 720 / 168; font-size: 0; color: transparent;
+  filter: drop-shadow(0 8px 16px rgba(60,10,4,.45));
+  transition: transform .12s ease, filter .12s ease, opacity .3s;
+  animation: rise .7s .2s cubic-bezier(.2,.9,.3,1.2) both;
+}
+#btn-play:active { transform: translateY(2px) scale(.97); filter: drop-shadow(0 3px 6px rgba(60,10,4,.45)) brightness(1.08); }
+#btn-play:disabled { opacity: .45; filter: grayscale(.4); }
+.loading { margin: 4px 0 0; font-size: 12px; letter-spacing: .08em; color: rgba(251,246,236,.85); text-shadow: 0 1px 4px rgba(29,26,23,.7); }
+
+/* Fin de partie : parchemin illustré, textes et chiffres posés dessus */
+.scroll {
+  position: relative; container-type: inline-size;
+  width: min(94vw, 430px, 52dvh);
+  animation: rise .5s cubic-bezier(.2,.9,.3,1.2) both;
+}
+.scroll-bg { display: block; width: 100%; height: auto; pointer-events: none; filter: drop-shadow(0 18px 40px rgba(10,8,14,.5)); }
+.scroll > :not(.scroll-bg) { position: absolute; margin: 0; text-align: center; }
+.s-title {
+  left: 14%; width: 72%; top: 24.4%; height: 8.7%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--serif); font-weight: 800; font-size: 6.4cqw; line-height: 1.15; color: #3b2414;
+}
+.s-num {
+  top: 36.6%; transform: translateX(-50%);
+  font-family: var(--serif); font-weight: 800; font-size: 8.6cqw; line-height: 1; color: #3b2414;
+  font-variant-numeric: tabular-nums;
+}
+.s-dist { left: 39.4%; }
+.s-threads { left: 71.1%; }
+.s-score {
+  left: 0; width: 100%; top: 50.6%;
+  font-family: var(--serif); font-weight: 800; font-size: 10cqw; line-height: 1; color: var(--vermilion);
+  text-shadow: 0 1px 0 rgba(255,255,255,.6);
+}
+.s-best {
+  left: 0; width: 100%; top: 55%;
+  font-family: var(--serif); font-weight: 600; font-size: 4.4cqw; color: rgba(59,36,20,.75);
+}
+.s-best.record { color: var(--vermilion); font-weight: 800; font-style: italic; animation: pop .5s ease .3s both; }
+.s-hit { padding: 0; border: 0; background: transparent; border-radius: 999px; transition: background .12s; }
+.s-hit:active { background: rgba(255,240,200,.22); }
+.s-retry { left: 14.1%; width: 72.3%; top: 59%; height: 8.7%; }
+.s-menu { left: 17.6%; width: 64.6%; top: 69.3%; height: 8.7%; }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }

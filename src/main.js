@@ -61,10 +61,11 @@ const playBtn = document.getElementById('btn-play');
 playBtn.disabled = true;
 {
   let a = 0, b = 0;
-  const label = () => { playBtn.textContent = `Chargement ${Math.round((a + b) * 50)} %`; };
+  const label = () => { document.getElementById('load-label').textContent = `Chargement ${Math.round((a + b) * 50)} %`; };
   await Promise.all([loadAssets((k) => { a = k; label(); }), texturesLoaded((k) => { b = k; label(); })]);
 }
-playBtn.textContent = 'Jouer'; playBtn.disabled = false;
+playBtn.disabled = false;
+document.getElementById('load-label').classList.add('hidden');
 
 // ---------- Monde ----------
 const input = new Input();

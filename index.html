@@ -15,6 +15,8 @@
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="src/style.css">
   <link rel="preload" href="assets/logo.webp" as="image">
+  <link rel="preload" href="assets/ui-play.webp" as="image">
+  <link rel="preload" href="assets/ui-over.webp" as="image">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -35,7 +37,8 @@
   <div id="screen-title" class="screen">
     <h1 class="logo"><img src="assets/logo.webp" alt="Kõra — l'esprit du vent" width="960" height="483"></h1>
     <p class="story">Les fils des cerfs-volants sacrés ont été coupés.<br>Rattrape-les avant que la Grande Tempête ne t'emporte.</p>
-    <button class="btn" id="btn-play" disabled>Chargement…</button>
+    <button id="btn-play" aria-label="Jouer" disabled>Jouer</button>
+    <p id="load-label" class="loading">Chargement…</p>
     <ul class="help">
       <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
       <li>Glisse <b>vers le haut</b> : sauter · <b>vers le bas</b> : passer sous les cordes</li>
@@ -55,17 +58,16 @@
 
   <!-- Fin de partie -->
   <div id="screen-over" class="screen hidden">
-   <div class="card">
-    <h2 id="over-title">La tempête t'a rattrapé</h2>
-    <div class="stats">
-      <div><span id="over-dist">0</span><small>mètres</small></div>
-      <div><span id="over-threads">0</span><small>fils</small></div>
+    <div class="scroll">
+      <img class="scroll-bg" src="assets/ui-over.webp" alt="" width="780" height="1419">
+      <h2 id="over-title" class="s-title">La tempête t'a rattrapé</h2>
+      <span id="over-dist" class="s-num s-dist">0</span>
+      <span id="over-threads" class="s-num s-threads">0</span>
+      <b id="over-score" class="s-score">0</b>
+      <p id="over-best" class="s-best">Record : 0</p>
+      <button id="btn-retry" class="s-hit s-retry" aria-label="Rejouer"></button>
+      <button id="btn-menu" class="s-hit s-menu" aria-label="Menu"></button>
     </div>
-    <p class="score">Score <b id="over-score">0</b></p>
-    <p class="best" id="over-best">Record : 0</p>
-    <button class="btn" id="btn-retry">Rejouer</button>
-    <button class="btn ghost" id="btn-menu">Menu</button>
-   </div>
   </div>
 
   <script type="module" src="src/main.js"></script>
