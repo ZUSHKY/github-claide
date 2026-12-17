@@ -97,25 +97,15 @@ button { font-family: inherit; cursor: pointer; }
 .card h2 { font-family: var(--serif); font-weight: 800; font-size: 26px; margin: 4px 0 16px; line-height: 1.2; }
 
 /* Titre */
-#screen-title { justify-content: flex-start; padding-top: calc(var(--top) + 5vh); padding-bottom: var(--bottom); background: linear-gradient(180deg, rgba(20,16,24,.0) 55%, rgba(20,16,24,.55)); }
-.logo { position: relative; display: inline-block; animation: rise .8s cubic-bezier(.2,.9,.3,1) both; }
-h1 {
-  font-family: var(--serif); font-weight: 800; font-size: min(24vw, 112px); margin: 0; line-height: 1;
-  color: var(--paper-hi); letter-spacing: .02em;
-  text-shadow: 0 3px 0 rgba(29,26,23,.25), 0 10px 40px rgba(29,26,23,.45);
-}
-.hanko {
-  position: absolute; right: -16px; top: 4px; width: 34px; height: 34px; border-radius: 6px;
-  background: var(--vermilion); color: var(--paper-hi);
-  font-family: var(--serif); font-weight: 800; font-size: 20px; line-height: 34px;
-  transform: rotate(8deg); box-shadow: 0 2px 8px rgba(0,0,0,.3);
-}
-.sub {
-  font-family: var(--serif); font-weight: 600; color: #ffe8d0; font-size: 18px; margin: 8px 0 0; letter-spacing: .32em;
-  text-shadow: 0 1px 6px rgba(29,26,23,.6); animation: fade-in 1.2s .2s ease both;
+#screen-title { justify-content: flex-start; padding-top: calc(var(--top) + 50px); padding-bottom: var(--bottom); background: linear-gradient(180deg, rgba(20,16,24,.0) 55%, rgba(20,16,24,.55)); }
+.logo { margin: 0; line-height: 0; animation: rise .8s cubic-bezier(.2,.9,.3,1) both; }
+.logo img {
+  width: min(92vw, 460px); height: auto;
+  filter: drop-shadow(0 10px 24px rgba(20,16,14,.45));
+  animation: sway 6s ease-in-out 1s infinite;
 }
 .story {
-  max-width: 320px; font-size: 14px; line-height: 1.65; margin: 16px 0 0; color: rgba(251,246,236,.92);
+  max-width: 320px; font-size: 14px; line-height: 1.65; margin: 6px 0 0; color: rgba(251,246,236,.92);
   text-shadow: 0 1px 6px rgba(29,26,23,.7); animation: fade-in 1.2s .35s ease both;
 }
 #screen-title .btn { margin-top: auto; }
@@ -162,5 +152,6 @@ h1 {
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes sway { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-.6deg); } }
 @keyframes pop { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

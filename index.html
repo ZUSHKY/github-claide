@@ -14,6 +14,7 @@
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <link rel="stylesheet" href="src/style.css">
+  <link rel="preload" href="assets/logo.webp" as="image">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -32,8 +33,7 @@
 
   <!-- Écran titre -->
   <div id="screen-title" class="screen">
-    <div class="logo"><h1>Kõra</h1><span class="hanko">風</span></div>
-    <p class="sub">l'esprit du vent</p>
+    <h1 class="logo"><img src="assets/logo.webp" alt="Kõra — l'esprit du vent" width="960" height="483"></h1>
     <p class="story">Les fils des cerfs-volants sacrés ont été coupés.<br>Rattrape-les avant que la Grande Tempête ne t'emporte.</p>
     <button class="btn" id="btn-play" disabled>Chargement…</button>
     <ul class="help">

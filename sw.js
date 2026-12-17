@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v7';
+const VERSION = 'kora-v8';
 const FILES = [
   './',
   'index.html',
@@ -23,6 +23,7 @@ const FILES = [
   'src/pbr.js',
   'vendor/three.module.min.js',
   'vendor/extras.module.min.js',
+  'assets/logo.webp',
   'assets/models/fox.glb',
   'assets/models/boulder.glb',
   'assets/models/rock.glb',
