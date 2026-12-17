@@ -135,12 +135,12 @@ export class Renderer {
     this.sun.target.updateMatrixWorld();
   }
 
-  // Étalonnage selon l'ambiance (night : 0 → 1, world : 0 temples → 1 nuages)
-  setGrade(night, world, dusk) {
+  // Étalonnage selon l'ambiance (night : 0 → 1, dusk : crépuscule) et la dimension (P : sat, tintR, tintB)
+  setGrade(night, dusk, P = {}) {
     const u = this.grade.uniforms;
     u.get('uShadowTint').value.set(0.47 - night * 0.03, 0.49, 0.56 + night * 0.04);
-    u.get('uHighTint').value.set(0.535 + dusk * 0.02, 0.5, 0.46 + world * 0.03);
-    u.get('uSat').value = 1.1 - night * 0.12 + world * 0.04;
+    u.get('uHighTint').value.set(0.535 + dusk * 0.02 + (P.tintR || 0), 0.5, 0.46 + (P.tintB || 0));
+    u.get('uSat').value = (P.sat ?? 1.1) - night * 0.12;
     u.get('uContrast').value = 1.07 + night * 0.04;
     this.bloom.intensity = 1.0 + night * 0.9;
   }

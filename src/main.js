@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Input } from './input.js';
 import { Kora } from './kora.js';
 import { Atmosphere, U } from './atmosphere.js';
-import { Distant, Petals } from './scenery.js';
+import { Distant, Petals, DIM_PARTICLES, THEMES, DIM_THEME } from './scenery.js';
 import { Track, Storm, LanternLights, W, LANES, DIRS, rightOf, yawOf } from './world.js';
 import { Birds, Dragon } from './fauna.js';
 import { Sparkles, WindStreaks } from './fx.js';
@@ -22,8 +22,16 @@ const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on
 const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
 const STORM_FAR = 16, STORM_NEAR = 4.2;
 const SKY_MIN = 950, SKY_MAX = 1020;        // l'escalier vers les nuages apparaît entre ces distances
-// Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m.
-const START_DIST = +(new URLSearchParams(location.search).get('depart') || 0);
+const DIM_EVERY = [500, 600];               // puis une nouvelle dimension tous les 500 à 600 m
+const DIM_COUNT = 7;
+// Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m ;
+// index.html?dim=3 démarre directement dans la dimension 3 (0 temples, 1 nuages, 2 océan,
+// 3 automne, 4 marché nocturne, 5 neige, 6 bambouseraie).
+const PARAMS = new URLSearchParams(location.search);
+const START_DIST = +(PARAMS.get('depart') || 0);
+const START_DIM = PARAMS.has('dim') ? Math.max(0, Math.min(DIM_COUNT - 1, +PARAMS.get('dim'))) : null;
+// index.html?essai=1 : changements de dimension très rapprochés (tous les 150 m), pour tester.
+if (PARAMS.has('essai')) DIM_EVERY.splice(0, 2, 140, 160);
 
 // ---------- Rendu ----------
 const canvas = document.getElementById('game');
@@ -104,18 +112,61 @@ const vibrate = (ms) => navigator.vibrate?.(ms);
 let state = 'title';   // title | play | pause | dying | over
 const p = {};
 let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
-let world = 0, worldTarget = 0, veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
+let veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
+// Dimensions : on passe de dimFrom à dimTo (blend : 0 → 1). schedule : ordre tiré au sort pour la partie.
+let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
+
+// Chaque partie a son propre enchaînement : les nuages d'abord (par l'escalier, vers 1000 m),
+// puis toutes les 500 à 600 m une dimension tirée au sort. On puise dans un « sac » qui contient
+// toutes les autres dimensions : on les voit toutes avant d'en revoir une, jamais deux fois de suite.
+function makeSchedule() {
+  const list = [];
+  let at = skyAt, cur = 1;
+  if (START_DIM !== null && START_DIM !== 0) {
+    list.push({ at: -1, dim: START_DIM, kind: START_DIM === 1 ? 'stairs' : 'portal' });
+    cur = START_DIM; at = PARAMS.has('essai') ? 0 : 400 + Math.random() * 100;
+  } else list.push({ at: skyAt, dim: 1, kind: 'stairs' });
+  let bag = [];
+  for (let i = 0; i < 60; i++) {
+    at += DIM_EVERY[0] + Math.random() * (DIM_EVERY[1] - DIM_EVERY[0]);
+    if (!bag.length) bag = [...Array(DIM_COUNT).keys()].filter((d) => d !== cur).sort(() => Math.random() - 0.5);
+    let d = bag.shift();
+    if (d === cur) { bag.push(d); d = bag.shift(); }
+    list.push({ at, dim: d, kind: 'portal' });
+    cur = d;
+  }
+  return list;
+}
+
+function setDim(d) {
+  if (d === dimTo) return;
+  dimFrom = blend > 0.5 ? dimTo : dimFrom; dimTo = d; blend = 0;
+}
+const curDim = () => (blend > 0.5 ? dimTo : dimFrom);
+
+// Couleur du voile pendant le passage, selon la dimension d'arrivée.
+const VEILS = [
+  'radial-gradient(ellipse at center, #fff6ea 0%, #fbe8dc 60%, #f0dccf 100%)',
+  'radial-gradient(ellipse at center, #fffaf3 0%, #fbeff0 60%, #f3e6ef 100%)',
+  'radial-gradient(ellipse at center, #bff4ff 0%, #3aa6c4 55%, #0f4f78 100%)',
+  'radial-gradient(ellipse at center, #ffe2b0 0%, #f2964a 55%, #b8442a 100%)',
+  'radial-gradient(ellipse at center, #ffb080 0%, #b83a3a 55%, #2a1230 100%)',
+  'radial-gradient(ellipse at center, #ffffff 0%, #eef4fb 60%, #d8e4f2 100%)',
+  'radial-gradient(ellipse at center, #e8f4ff 0%, #3a6a78 55%, #0c1c38 100%)',
+];
 const visualOffset = new THREE.Vector3();
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 function reset() {
   distance = START_DIST;
   skyAt = SKY_MIN + Math.random() * (SKY_MAX - SKY_MIN);
-  track.reset(difficulty(), START_DIST, skyAt);
-  world = worldTarget = START_DIST > skyAt ? 1 : 0; veil = 0;
+  schedule = makeSchedule();
+  track.reset(difficulty(), START_DIST, schedule);
+  dimFrom = dimTo = track.startDim; blend = 1; veil = 0;
+  baseY = track.baseY;
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
   Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
-  speed = SPEED_START; threads = 0;
+  speed = SPEED_START; threads = 0; recordCheered = false;
   stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   placeKora();
@@ -144,11 +195,11 @@ const damp = (k, dt) => 1 - Math.exp(-k * dt);
 // ---------- Actions ----------
 function act(a) {
   const seg = track.segs[p.seg];
-  if (seg.kind === 'stairs') return;   // Kõra monte tout seul
+  if (seg.transition) return;   // Kõra se laisse porter (escalier, portail)
   if (a === 'left' || a === 'right') {
     const sign = a === 'right' ? 1 : -1;
-    if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(); }
-    else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(); }
+    if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(sign); }
+    else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(sign); }
   } else if (a === 'up') {
     if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
   } else if (a === 'down') {
@@ -188,6 +239,13 @@ function die(kind) {
   if (kind === 'rope') p.vy = 5;
 }
 
+// Record battu en pleine course : petite fanfare (une seule fois par partie).
+let recordCheered = false;
+function checkRecord() {
+  if (recordCheered || best <= 0) return;
+  if (Math.floor(distance) + threads * 10 > best) { recordCheered = true; sound.record(); }
+}
+
 const difficulty = () => Math.min(1, distance / 2500);
 
 // ---------- Mise à jour ----------
@@ -199,20 +257,24 @@ function updatePlay(dt) {
   p.slow = Math.max(0, p.slow - dt);
   const v = speed * (p.slow > 0 ? 0.7 : 1);
   p.s += v * dt; distance += v * dt;
+  checkRecord();
 
   // Segment qui continue tout droit : on passe au suivant sans virage.
   if (seg.turn === 0 && p.s >= seg.len) {
     p.s -= seg.len; p.seg++;
     p.seg -= track.ensure(p.seg, difficulty());
     seg = track.segs[p.seg];
-    if (seg.kind === 'stairs') { sound.ascend(); input.clear(); }
+    if (seg.transition) {
+      sound.setDimension(seg.spec.to); input.clear();
+      ui.veil.style.background = VEILS[seg.spec.to];
+    }
   }
 
-  // Escalier vers le monde des nuages : Kõra se recentre, on traverse un voile de nuages.
-  if (seg.kind === 'stairs') {
+  // Escalier ou portail : Kõra se recentre, un voile couvre l'écran et le monde change dessous.
+  if (seg.transition) {
     p.lane = 1;
     const k = seg.stairsProgress(p.s);
-    if (k > 0.68) worldTarget = 1;
+    if (k > (seg.kind === 'stairs' ? 0.68 : 0.5)) setDim(seg.spec.to);
   }
 
   // Latéral
@@ -226,6 +288,7 @@ function updatePlay(dt) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
     if (p.y <= HOVER && !seg.onGap(p.s)) {
       p.y = HOVER; p.vy = 0; p.air = false;
+      sound.land();
       sparkles.dust(tmp2.copy(kora.root.position).setY(ground + 0.15));
     }
   } else {
@@ -252,6 +315,7 @@ function updatePlay(dt) {
       const now = performance.now() / 1000;
       combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
       sound.coin(combo);
+      checkRecord();
       sparkles.burst(seg.worldOf(it.lx, it.y, it.s));
     }
   }
@@ -276,6 +340,8 @@ function updateDying(dt) {
   if (deathTimer > 1.4) gameOver();
 }
 
+const CAM_LATERAL_LAG = 0.45;   // part du déplacement latéral que la caméra ne suit pas
+const camShift = new THREE.Vector3(), camShiftTarget = new THREE.Vector3();
 function updateCamera(dt) {
   const seg = track.segs[p.seg];
   const yawTarget = yawOf(seg.dir);
@@ -298,7 +364,13 @@ function updateCamera(dt) {
     rotY(0, 0, -7, camYaw, look).add(k);
     look.y = (ground + seg.groundAt(p.s + 7)) / 2 + 1.0 + lift * 0.5;
     camK = Math.min(10, camK + dt * 6);
+    // Changement de voie : la caméra ne suit qu'une partie du déplacement latéral, en douceur,
+    // sans pivoter : c'est Kõra qui glisse à l'écran plutôt que tout le décor.
+    camShiftTarget.copy(rightOf(seg.dir)).multiplyScalar(-p.lx * CAM_LATERAL_LAG);
   }
+  if (state === 'title') camShiftTarget.set(0, 0, 0);
+  camShift.lerp(camShiftTarget, damp(4.5, dt));
+  eye.add(camShift); look.add(camShift);
   camera.position.lerp(eye, damp(camK, dt));
   if (!camera.userData.look) camera.userData.look = look.clone();
   camera.userData.look.lerp(look, damp(camK * 1.2, dt));
@@ -310,7 +382,7 @@ function updateCamera(dt) {
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * damp(2, dt); camera.updateProjectionMatrix(); }
   shake = Math.max(0, shake - dt * 1.6);
   const t = performance.now() / 1000;
-  camera.rotateZ(p.roll * 0.12 + Math.sin(t * 47) * shake * 0.05);
+  camera.rotateZ(p.roll * 0.06 + Math.sin(t * 47) * shake * 0.05);
   camera.rotateX(Math.sin(t * 61) * shake * 0.04);
 }
 
@@ -319,14 +391,19 @@ function updateWorld(dt, time) {
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
   kitsune.update(dt, time, state === 'title' ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);
-  world += (worldTarget - world) * damp(3, dt);
-  atmosphere.update(time, state === 'title' ? 0 : distance, camera, world);
+  blend += (1 - blend) * damp(3, dt);
+  baseY += (ground - baseY) * damp(2, dt);
+  atmosphere.update(time, state === 'title' ? 0 : distance, camera, dimFrom, dimTo, blend, baseY);
   view.followShadow(rotY(0, 0, -9, camYaw, tmp2).add(kora.root.position), U.uSunDir.value);
   const ph = ((state === 'title' ? 0 : distance) / 650) % 4;
-  view.setGrade(U.uNight.value, world, Math.max(0, 1 - Math.abs(ph - 1)));
+  view.setGrade(U.uNight.value, Math.max(0, 1 - Math.abs(ph - 1)), atmosphere.palette);
+  const dim = curDim();
+  petals.setMode(DIM_PARTICLES[dim]);
+  lanternLights.setColor(THEMES[DIM_THEME[dim]].fireGlow);
   const fwd = rotY(0, 0, -1, camYaw, new THREE.Vector3());
+  birds.fish = dim === 2;   // sous l'eau, les oiseaux deviennent des carpes koï
   birds.update(dt, time, camera.position, fwd);
-  if (state === 'play' && track.segs[p.seg].kind !== 'stairs' && (dragonTimer -= dt) <= 0) {
+  if (state === 'play' && !track.segs[p.seg].transition && (dragonTimer -= dt) <= 0) {
     if (dragon.launch(camera.position, fwd)) sound.roar();
     dragonTimer = 40 + Math.random() * 35;
   }
@@ -334,15 +411,16 @@ function updateWorld(dt, time) {
   sparkles.update(dt);
   streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.max(0, (speed - 14) / 12) : 0, atmosphere.palette.streak);
 
-  // Voile de nuages pendant la montée de l'escalier
-  const cur = track.segs[p.seg];
-  const veilTarget = cur.kind === 'stairs' ? THREE.MathUtils.smoothstep(cur.stairsProgress(p.s), 0.3, 0.75) * 0.95 : 0;
+  // Voile pendant la montée de l'escalier ou la traversée d'un portail
+  const cur = track.segs[p.seg], ss = THREE.MathUtils.smoothstep;
+  const veilTarget = cur.kind === 'stairs' ? ss(cur.stairsProgress(p.s), 0.3, 0.75) * 0.95
+    : cur.kind === 'portal' ? ss(cur.stairsProgress(p.s), 0.2, 0.48) * (1 - ss(cur.stairsProgress(p.s), 0.62, 0.95)) * 0.97 : 0;
   veil += (veilTarget - veil) * damp(veilTarget > veil ? 6 : 1.6, dt);
   ui.veil.style.opacity = veil.toFixed(3);
 
   sound.intensity = state === 'play' ? 0.3 + 0.7 * (speed - SPEED_START) / (SPEED_MAX - SPEED_START) : 0;
-  sound.world = world; sound.night = U.uNight.value;
-  distant.update(camera, time);
+  sound.night = U.uNight.value;
+  distant.update(camera, time, atmosphere.palette, baseY);
   petals.update(dt, time, kora.root.position);
   lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
 
@@ -373,6 +451,8 @@ function startGame() {
   sound.unlock(); sound.click();
   if (state !== 'title') reset();
   state = 'play';
+  sound.setDimension(curDim(), false);
+  sound.setMode('play');
   input.clear();
   show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true);
 }
@@ -392,11 +472,15 @@ function gameOver() {
   $('over-best').classList.toggle('record', record);
   $('title-best').textContent = best;
   show(ui.hud, false); show(ui.over, true);
+  sound.gameOver(record);
 }
 
 function toTitle() {
+  sound.click();
   reset();
   state = 'title';
+  sound.setDimension(0, false);
+  sound.setMode('menu');
   show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true);
 }
 
@@ -409,16 +493,16 @@ $('btn-play').onclick = startGame;
 $('btn-retry').onclick = startGame;
 $('btn-menu').onclick = toTitle;
 $('btn-quit').onclick = toTitle;
-$('btn-pause').onclick = () => pause(true);
-$('btn-resume').onclick = () => pause(false);
+$('btn-pause').onclick = () => { sound.click(); pause(true); };
+$('btn-resume').onclick = () => { pause(false); sound.click(); };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pause(true); sound.pause(true); }
   else if (state !== 'pause') sound.pause(false);
 });
 // Le son ne peut démarrer qu'après un geste de l'utilisateur (règle des navigateurs mobiles).
-addEventListener('pointerdown', () => sound.unlock());
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) addEventListener(ev, () => sound.unlock(), { passive: true });
 const soundLabel = () => ui.soundBtn.classList.toggle('muted', sound.muted);
-ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); };
+ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); sound.click(); };
 soundLabel();
 
 
@@ -443,4 +527,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return world; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

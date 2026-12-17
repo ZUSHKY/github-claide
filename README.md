@@ -44,21 +44,33 @@ Un arbre sur trois est un cerisier en fleurs. Des vols d'oiseaux et de grues tra
 
 Toutes les ressources tierces et leurs licences sont listées dans [assets/CREDITS.md](assets/CREDITS.md).
 
-### Le monde des nuages
+### Les sept dimensions
 
-À un moment tiré au hasard **entre 950 et 1 020 m**, la passerelle débouche sur un grand escalier
-sous un tunnel de portiques (du vermillon à l'or). Kõra le monte tout seul pendant environ 2 secondes,
-traverse un voile de nuages, et arrive dans le **monde céleste** : passerelle de marbre et d'or posée sur les nuages,
-lanternes de jade, lanternes de papier flottantes, îles de nuages fleuries, arc-en-ciel.
+1. **Le monde de base** : la passerelle vermillon au-dessus de la mer, sakuras et pagodes.
+2. **Le monde des nuages** : toujours en premier. À un moment tiré au hasard **entre 950 et 1 020 m**, Kõra gravit un grand escalier
+   sous un tunnel de portiques et arrive sur une passerelle de marbre et d'or posée sur les nuages.
+3. **Le Palais du Dragon des mers** : monde sous-marin, coraux, algues, poissons koï et bulles.
+4. **Les Monts d'automne** : érables rouges, cascades et feuilles qui tombent.
+5. **Le Marché nocturne des esprits** : guirlandes de lanternes, échoppes et masques flottants.
+6. **Le Temple sous la neige** : cèdres enneigés, flocons et aurore dans le ciel.
+7. **La Bambouseraie au clair de lune** : bambous géants et lucioles.
+
+Après les nuages, **tous les 500 à 600 m**, Kõra traverse un tunnel de portiques (un *portail*) qui l'emmène
+dans une dimension tirée au sort, jamais la même deux fois de suite : chaque partie a son propre parcours.
+La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
 ### Son
 
-Musique et bruitages **entièrement synthétisés en code** (aucun fichier audio) : koto sur une gamme pentatonique
-japonaise, nappe, flûte, taiko dont l'intensité suit la vitesse ; gamme plus lumineuse et carillons dans le monde
-des nuages. Clochette qui monte d'une note quand on enchaîne les bobines. Bouton haut-parleur pour couper le son.
-Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
+Identité sonore japonaise faite de **vrais instruments enregistrés** (banques libres CC0, voir les crédits) :
+koto, shamisen, shakuhachi, taiko, gong et carillons. La musique est **composée en direct** par le jeu :
+- au menu, un koto lent et des phrases de shakuhachi ;
+- en partie, les couches s'ajoutent avec la vitesse (taiko, shamisen, bois), et le tempo accélère ;
+- chaque dimension a sa gamme et ses instruments.
 
-Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
+Bruitages pour les déplacements, sauts, glissades, atterrissages, chocs, bobines (une note de plus à chaque
+bobine enchaînée), enchaînements, records, boutons et fin de partie. La hauteur des sons répétitifs varie
+légèrement, le nombre de voix est limité et un limiteur évite toute saturation.
+Bouton haut-parleur pour couper le son. Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
 
 ## Jouer sur son téléphone
 
@@ -99,7 +111,8 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/input.js` | Gestes de glissement et clavier |
 | `src/fauna.js` | Oiseaux, grues et dragon |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
-| `src/audio.js` | Musique générative et bruitages (Web Audio) |
+| `src/audio.js` | Moteur audio : musique composée en direct à partir d'échantillons, bruitages (Web Audio) |
+| `assets/audio/` | Échantillons d'instruments et bruitages (MP3, CC0) |
 | `src/palette.js` | Couleurs du personnage |
 | `assets/` | Modèles glTF, textures WebP, polices, et `CREDITS.md` (licences) |
 | `vendor/` | [Three.js](https://threejs.org) r187, GLTFLoader, décodeur meshopt et postprocessing, inclus pour fonctionner hors ligne |
@@ -109,6 +122,8 @@ ombres et post-traitement compris), et la qualité baisse toute seule si le tél
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
 directement dans le monde des nuages). `?depart=900` permet de voir l'escalier arriver très vite.
+`?dim=3` démarre directement dans une dimension (0 à 6, dans l'ordre de la liste ci-dessus), et `?essai=1`
+change de dimension tous les 150 m environ pour les parcourir rapidement.
 
 Après une modification, augmenter `VERSION` dans `sw.js` pour que les joueurs reçoivent la mise à jour.
 
