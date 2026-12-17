@@ -1,0 +1,346 @@
+// Kõra — boucle principale : course, virages, sauts, glissades, collisions, caméra, écrans.
+import * as THREE from 'three';
+import { Input } from './input.js';
+import { Kora } from './kora.js';
+import { Atmosphere, U } from './atmosphere.js';
+import { Distant, Petals } from './scenery.js';
+import { Track, Storm, LanternLights, W, LANES, DIRS, rightOf, yawOf } from './world.js';
+
+// ---------- Réglages du gameplay ----------
+const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
+const HOVER = 0.9, SLIDE_Y = 0.4;           // hauteur de vol normale / en glissade
+const JUMP_V = 10.5, GRAVITY = 30;
+const SLIDE_TIME = 0.65;
+const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on peut tourner
+const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
+const STORM_FAR = 16, STORM_NEAR = 4.2;
+// Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m.
+const START_DIST = +(new URLSearchParams(location.search).get('depart') || 0);
+
+// ---------- Rendu ----------
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio, 2);
+renderer.setPixelRatio(pixelRatio);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 2200);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? 72 : 58;
+  camera.updateProjectionMatrix();
+  // Taille des halos lumineux en pixels
+  U.uPointScale.value = h * pixelRatio / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+}
+addEventListener('resize', resize);
+resize();
+
+// Grain de papier
+(() => {
+  const c = document.createElement('canvas'); c.width = c.height = 160;
+  const g = c.getContext('2d'); const img = g.createImageData(160, 160);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 150 + Math.random() * 105;
+    img.data[i] = v; img.data[i + 1] = v * 0.97; img.data[i + 2] = v * 0.9; img.data[i + 3] = 40;
+  }
+  g.putImageData(img, 0, 0);
+  document.getElementById('grain').style.background = `url(${c.toDataURL()})`;
+})();
+
+// ---------- Monde ----------
+const input = new Input();
+const atmosphere = new Atmosphere(scene);
+const distant = new Distant(scene);
+const petals = new Petals(scene);
+const lanternLights = new LanternLights(scene);
+const track = new Track(scene);
+const storm = new Storm(scene);
+const kora = new Kora(scene);
+
+// ---------- Interface ----------
+const $ = (id) => document.getElementById(id);
+const ui = {
+  hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
+  title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
+  vignette: $('storm-vignette'),
+};
+const show = (el, on) => el.classList.toggle('hidden', !on);
+let best = +(localStorage.getItem('kora.best') || 0);
+$('title-best').textContent = best;
+const vibrate = (ms) => navigator.vibrate?.(ms);
+
+// ---------- État ----------
+let state = 'title';   // title | play | pause | dying | over
+const p = {};
+let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
+const visualOffset = new THREE.Vector3();
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+
+function reset() {
+  distance = START_DIST;
+  track.reset(difficulty());
+  Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
+  speed = SPEED_START; threads = 0;
+  stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
+  visualOffset.set(0, 0, 0);
+  placeKora();
+  kora.reset();
+}
+
+function worldPos(seg, s, lx, out) {
+  return out.copy(seg.start).addScaledVector(DIRS[seg.dir], s).addScaledVector(rightOf(seg.dir), lx);
+}
+
+function placeKora() {
+  const seg = track.segs[p.seg];
+  worldPos(seg, p.s, p.lx, tmp).add(visualOffset);
+  kora.root.position.set(tmp.x, p.y, tmp.z);
+  kora.root.rotation.y = koraYaw;
+}
+
+const rotY = (x, y, z, a, out) => out.set(x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a));
+const angleTo = (from, to) => ((to - from + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+const damp = (k, dt) => 1 - Math.exp(-k * dt);
+
+// ---------- Actions ----------
+function act(a) {
+  const seg = track.segs[p.seg];
+  if (a === 'left' || a === 'right') {
+    const sign = a === 'right' ? 1 : -1;
+    if (p.s > seg.len - TURN_ZONE && sign === seg.turn) turn();
+    else p.lane = Math.max(0, Math.min(2, p.lane + sign));
+  } else if (a === 'up') {
+    if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; }
+  } else if (a === 'down') {
+    if (p.air) p.vy = Math.min(p.vy, -18);  // retombe vite
+    p.slide = SLIDE_TIME;
+  }
+}
+
+function turn() {
+  const seg = track.segs[p.seg], next = track.segs[p.seg + 1];
+  const before = worldPos(seg, p.s, p.lx, new THREE.Vector3());
+  const rel = tmp2.copy(before).sub(next.start);
+  const s = rel.dot(DIRS[next.dir]);
+  const lx = Math.max(LANES[0], Math.min(LANES[2], rel.dot(rightOf(next.dir))));
+  p.lane = LANES.reduce((best, v, i) => (Math.abs(v - lx) < Math.abs(LANES[best] - lx) ? i : best), 1);
+  p.seg++; p.s = s; p.lx = lx;
+  // Lisse le "saut" visuel dû au recalage sur la nouvelle ligne droite.
+  visualOffset.add(before.sub(worldPos(next, s, lx, tmp)));
+  p.seg -= track.ensure(p.seg, difficulty());
+}
+
+function stumble() {
+  vibrate(60);
+  if (p.stumble > 0) return die('storm');
+  p.stumble = STUMBLE_TIME; p.slow = 0.6;
+}
+
+function die(kind) {
+  if (state !== 'play') return;
+  state = 'dying'; deathKind = kind; deathTimer = 0;
+  vibrate([80, 40, 120]);
+  if (kind === 'rope') p.vy = 5;
+}
+
+const difficulty = () => Math.min(1, distance / 2500);
+
+// ---------- Mise à jour ----------
+function updatePlay(dt) {
+  let a; while ((a = input.take())) act(a);
+  const seg = track.segs[p.seg];
+
+  speed = Math.min(SPEED_MAX, SPEED_START + distance * SPEED_PER_M);
+  p.slow = Math.max(0, p.slow - dt);
+  const v = speed * (p.slow > 0 ? 0.7 : 1);
+  p.s += v * dt; distance += v * dt;
+
+  // Latéral
+  const prevLx = p.lx;
+  p.lx += (LANES[p.lane] - p.lx) * damp(14, dt);
+  p.roll = Math.max(-0.5, Math.min(0.5, -(p.lx - prevLx) / dt * 0.05));
+
+  // Vertical
+  p.slide = Math.max(0, p.slide - dt);
+  if (p.air) {
+    p.vy -= GRAVITY * dt; p.y += p.vy * dt;
+    if (p.y <= HOVER && !seg.onGap(p.s)) { p.y = HOVER; p.vy = 0; p.air = false; }
+  } else {
+    p.y += ((p.slide > 0 ? SLIDE_Y : HOVER) - p.y) * damp(18, dt);
+  }
+
+  // Chutes
+  if (!p.air && seg.onGap(p.s)) return die('fall');
+  if (p.air && p.y < -0.5) return die('fall');
+  if (p.s > seg.len + W / 2 - 0.3) return die('fall');
+
+  // Obstacles
+  const bottom = p.y - 0.6;
+  for (const o of seg.obstacles) {
+    if (o.hit || Math.abs(p.s - o.s) > o.half + 0.35) continue;
+    if (o.type === 'lantern' && Math.abs(p.lx - LANES[o.lane]) < 1.05 && bottom < 1.6) { o.hit = true; stumble(); }
+    else if (o.type === 'rope' && p.slide <= 0 && bottom < 1.7) { o.hit = true; return die('rope'); }
+  }
+
+  // Fils
+  for (const it of seg.items) {
+    if (!it.taken && Math.abs(p.s - it.s) < 0.9 && Math.abs(p.lx - it.lx) < 0.95 && Math.abs(p.y - it.y) < 1.0) {
+      it.taken = true; it.mesh.visible = false; threads++;
+    }
+  }
+
+  // Tempête
+  p.stumble = Math.max(0, p.stumble - dt);
+  const target = p.stumble > 0 ? STORM_NEAR : STORM_FAR;
+  stormDist += (target - stormDist) * damp(p.stumble > 0 ? 4 : 0.8, dt);
+}
+
+function updateDying(dt) {
+  deathTimer += dt;
+  if (deathKind === 'fall') {
+    p.s += speed * 0.6 * dt * Math.max(0, 1 - deathTimer);
+    p.vy -= GRAVITY * dt; p.y += p.vy * dt;
+    p.roll += dt * 4;
+  } else if (deathKind === 'rope') {
+    p.s -= 4 * dt * Math.max(0, 1 - deathTimer * 2);
+    p.vy -= GRAVITY * dt; p.y = Math.max(HOVER, p.y + p.vy * dt);
+  }
+  if (deathKind !== 'fall') stormDist += (1.5 - stormDist) * damp(2.5, dt);
+  if (deathTimer > 1.4) gameOver();
+}
+
+function updateCamera(dt) {
+  const seg = track.segs[p.seg];
+  const yawTarget = yawOf(seg.dir);
+  camYaw += angleTo(camYaw, yawTarget) * damp(state === 'play' ? 7 : 3, dt);
+  koraYaw += angleTo(koraYaw, yawTarget) * damp(14, dt);
+  visualOffset.multiplyScalar(1 - damp(8, dt));
+  placeKora();
+
+  const k = kora.root.position;
+  const eye = new THREE.Vector3(), look = new THREE.Vector3();
+  if (state === 'title') {
+    const t = performance.now() / 1000;
+    rotY(Math.sin(t * 0.4) * 1.5, 1.4, -4.6, camYaw, eye).add(k);
+    look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
+    camK = 2;
+  } else {
+    const groundY = deathKind === 'fall' && state !== 'play' ? 0 : p.y;
+    rotY(0, 3.3 + Math.max(0, groundY - HOVER) * 0.35, 6.0, camYaw, eye).add(k);
+    eye.y = 3.3 + Math.max(0, groundY - HOVER) * 0.35;
+    rotY(0, 0, -7, camYaw, look).add(k);
+    look.y = 1.0 + Math.max(0, groundY - HOVER) * 0.5;
+    camK = Math.min(10, camK + dt * 6);
+  }
+  camera.position.lerp(eye, damp(camK, dt));
+  if (!camera.userData.look) camera.userData.look = look.clone();
+  camera.userData.look.lerp(look, damp(camK * 1.2, dt));
+  camera.lookAt(camera.userData.look);
+}
+
+function updateWorld(dt, time) {
+  for (const seg of track.segs) for (const it of seg.items) if (!it.taken) it.mesh.rotation.y += dt * 3;
+  storm.update(dt, time, kora.root.position, camYaw, stormDist);
+  atmosphere.update(time, state === 'title' ? 0 : distance, camera);
+  distant.update(camera, time);
+  petals.update(dt, time, kora.root.position);
+  lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
+
+  const seg = track.segs[p.seg];
+  const overGap = seg.onGap(p.s) || p.s > seg.len + W / 2;
+  kora.setShadow(kora.root.position.x, kora.root.position.z, !overGap && p.y > 0, p.y - HOVER);
+  const dying = state === 'dying' || state === 'over';
+  kora.update(dt, time, {
+    roll: p.roll,
+    pitch: p.slide > 0 ? -0.9 : (p.slow > 0 ? 0.35 * Math.sin(time * 30) : 0),
+    squash: p.slide > 0 ? 0.7 : 1,
+    faceCamera: dying && deathKind !== 'fall',
+    speed: state === 'play' ? speed : 0,
+  });
+  storm.group.visible = state !== 'title';
+
+  ui.vignette.style.opacity = Math.max(0, Math.min(0.85, (11 - stormDist) / 7));
+  const d = Math.floor(distance);
+  if (ui.dist.textContent != d) ui.dist.textContent = d;
+  if (ui.threads.textContent != threads) ui.threads.textContent = threads;
+}
+
+// ---------- Écrans ----------
+function startGame() {
+  if (state !== 'title') reset();
+  state = 'play';
+  input.clear();
+  show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true);
+}
+
+function gameOver() {
+  state = 'over';
+  const d = Math.floor(distance), score = d + threads * 10;
+  const record = score > best;
+  if (record) { best = score; localStorage.setItem('kora.best', best); }
+  $('over-title').textContent = {
+    storm: "La tempête t'a rattrapé", fall: 'Emporté dans les nuages', rope: 'Pris dans la corde sacrée',
+  }[deathKind];
+  $('over-dist').textContent = d;
+  $('over-threads').textContent = threads;
+  $('over-score').textContent = score;
+  $('over-best').textContent = record ? 'Nouveau record !' : `Record : ${best}`;
+  $('title-best').textContent = best;
+  show(ui.hud, false); show(ui.over, true);
+}
+
+function toTitle() {
+  reset();
+  state = 'title';
+  show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true);
+}
+
+function pause(on) {
+  if (on && state === 'play') { state = 'pause'; show(ui.pause, true); }
+  else if (!on && state === 'pause') { state = 'play'; input.clear(); show(ui.pause, false); }
+}
+
+$('btn-play').onclick = startGame;
+$('btn-retry').onclick = startGame;
+$('btn-menu').onclick = toTitle;
+$('btn-quit').onclick = toTitle;
+$('btn-pause').onclick = () => pause(true);
+$('btn-resume').onclick = () => pause(false);
+document.addEventListener('visibilitychange', () => document.hidden && pause(true));
+
+// ---------- Qualité adaptative ----------
+// Si le téléphone n'arrive pas à suivre (moins de ~45 images/s), on réduit la résolution.
+let perfTime = 0, perfFrames = 0;
+function adaptQuality(dt) {
+  perfTime += dt; perfFrames++;
+  if (perfTime < 3) return;
+  const fps = perfFrames / perfTime;
+  perfTime = 0; perfFrames = 0;
+  if (fps < 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); }
+}
+
+// ---------- Boucle ----------
+reset();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 1 / 20);
+  last = now;
+  const time = now / 1000;
+  if (state === 'play') updatePlay(dt);
+  else if (state === 'dying') updateDying(dt);
+  else input.clear();
+  if (state !== 'pause') {
+    updateCamera(dt);
+    updateWorld(dt, time);
+  }
+  renderer.render(scene, camera);
+  adaptQuality(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Accès pour les tests automatisés et le débogage.
+window.__kora = { renderer, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

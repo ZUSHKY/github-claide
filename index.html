@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Kõra — L'esprit du vent</title>
+  <meta name="description" content="Kõra, un petit esprit de papier porté par le vent. Course sans fin en 3D, open source.">
+  <meta name="theme-color" content="#f3ead8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Kõra">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="src/style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="grain"></div>
+  <div id="storm-vignette"></div>
+
+  <!-- Pendant la partie -->
+  <div id="hud" class="hidden">
+    <div class="hud-score"><span id="hud-dist">0</span><small>m</small></div>
+    <div class="hud-threads"><i class="spool"></i><span id="hud-threads">0</span></div>
+    <button id="btn-pause" aria-label="Pause">❚❚</button>
+  </div>
+
+  <!-- Écran titre -->
+  <div id="screen-title" class="screen">
+    <h1>Kõra</h1>
+    <p class="sub">l'esprit du vent</p>
+    <p class="story">Les fils des cerfs-volants sacrés ont été coupés.<br>Rattrape-les avant que la Grande Tempête ne t'emporte.</p>
+    <button class="btn" id="btn-play">Jouer</button>
+    <ul class="help">
+      <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
+      <li>Glisse <b>vers le haut</b> : sauter · <b>vers le bas</b> : passer sous les cordes</li>
+    </ul>
+    <p class="best">Record : <span id="title-best">0</span></p>
+  </div>
+
+  <!-- Pause -->
+  <div id="screen-pause" class="screen hidden">
+    <h2>Pause</h2>
+    <button class="btn" id="btn-resume">Reprendre</button>
+    <button class="btn ghost" id="btn-quit">Menu</button>
+  </div>
+
+  <!-- Fin de partie -->
+  <div id="screen-over" class="screen hidden">
+    <h2 id="over-title">La tempête t'a rattrapé</h2>
+    <div class="stats">
+      <div><span id="over-dist">0</span><small>mètres</small></div>
+      <div><span id="over-threads">0</span><small>fils</small></div>
+    </div>
+    <p class="score">Score <b id="over-score">0</b></p>
+    <p class="best" id="over-best">Record : 0</p>
+    <button class="btn" id="btn-retry">Rejouer</button>
+    <button class="btn ghost" id="btn-menu">Menu</button>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+    }
+  </script>
+</body>
+</html>
