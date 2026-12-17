@@ -4,7 +4,8 @@ Course sans fin en 3D pour téléphone, open source. Kõra est un petit esprit e
 Les cerfs-volants sacrés qui retenaient les orages ont été coupés : Kõra doit retrouver les fils
 dispersés au sommet du monde avant que la Grande Tempête ne s'abatte sur la vallée.
 
-Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, poursuivi par la Grande Tempête.
+Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, poursuivi par la Grande Tempête
+et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 
 | Geste | Action |
 | --- | --- |
@@ -13,7 +14,7 @@ Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, p
 | Glisser vers le bas | Passer sous les cordes sacrées (et retomber vite pendant un saut) |
 
 - **Bobines de fil doré** : à ramasser (+10 points chacune).
-- **Lanternes de pierre** : Kõra trébuche et la tempête se rapproche. Deux chocs en 5 secondes et elle le rattrape.
+- **Lanternes de pierre** : Kõra trébuche et les kitsune de l'orage se rapprochent. Deux chocs en 5 secondes et ils le rattrapent.
 - **Cordes sacrées**, **planches manquantes**, **virage raté** : fin de la partie.
 - La vitesse augmente avec la distance. Le record est gardé sur le téléphone.
 
@@ -26,6 +27,23 @@ cerfs-volants au loin, pétales dans le vent. Les lanternes de pierre et de papi
 Un arbre sur trois est un cerisier en fleurs. Des vols d'oiseaux et de grues traversent le ciel, et de temps en temps
 **un grand dragon coloré** passe devant le joueur… de quoi le distraire.
 
+### Rendu « cinéma »
+
+- **Post-traitement** ([pmndrs/postprocessing](https://github.com/pmndrs/postprocessing)) : bloom sur les lanternes et le soleil,
+  tone mapping neutre, étalonnage des couleurs qui suit l'heure du jour (ombres froides, lumières chaudes), vignettage.
+- **Ombres portées** par le soleil, **reflets du ciel** (carte d'environnement recalculée à partir du ciel peint).
+- **Matériaux PBR photoscannés** ([Poly Haven](https://polyhaven.com), CC0) : planches de hinoki, cèdre laqué, pierre moussue,
+  granit, écorces de pin et de cerisier, tuiles… projetés en « triplanaire » et teintés par la palette de l'estampe.
+- **Modèles 3D glTF** : renards-esprits riggés et animés ([Khronos glTF-Sample-Assets](https://github.com/KhronosGroup/glTF-Sample-Assets)),
+  rochers photoscannés sous les îles flottantes (Poly Haven), optimisés avec [glTF-Transform](https://github.com/donmccurdy/glTF-Transform).
+- **Kõra** : masque sculpté en papier washi, intérieur laqué vermillon et or, flamme intérieure, bandelettes *shide* dans le vent.
+- **Effets** : traînées de vent avec la vitesse, poussière à l'atterrissage, étincelles, angle de vue qui s'ouvre en accélérant,
+  secousse de caméra aux chocs.
+- **Qualité adaptative** : 3 niveaux (complet / allégé / minimal) choisis automatiquement pour viser 60 images/s.
+  Pour forcer un niveau : `index.html?qualite=0`, `1` ou `2`.
+
+Toutes les ressources tierces et leurs licences sont listées dans [assets/CREDITS.md](assets/CREDITS.md).
+
 ### Le monde des nuages
 
 À un moment tiré au hasard **entre 950 et 1 020 m**, la passerelle débouche sur un grand escalier
@@ -37,7 +55,7 @@ lanternes de jade, lanternes de papier flottantes, îles de nuages fleuries, arc
 
 Musique et bruitages **entièrement synthétisés en code** (aucun fichier audio) : koto sur une gamme pentatonique
 japonaise, nappe, flûte, taiko dont l'intensité suit la vitesse ; gamme plus lumineuse et carillons dans le monde
-des nuages. Clochette qui monte d'une note quand on enchaîne les bobines. Bouton 🔊 pour couper le son.
+des nuages. Clochette qui monte d'une note quand on enchaîne les bobines. Bouton haut-parleur pour couper le son.
 Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
 
 Au clavier (pour tester sur ordinateur) : flèches ou WASD, espace pour sauter.
@@ -66,23 +84,28 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 
 | Fichier | Rôle |
 | --- | --- |
-| `index.html`, `src/style.css` | Page unique : canvas 3D, score, menus |
+| `index.html`, `src/style.css` | Page unique : canvas 3D, score, menus (polices libres auto-hébergées) |
 | `manifest.webmanifest`, `sw.js` | Installation sur l'écran d'accueil et mode hors ligne |
 | `src/main.js` | Boucle de jeu : course, virages, sauts, glissades, collisions, caméra, écrans. Les réglages (vitesse, saut…) sont en haut du fichier |
+| `src/render.js` | Rendu : post-traitement, ombres, reflets du ciel, étalonnage, qualité adaptative |
+| `src/assets.js` | Chargement des modèles glTF (compressés meshopt) |
+| `src/pbr.js` | Matériaux PBR texturés (projection triplanaire teintée par la palette) |
 | `src/world.js` | Passerelle générée à l'infini, obstacles, bobines, lumières des lanternes, tempête |
 | `src/atmosphere.js` | Palettes de couleurs, cycle jour/nuit, ciel peint (shader), soleil, brouillard |
-| `src/materials.js` | Textures dessinées en code et shaders : nuages, montagnes, mer de nuages, halos |
-| `src/scenery.js` | Décors (portiques, lanternes, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
-| `src/kora.js` | Le personnage : masque de papier et rubans simulés |
+| `src/materials.js` | Matériaux et shaders : nuages, montagnes, mer de nuages, halos |
+| `src/scenery.js` | Décors (torii, lanternes de pierre, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
+| `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés |
+| `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
 | `src/fauna.js` | Oiseaux, grues et dragon |
-| `src/fx.js` | Étincelles des bobines |
+| `src/fx.js` | Étincelles, poussière, traînées de vent |
 | `src/audio.js` | Musique générative et bruitages (Web Audio) |
 | `src/palette.js` | Couleurs du personnage |
-| `vendor/` | [Three.js](https://threejs.org) r187 et `BufferGeometryUtils` (licence MIT), inclus pour fonctionner hors ligne |
+| `assets/` | Modèles glTF, textures WebP, polices, et `CREDITS.md` (licences) |
+| `vendor/` | [Three.js](https://threejs.org) r187, GLTFLoader, décodeur meshopt et postprocessing, inclus pour fonctionner hors ligne |
 
-Les décors de chaque segment sont fusionnés en quelques maillages (≈ 50 appels de dessin par image),
-et la résolution baisse toute seule si le téléphone n'arrive pas à suivre.
+Les décors de chaque segment sont fusionnés par matériau, les bobines sont instanciées (≈ 180 appels de dessin par image,
+ombres et post-traitement compris), et la qualité baisse toute seule si le téléphone n'arrive pas à suivre.
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
 directement dans le monde des nuages). `?depart=900` permet de voir l'escalier arriver très vite.

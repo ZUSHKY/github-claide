@@ -1,0 +1,38 @@
+# Crédits et licences des ressources
+
+Le code de Kõra est sous licence MIT (voir `LICENSE`). Les ressources tierces gardent leur propre licence :
+
+| Ressource | Fichier | Auteur | Licence | Source |
+|---|---|---|---|---|
+| Renard (modèle) | `assets/models/fox.glb` | PixelMannen | CC0 1.0 | [Khronos glTF-Sample-Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) |
+| Renard (rig et animations) | `assets/models/fox.glb` | tomkranis | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | idem |
+| Renard (conversion glTF) | `assets/models/fox.glb` | @AsoboStudio et @scurest | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | idem |
+| Police Shippori Mincho B1 | `assets/fonts/mincho-*.woff2` | FONTDASU | [SIL OFL 1.1](https://openfontlicense.org) | Google Fonts |
+| Police Zen Kaku Gothic New | `assets/fonts/gothic-*.woff2` | Yoshimichi Ohira | [SIL OFL 1.1](https://openfontlicense.org) | Google Fonts |
+| three.js | `vendor/three.module.min.js` | auteurs de three.js | MIT | npm `three` |
+| postprocessing | `vendor/extras.module.min.js` | Raoul van Rüschen (pmndrs) | Zlib | npm `postprocessing` |
+| GLTFLoader, SkeletonUtils, meshopt decoder | `vendor/extras.module.min.js` | three.js, Arseny Kapoulkine | MIT | npm `three`, `meshoptimizer` |
+
+Modifications : le renard a été optimisé avec [glTF-Transform](https://github.com/donmccurdy/glTF-Transform)
+(texture réduite à 512 px en WebP) et recoloré en « esprit » par un shader dans le jeu.
+
+## Textures et modèles Poly Haven (CC0 1.0 — domaine public)
+
+Téléchargés depuis [Poly Haven](https://polyhaven.com) via son [API publique](https://github.com/Poly-Haven/Public-API),
+puis réduits (512 px, 1024 px pour le plancher) et convertis en WebP ; modèles simplifiés et compressés (meshopt)
+avec glTF-Transform. Aucune attribution n'est exigée, mais merci aux auteurs :
+
+| Ressource | Fichiers | Auteurs |
+|---|---|---|
+| Hinoki Planks (plancher de la passerelle) | `assets/textures/hinoki_planks_*` | Charlotte Baglioni |
+| Japanese Cedar Planks (bois laqué) | `assets/textures/japanese_cedar_planks_*` | Charlotte Baglioni, Rico Cilliers |
+| Mossy Rock (lanternes de pierre) | `assets/textures/mossy_rock_*` | Rob Tuytel |
+| Granite Wall (escalier, socles) | `assets/textures/granite_wall_*` | Dimitrios Savva |
+| Rock Face (roches) | `assets/textures/rock_face_*` | Greg Zaal, Dario Barresi |
+| Leafy Grass (mousse, feuillage) | `assets/textures/leafy_grass_*` | Charlotte Baglioni |
+| Pine Bark (pins) | `assets/textures/pine_bark_*` | Dimitrios Savva |
+| Sakura Bark (cerisiers) | `assets/textures/sakura_bark_*` | Charlotte Baglioni |
+| Grey Roof Tiles (toits des pagodes) | `assets/textures/grey_roof_tiles_*` | Rob Tuytel |
+| Clay Plaster (murs des pagodes) | `assets/textures/clay_plaster_*` | Amal Kumar |
+| Namaqualand Boulder 05 (socles des îles) | `assets/models/boulder.glb` | Jenelle van Heerden, Dario Barresi |
+| Moon Rock 02 (rochers) | `assets/models/rock.glb` | Rico Cilliers, Greg Zaal, Jenelle van Heerden |
