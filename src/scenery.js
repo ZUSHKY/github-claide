@@ -216,7 +216,11 @@ export function pagoda(b, P, th = THEMES.temple) {
 // Île flottante : plateau herbeux sur roche en pointe (temples), ou socle de nuages (monde céleste).
 export function island(b, P, size, th = THEMES.temple) {
   if (th === THEMES.cloud) {
-    cloudPuff(b, mul(P, T(0, -size * 0.35, 0, rand(0, 3))), size * 0.55);
+    // Socle de nuages compact (reste dans un rayon d'environ 1,2 × size autour de l'île)
+    for (let i = 0; i < 5; i++) {
+      const a = rand(0, 6.28), r = rand(0, size * 0.5), rr = size * rand(0.35, 0.5);
+      b.add('cloud', G.puff, mul(P, T(Math.cos(a) * r, -size * 0.3 + rand(-0.5, 0.5), Math.sin(a) * r, 0, rr * 1.3, rr * 0.7, rr)));
+    }
     b.add('decor', G.cyl, mul(P, T(0, 0, 0, 0, size * 1.5, size * 0.12, size * 1.5)), 0xf3ede6);
   } else {
     b.add('decor', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);

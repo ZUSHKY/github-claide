@@ -34,8 +34,12 @@ function makeSpool() {
 
 // ---------- Segment ----------
 class Segment {
-  // kind : 'normal' ou 'stairs' ; theme : 'temple' ou 'cloud'
-  constructor(start, dir, len, turn, difficulty, first, kind = 'normal', theme = 'temple') {
+  // spec : { start, dir, len, turn, kind ('normal' | 'stairs'), theme ('temple' | 'cloud'), first }
+  // clear(pointMonde, rayon) : faux si un décor à cet endroit gênerait la vue sur la piste.
+  constructor(spec, difficulty, clear = () => true) {
+    const { start, dir, len, turn, first, kind, theme } = spec;
+    this.spec = spec;
+    this.clear = clear;
     this.start = start.clone();
     this.dir = dir;
     this.len = len;
@@ -52,6 +56,11 @@ class Segment {
     this.group.rotation.y = yawOf(dir);
     if (kind === 'stairs') this._buildStairs();
     else { this._populate(difficulty, first); this._build(first); }
+  }
+
+  // Position monde d'un point du repère local (x latéral, y hauteur, s distance le long du segment)
+  worldOf(x, y, s) {
+    return this.start.clone().addScaledVector(DIRS[this.dir], s).addScaledVector(rightOf(this.dir), x).setY(this.start.y + y);
   }
 
   end() { return this.start.clone().addScaledVector(DIRS[this.dir], this.len).setY(this.start.y + this.rise); }
@@ -169,13 +178,15 @@ class Segment {
     }
 
     // Îles flottantes et nuages de part et d'autre
+    // On ne garde que ce qui n'empiète sur aucun couloir de passage (actuel ou à venir) :
+    // la vue sur la piste ne doit jamais être bouchée après un virage.
     for (let s = rand(0, 20); s < this.len; s += rand(22, 40)) {
-      const k = Math.random() < 0.5 ? -1 : 1;
-      island(b, T(k * rand(21, 48), rand(-12, 2), -s, rand(0, 6)), rand(3, 8), th);
+      const k = Math.random() < 0.5 ? -1 : 1, x = k * rand(21, 48), y = rand(-12, 2), size = rand(3, 8);
+      if (this.clear(this.worldOf(x, y, s), size * 1.7 + 3)) island(b, T(x, y, -s, rand(0, 6)), size, th);
     }
     for (let i = 0; i < Math.ceil(this.len / 18); i++) {
-      const k = Math.random() < 0.5 ? -1 : 1;
-      cloudPuff(b, T(k * rand(8, 30), rand(-14, -4), -rand(0, this.len), rand(0, 3)), rand(0.8, 1.6));
+      const k = Math.random() < 0.5 ? -1 : 1, x = k * rand(8, 30), y = rand(-14, -4), s = rand(0, this.len), size = rand(0.8, 1.6);
+      if (y < -9 || this.clear(this.worldOf(x, y, s), size * 4.5)) cloudPuff(b, T(x, y, -s, rand(0, 3)), size);
     }
 
     this._finish(b);
@@ -225,8 +236,9 @@ class Segment {
       for (const k of [-1, 1]) stoneLantern(b, T(k * (W / 2 + 1.3), y, -s), s / len > 0.5 ? THEMES.cloud : THEMES.temple, k === 1);
     }
     for (let i = 0; i < 16; i++) {
+      // Nuages sur les côtés et sous l'escalier, jamais devant la caméra
       const s = rand(len * 0.3, len + 4), k = Math.random() < 0.5 ? -1 : 1;
-      cloudPuff(b, T(k * rand(4, 14), this.groundAt(s) - this.start.y + rand(-6, 2), -s), rand(0.9, 1.8), G.blob);
+      cloudPuff(b, T(k * rand(9, 16), this.groundAt(s) - this.start.y + rand(-8, -1), -s), rand(0.8, 1.4), G.blob);
     }
     this._finish(b);
   }
@@ -238,6 +250,21 @@ class Segment {
 }
 
 // ---------- Piste ----------
+// Le tracé est planifié quelques segments à l'avance : chaque segment construit son décor
+// en connaissant les couloirs de passage voisins, présents et à venir.
+
+// Distance (dans le plan) d'un point au couloir d'un segment, junctions comprises.
+function nearCorridor(c, p, r) {
+  const yMin = Math.min(c.start.y, c.end.y) - 20, yMax = Math.max(c.start.y, c.end.y) + 25;
+  if (p.y < yMin || p.y > yMax) return false;
+  const d = DIRS[c.dir];
+  const ax = c.start.x - d.x * W / 2, az = c.start.z - d.z * W / 2;
+  const L = c.len + W;
+  const t = Math.max(0, Math.min(L, (p.x - ax) * d.x + (p.z - az) * d.z));
+  const dist = Math.hypot(p.x - (ax + d.x * t), p.z - (az + d.z * t));
+  return dist < W / 2 + 2 + r;
+}
+
 export class Track {
   constructor(scene) {
     this.scene = scene;
@@ -252,8 +279,10 @@ export class Track {
     this.skyAt = skyAt;
     this.theme = startDist > skyAt ? 'cloud' : 'temple';
     this.stairsNext = false;
-    this.cum = startDist - 2;   // distance parcourue au début du prochain segment
-    this._add(new THREE.Vector3(0, this.theme === 'cloud' ? SKY_RISE : 0, 0), 0, diff, true);
+    this.cum = startDist - 2;   // distance parcourue au début du prochain segment planifié
+    this.plan = [];
+    this.tail = null;
+    this._build(diff);
     this.ensure(0, diff);
   }
 
@@ -266,19 +295,34 @@ export class Track {
     return t;
   }
 
-  _add(start, dir, diff, first = false) {
+  // Planifie le segment qui suit « prev » (ou le premier).
+  _spec(prev) {
+    const first = !prev;
+    const start = first ? new THREE.Vector3(0, this.theme === 'cloud' ? SKY_RISE : 0, 0) : prev.end.clone();
+    const dir = first ? 0 : (prev.dir + prev.turn + 4) % 4;
     let len = first ? 90 : rand(55, 85), turn, kind = 'normal', theme = this.theme;
     if (this.stairsNext) {
       // L'escalier, tout droit, puis on reste dans le monde des nuages
-      kind = 'stairs'; len = 36; turn = 0; theme = 'stairs';
+      kind = 'stairs'; len = 36; turn = 0; theme = 'temple';
       this.stairsNext = false; this.theme = 'cloud';
     } else if (this.theme === 'temple' && this.cum + len >= this.skyAt) {
       // Ce segment s'arrête pile au point de départ de l'escalier et continue tout droit.
       len = Math.max(first ? 90 : 34, this.skyAt - this.cum);
       turn = 0; this.stairsNext = true;
     } else turn = this._nextTurn();
-    const seg = new Segment(start, dir, len, turn, diff, first, kind, theme === 'stairs' ? 'temple' : theme);
     this.cum += len;
+    const end = start.clone().addScaledVector(DIRS[dir], len);
+    if (kind === 'stairs') end.y += SKY_RISE;
+    return (this.tail = { start, end, dir, len, turn, kind, theme, first });
+  }
+
+  _build(diff) {
+    while (this.plan.length < 5) this.plan.push(this._spec(this.tail));
+    const spec = this.plan.shift();
+    this.plan.push(this._spec(this.tail));
+    const corridors = [...this.segs.slice(-3).map((s) => s.spec), spec, ...this.plan];
+    const clear = (p, r) => !corridors.some((c) => nearCorridor(c, p, r));
+    const seg = new Segment(spec, diff, clear);
     this.segs.push(seg);
     this.scene.add(seg.group);
     return seg;
@@ -286,10 +330,7 @@ export class Track {
 
   // Garde 3 segments devant le joueur et 1 derrière.
   ensure(currentIndex, diff) {
-    while (this.segs.length - 1 - currentIndex < 3) {
-      const last = this.segs[this.segs.length - 1];
-      this._add(last.end(), (last.dir + last.turn + 4) % 4, diff);
-    }
+    while (this.segs.length - 1 - currentIndex < 3) this._build(diff);
     let removed = 0;
     while (currentIndex - removed > 1) { this.segs.shift().dispose(); removed++; }
     return removed;
