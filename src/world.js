@@ -180,6 +180,7 @@ class Segment {
     // Îles flottantes et nuages de part et d'autre
     // On ne garde que ce qui n'empiète sur aucun couloir de passage (actuel ou à venir) :
     // la vue sur la piste ne doit jamais être bouchée après un virage.
+    b.far = true;
     for (let s = rand(0, 20); s < this.len; s += rand(22, 40)) {
       const k = Math.random() < 0.5 ? -1 : 1, x = k * rand(21, 48), y = rand(-12, 2), size = rand(3, 8);
       if (this.clear(this.worldOf(x, y, s), size * 1.7 + 3)) island(b, T(x, y, -s, rand(0, 6)), size, th);
@@ -189,6 +190,7 @@ class Segment {
       if (y < -9 || this.clear(this.worldOf(x, y, s), size * 4.5)) cloudPuff(b, T(x, y, -s, rand(0, 3)), size);
     }
 
+    b.far = false;
     this._finish(b);
     for (const it of this.items) {
       it.mesh = makeSpool();
@@ -371,9 +373,10 @@ export class Storm {
     this.puffs = [];
     for (let i = 0; i < 16; i++) {
       const m = new THREE.Mesh(G.blob, mat);
-      const s = rand(0.9, 2.0);
+      // Nuées basses sur les côtés et derrière la caméra : elles ne bouchent jamais la vue sur la piste.
+      const s = rand(0.7, 1.4), side = i % 2 ? 1 : -1;
       m.scale.setScalar(s);
-      m.position.set(rand(-3.8, 3.8), rand(0.5, 4.2), rand(0, 2.5));
+      m.position.set(side * rand(3.6, 5.5), rand(-0.6, 1.2), rand(0.5, 3.5));
       m.userData = { base: m.position.clone(), ph: rand(0, 6) };
       this.group.add(m);
       this.puffs.push(m);

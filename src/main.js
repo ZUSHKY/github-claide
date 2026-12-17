@@ -6,8 +6,11 @@ import { Atmosphere, U } from './atmosphere.js';
 import { Distant, Petals } from './scenery.js';
 import { Track, Storm, LanternLights, W, LANES, DIRS, rightOf, yawOf } from './world.js';
 import { Birds, Dragon } from './fauna.js';
-import { Sparkles } from './fx.js';
+import { Sparkles, WindStreaks } from './fx.js';
 import { Sound } from './audio.js';
+import { Renderer } from './render.js';
+import { loadAssets } from './assets.js';
+import { Kitsune } from './kitsune.js';
 
 // ---------- Réglages du gameplay ----------
 const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
@@ -23,24 +26,22 @@ const START_DIST = +(new URLSearchParams(location.search).get('depart') || 0);
 
 // ---------- Rendu ----------
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let pixelRatio = Math.min(devicePixelRatio, 2);
-renderer.setPixelRatio(pixelRatio);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 2200);
+const view = new Renderer(canvas, scene, camera);
+const renderer = view.renderer;
+let baseFov = 72;
 
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(pixelRatio);
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w < h ? 72 : 58;
-  camera.updateProjectionMatrix();
+  baseFov = innerWidth < innerHeight ? 72 : 58;
+  camera.fov = baseFov;
+  view.resize();
   // Taille des halos lumineux en pixels
-  U.uPointScale.value = h * pixelRatio / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+  U.uPointScale.value = innerHeight * view.ratio / (2 * Math.tan(THREE.MathUtils.degToRad(baseFov) / 2));
 }
+const _viewResize = view.resize.bind(view);
+view.resize = () => { _viewResize(); U.uPointScale.value = innerHeight * view.ratio / (2 * Math.tan(THREE.MathUtils.degToRad(baseFov) / 2)); };
 addEventListener('resize', resize);
-resize();
 
 // Grain de papier
 (() => {
@@ -54,18 +55,30 @@ resize();
   document.getElementById('grain').style.background = `url(${c.toDataURL()})`;
 })();
 
+// ---------- Chargement des modèles 3D ----------
+const playBtn = document.getElementById('btn-play');
+playBtn.disabled = true;
+await loadAssets((k) => { playBtn.textContent = `Chargement ${Math.round(k * 100)} %`; });
+playBtn.textContent = 'Jouer'; playBtn.disabled = false;
+
 // ---------- Monde ----------
 const input = new Input();
 const atmosphere = new Atmosphere(scene);
+view.attachSun(atmosphere.sun);
+resize();
 const distant = new Distant(scene);
 const petals = new Petals(scene);
 const lanternLights = new LanternLights(scene);
 const track = new Track(scene);
 const storm = new Storm(scene);
+const kitsune = new Kitsune(storm.group);
 const kora = new Kora(scene);
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
 const sparkles = new Sparkles(scene);
+scene.add(camera);
+const streaks = new WindStreaks(camera);
+let shake = 0;
 const sound = new Sound();
 
 // ---------- Interface ----------
@@ -133,6 +146,7 @@ function act(a) {
     if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
   } else if (a === 'down') {
     if (p.air) p.vy = Math.min(p.vy, -18);  // retombe vite
+    else sparkles.dust(tmp2.copy(kora.root.position).setY(ground + 0.1), 0.6);
     p.slide = SLIDE_TIME;
     sound.slide();
   }
@@ -154,6 +168,7 @@ function turn() {
 function stumble() {
   vibrate(60);
   sound.stumble();
+  shake = 0.5;
   if (p.stumble > 0) return die('storm');
   p.stumble = STUMBLE_TIME; p.slow = 0.6;
 }
@@ -202,7 +217,10 @@ function updatePlay(dt) {
   p.slide = Math.max(0, p.slide - dt);
   if (p.air) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
-    if (p.y <= HOVER && !seg.onGap(p.s)) { p.y = HOVER; p.vy = 0; p.air = false; }
+    if (p.y <= HOVER && !seg.onGap(p.s)) {
+      p.y = HOVER; p.vy = 0; p.air = false;
+      sparkles.dust(tmp2.copy(kora.root.position).setY(ground + 0.15));
+    }
   } else {
     p.y += ((p.slide > 0 ? SLIDE_Y : HOVER) - p.y) * damp(18, dt);
   }
@@ -278,14 +296,27 @@ function updateCamera(dt) {
   if (!camera.userData.look) camera.userData.look = look.clone();
   camera.userData.look.lerp(look, damp(camK * 1.2, dt));
   camera.lookAt(camera.userData.look);
+  // Sensation de vitesse : l'angle de vue s'ouvre quand Kõra accélère ; secousse au choc ;
+  // légère inclinaison quand il change de voie.
+  const run = state === 'play' ? (speed - SPEED_START) / (SPEED_MAX - SPEED_START) : 0;
+  const fov = baseFov + run * 8;
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov += (fov - camera.fov) * damp(2, dt); camera.updateProjectionMatrix(); }
+  shake = Math.max(0, shake - dt * 1.6);
+  const t = performance.now() / 1000;
+  camera.rotateZ(p.roll * 0.12 + Math.sin(t * 47) * shake * 0.05);
+  camera.rotateX(Math.sin(t * 61) * shake * 0.04);
 }
 
 function updateWorld(dt, time) {
   for (const seg of track.segs) for (const it of seg.items) if (!it.taken) it.mesh.rotation.y += dt * 3;
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
+  kitsune.update(dt, time, state === 'title' ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);
   world += (worldTarget - world) * damp(3, dt);
   atmosphere.update(time, state === 'title' ? 0 : distance, camera, world);
+  view.followShadow(rotY(0, 0, -9, camYaw, tmp2).add(kora.root.position), U.uSunDir.value);
+  const ph = ((state === 'title' ? 0 : distance) / 650) % 4;
+  view.setGrade(U.uNight.value, world, Math.max(0, 1 - Math.abs(ph - 1)));
   const fwd = rotY(0, 0, -1, camYaw, new THREE.Vector3());
   birds.update(dt, time, camera.position, fwd);
   if (state === 'play' && track.segs[p.seg].kind !== 'stairs' && (dragonTimer -= dt) <= 0) {
@@ -294,6 +325,7 @@ function updateWorld(dt, time) {
   }
   dragon.update(dt, time);
   sparkles.update(dt);
+  streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.max(0, (speed - 14) / 12) : 0, atmosphere.palette.streak);
 
   // Voile de nuages pendant la montée de l'escalier
   const cur = track.segs[p.seg];
@@ -323,7 +355,10 @@ function updateWorld(dt, time) {
   ui.vignette.style.opacity = Math.max(0, Math.min(0.85, (11 - stormDist) / 7));
   const d = Math.floor(distance);
   if (ui.dist.textContent != d) ui.dist.textContent = d;
-  if (ui.threads.textContent != threads) ui.threads.textContent = threads;
+  if (ui.threads.textContent != threads) {
+    ui.threads.textContent = threads;
+    const box = ui.threads.parentElement; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  }
 }
 
 // ---------- Écrans ----------
@@ -341,12 +376,13 @@ function gameOver() {
   const record = score > best;
   if (record) { best = score; localStorage.setItem('kora.best', best); }
   $('over-title').textContent = {
-    storm: "La tempête t'a rattrapé", fall: 'Emporté dans les nuages', rope: 'Pris dans la corde sacrée',
+    storm: "Les kitsune de l'orage t'ont rattrapé", fall: 'Emporté dans les nuages', rope: 'Pris dans la corde sacrée',
   }[deathKind];
   $('over-dist').textContent = d;
   $('over-threads').textContent = threads;
   $('over-score').textContent = score;
   $('over-best').textContent = record ? 'Nouveau record !' : `Record : ${best}`;
+  $('over-best').classList.toggle('record', record);
   $('title-best').textContent = best;
   show(ui.hud, false); show(ui.over, true);
 }
@@ -374,20 +410,10 @@ document.addEventListener('visibilitychange', () => {
 });
 // Le son ne peut démarrer qu'après un geste de l'utilisateur (règle des navigateurs mobiles).
 addEventListener('pointerdown', () => sound.unlock());
-const soundLabel = () => { ui.soundBtn.textContent = sound.muted ? '🔇' : '🔊'; };
+const soundLabel = () => ui.soundBtn.classList.toggle('muted', sound.muted);
 ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); };
 soundLabel();
 
-// ---------- Qualité adaptative ----------
-// Si le téléphone n'arrive pas à suivre (moins de ~45 images/s), on réduit la résolution.
-let perfTime = 0, perfFrames = 0;
-function adaptQuality(dt) {
-  perfTime += dt; perfFrames++;
-  if (perfTime < 3) return;
-  const fps = perfFrames / perfTime;
-  perfTime = 0; perfFrames = 0;
-  if (fps < 45 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - 0.25); resize(); }
-}
 
 // ---------- Boucle ----------
 reset();
@@ -403,11 +429,11 @@ function frame(now) {
     updateCamera(dt);
     updateWorld(dt, time);
   }
-  renderer.render(scene, camera);
-  adaptQuality(dt);
+  view.render(dt);
+  view.adapt(dt);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return world; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return world; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

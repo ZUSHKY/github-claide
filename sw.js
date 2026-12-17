@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v5';
+const VERSION = 'kora-v6';
 const FILES = [
   './',
   'index.html',
@@ -17,7 +17,16 @@ const FILES = [
   'src/fauna.js',
   'src/fx.js',
   'src/audio.js',
+  'src/render.js',
+  'src/assets.js',
+  'src/kitsune.js',
   'vendor/three.module.min.js',
+  'vendor/extras.module.min.js',
+  'assets/models/fox.glb',
+  'assets/fonts/mincho-600.woff2',
+  'assets/fonts/mincho-800.woff2',
+  'assets/fonts/gothic-500.woff2',
+  'assets/fonts/gothic-700.woff2',
   'vendor/BufferGeometryUtils.js',
   'icons/icon-180.png',
   'icons/icon-192.png',

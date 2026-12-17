@@ -21,17 +21,19 @@ const ATTRS = {
   floor: ['position', 'normal', 'uv'],
   floorCloud: ['position', 'normal', 'uv'],
   decor: ['position', 'normal', 'color'],
+  decorFar: ['position', 'normal', 'color'],
   emissive: ['position', 'color'],
   pool: ['position', 'uv', 'color'],
   cloud: ['position', 'normal'],
 };
-const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, decorFar: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
 const _c = new THREE.Color();
 
 export class Batch {
   constructor() { this.parts = {}; this.glows = []; this.lights = []; }
 
   add(key, geo, matrix, color) {
+    if (this.far && key === 'decor') key = 'decorFar';   // décor lointain : ne projette pas d'ombre
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     g.applyMatrix4(matrix);
     for (const name of Object.keys(g.attributes)) if (!ATTRS[key].includes(name)) g.deleteAttribute(name);
@@ -54,6 +56,8 @@ export class Batch {
       list.forEach((g) => g.dispose());
       const m = new THREE.Mesh(geo, MATERIAL[key]);
       if (key === 'pool') m.renderOrder = 2;
+      m.castShadow = key === 'decor';
+      m.receiveShadow = key === 'decor' || key === 'floor' || key === 'floorCloud';
       group.add(m); out.push(m);
     }
     if (this.glows.length) {
