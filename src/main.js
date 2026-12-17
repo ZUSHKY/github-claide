@@ -5,6 +5,9 @@ import { Kora } from './kora.js';
 import { Atmosphere, U } from './atmosphere.js';
 import { Distant, Petals } from './scenery.js';
 import { Track, Storm, LanternLights, W, LANES, DIRS, rightOf, yawOf } from './world.js';
+import { Birds, Dragon } from './fauna.js';
+import { Sparkles } from './fx.js';
+import { Sound } from './audio.js';
 
 // ---------- Réglages du gameplay ----------
 const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
@@ -14,6 +17,7 @@ const SLIDE_TIME = 0.65;
 const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on peut tourner
 const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
 const STORM_FAR = 16, STORM_NEAR = 4.2;
+const SKY_MIN = 950, SKY_MAX = 1020;        // l'escalier vers les nuages apparaît entre ces distances
 // Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m.
 const START_DIST = +(new URLSearchParams(location.search).get('depart') || 0);
 
@@ -59,13 +63,17 @@ const lanternLights = new LanternLights(scene);
 const track = new Track(scene);
 const storm = new Storm(scene);
 const kora = new Kora(scene);
+const birds = new Birds(scene);
+const dragon = new Dragon(scene);
+const sparkles = new Sparkles(scene);
+const sound = new Sound();
 
 // ---------- Interface ----------
 const $ = (id) => document.getElementById(id);
 const ui = {
   hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
   title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
-  vignette: $('storm-vignette'),
+  vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'),
 };
 const show = (el, on) => el.classList.toggle('hidden', !on);
 let best = +(localStorage.getItem('kora.best') || 0);
@@ -76,12 +84,16 @@ const vibrate = (ms) => navigator.vibrate?.(ms);
 let state = 'title';   // title | play | pause | dying | over
 const p = {};
 let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
+let world = 0, worldTarget = 0, veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
 const visualOffset = new THREE.Vector3();
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 function reset() {
   distance = START_DIST;
-  track.reset(difficulty());
+  skyAt = SKY_MIN + Math.random() * (SKY_MAX - SKY_MIN);
+  track.reset(difficulty(), START_DIST, skyAt);
+  world = worldTarget = START_DIST > skyAt ? 1 : 0; veil = 0;
+  dragon.hide(); dragonTimer = 25 + Math.random() * 20;
   Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
   speed = SPEED_START; threads = 0;
   stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
@@ -91,13 +103,17 @@ function reset() {
 }
 
 function worldPos(seg, s, lx, out) {
-  return out.copy(seg.start).addScaledVector(DIRS[seg.dir], s).addScaledVector(rightOf(seg.dir), lx);
+  out.copy(seg.start).addScaledVector(DIRS[seg.dir], s).addScaledVector(rightOf(seg.dir), lx);
+  out.y = seg.groundAt(s);
+  return out;
 }
 
 function placeKora() {
   const seg = track.segs[p.seg];
-  worldPos(seg, p.s, p.lx, tmp).add(visualOffset);
-  kora.root.position.set(tmp.x, p.y, tmp.z);
+  worldPos(seg, p.s, p.lx, tmp);
+  ground = tmp.y;
+  tmp.add(visualOffset);
+  kora.root.position.set(tmp.x, ground + p.y, tmp.z);
   kora.root.rotation.y = koraYaw;
 }
 
@@ -108,15 +124,17 @@ const damp = (k, dt) => 1 - Math.exp(-k * dt);
 // ---------- Actions ----------
 function act(a) {
   const seg = track.segs[p.seg];
+  if (seg.kind === 'stairs') return;   // Kõra monte tout seul
   if (a === 'left' || a === 'right') {
     const sign = a === 'right' ? 1 : -1;
-    if (p.s > seg.len - TURN_ZONE && sign === seg.turn) turn();
-    else p.lane = Math.max(0, Math.min(2, p.lane + sign));
+    if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(); }
+    else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(); }
   } else if (a === 'up') {
-    if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; }
+    if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
   } else if (a === 'down') {
     if (p.air) p.vy = Math.min(p.vy, -18);  // retombe vite
     p.slide = SLIDE_TIME;
+    sound.slide();
   }
 }
 
@@ -135,6 +153,7 @@ function turn() {
 
 function stumble() {
   vibrate(60);
+  sound.stumble();
   if (p.stumble > 0) return die('storm');
   p.stumble = STUMBLE_TIME; p.slow = 0.6;
 }
@@ -143,6 +162,7 @@ function die(kind) {
   if (state !== 'play') return;
   state = 'dying'; deathKind = kind; deathTimer = 0;
   vibrate([80, 40, 120]);
+  sound.death();
   if (kind === 'rope') p.vy = 5;
 }
 
@@ -151,12 +171,27 @@ const difficulty = () => Math.min(1, distance / 2500);
 // ---------- Mise à jour ----------
 function updatePlay(dt) {
   let a; while ((a = input.take())) act(a);
-  const seg = track.segs[p.seg];
+  let seg = track.segs[p.seg];
 
   speed = Math.min(SPEED_MAX, SPEED_START + distance * SPEED_PER_M);
   p.slow = Math.max(0, p.slow - dt);
   const v = speed * (p.slow > 0 ? 0.7 : 1);
   p.s += v * dt; distance += v * dt;
+
+  // Segment qui continue tout droit : on passe au suivant sans virage.
+  if (seg.turn === 0 && p.s >= seg.len) {
+    p.s -= seg.len; p.seg++;
+    p.seg -= track.ensure(p.seg, difficulty());
+    seg = track.segs[p.seg];
+    if (seg.kind === 'stairs') { sound.ascend(); input.clear(); }
+  }
+
+  // Escalier vers le monde des nuages : Kõra se recentre, on traverse un voile de nuages.
+  if (seg.kind === 'stairs') {
+    p.lane = 1;
+    const k = seg.stairsProgress(p.s);
+    if (k > 0.68) worldTarget = 1;
+  }
 
   // Latéral
   const prevLx = p.lx;
@@ -175,7 +210,7 @@ function updatePlay(dt) {
   // Chutes
   if (!p.air && seg.onGap(p.s)) return die('fall');
   if (p.air && p.y < -0.5) return die('fall');
-  if (p.s > seg.len + W / 2 - 0.3) return die('fall');
+  if (seg.turn !== 0 && p.s > seg.len + W / 2 - 0.3) return die('fall');
 
   // Obstacles
   const bottom = p.y - 0.6;
@@ -189,6 +224,10 @@ function updatePlay(dt) {
   for (const it of seg.items) {
     if (!it.taken && Math.abs(p.s - it.s) < 0.9 && Math.abs(p.lx - it.lx) < 0.95 && Math.abs(p.y - it.y) < 1.0) {
       it.taken = true; it.mesh.visible = false; threads++;
+      const now = performance.now() / 1000;
+      combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
+      sound.coin(combo);
+      sparkles.burst(it.mesh.getWorldPosition(tmp2));
     }
   }
 
@@ -228,11 +267,11 @@ function updateCamera(dt) {
     look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
     camK = 2;
   } else {
-    const groundY = deathKind === 'fall' && state !== 'play' ? 0 : p.y;
-    rotY(0, 3.3 + Math.max(0, groundY - HOVER) * 0.35, 6.0, camYaw, eye).add(k);
-    eye.y = 3.3 + Math.max(0, groundY - HOVER) * 0.35;
+    const lift = deathKind === 'fall' && state !== 'play' ? 0 : Math.max(0, p.y - HOVER);
+    rotY(0, 0, 6.0, camYaw, eye).add(k);
+    eye.y = seg.groundAt(p.s - 6) + 3.3 + lift * 0.35;   // hauteur du sol sous la caméra (escalier)
     rotY(0, 0, -7, camYaw, look).add(k);
-    look.y = 1.0 + Math.max(0, groundY - HOVER) * 0.5;
+    look.y = (ground + seg.groundAt(p.s + 7)) / 2 + 1.0 + lift * 0.5;
     camK = Math.min(10, camK + dt * 6);
   }
   camera.position.lerp(eye, damp(camK, dt));
@@ -243,15 +282,34 @@ function updateCamera(dt) {
 
 function updateWorld(dt, time) {
   for (const seg of track.segs) for (const it of seg.items) if (!it.taken) it.mesh.rotation.y += dt * 3;
+  storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
-  atmosphere.update(time, state === 'title' ? 0 : distance, camera);
+  world += (worldTarget - world) * damp(3, dt);
+  atmosphere.update(time, state === 'title' ? 0 : distance, camera, world);
+  const fwd = rotY(0, 0, -1, camYaw, new THREE.Vector3());
+  birds.update(dt, time, camera.position, fwd);
+  if (state === 'play' && track.segs[p.seg].kind !== 'stairs' && (dragonTimer -= dt) <= 0) {
+    if (dragon.launch(camera.position, fwd)) sound.roar();
+    dragonTimer = 40 + Math.random() * 35;
+  }
+  dragon.update(dt, time);
+  sparkles.update(dt);
+
+  // Voile de nuages pendant la montée de l'escalier
+  const cur = track.segs[p.seg];
+  const veilTarget = cur.kind === 'stairs' ? THREE.MathUtils.smoothstep(cur.stairsProgress(p.s), 0.3, 0.75) * 0.95 : 0;
+  veil += (veilTarget - veil) * damp(veilTarget > veil ? 6 : 1.6, dt);
+  ui.veil.style.opacity = veil.toFixed(3);
+
+  sound.intensity = state === 'play' ? 0.3 + 0.7 * (speed - SPEED_START) / (SPEED_MAX - SPEED_START) : 0;
+  sound.world = world; sound.night = U.uNight.value;
   distant.update(camera, time);
   petals.update(dt, time, kora.root.position);
   lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
 
   const seg = track.segs[p.seg];
-  const overGap = seg.onGap(p.s) || p.s > seg.len + W / 2;
-  kora.setShadow(kora.root.position.x, kora.root.position.z, !overGap && p.y > 0, p.y - HOVER);
+  const overGap = seg.onGap(p.s) || (seg.turn !== 0 && p.s > seg.len + W / 2);
+  kora.setShadow(kora.root.position.x, kora.root.position.z, !overGap && p.y > 0, p.y - HOVER, ground);
   const dying = state === 'dying' || state === 'over';
   kora.update(dt, time, {
     roll: p.roll,
@@ -270,6 +328,7 @@ function updateWorld(dt, time) {
 
 // ---------- Écrans ----------
 function startGame() {
+  sound.unlock(); sound.click();
   if (state !== 'title') reset();
   state = 'play';
   input.clear();
@@ -299,8 +358,8 @@ function toTitle() {
 }
 
 function pause(on) {
-  if (on && state === 'play') { state = 'pause'; show(ui.pause, true); }
-  else if (!on && state === 'pause') { state = 'play'; input.clear(); show(ui.pause, false); }
+  if (on && state === 'play') { state = 'pause'; show(ui.pause, true); sound.pause(true); }
+  else if (!on && state === 'pause') { state = 'play'; input.clear(); show(ui.pause, false); sound.unlock(); sound.pause(false); }
 }
 
 $('btn-play').onclick = startGame;
@@ -309,7 +368,15 @@ $('btn-menu').onclick = toTitle;
 $('btn-quit').onclick = toTitle;
 $('btn-pause').onclick = () => pause(true);
 $('btn-resume').onclick = () => pause(false);
-document.addEventListener('visibilitychange', () => document.hidden && pause(true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause(true); sound.pause(true); }
+  else if (state !== 'pause') sound.pause(false);
+});
+// Le son ne peut démarrer qu'après un geste de l'utilisateur (règle des navigateurs mobiles).
+addEventListener('pointerdown', () => sound.unlock());
+const soundLabel = () => { ui.soundBtn.textContent = sound.muted ? '🔇' : '🔊'; };
+ui.soundBtn.onclick = () => { sound.unlock(); sound.setMuted(!sound.muted); soundLabel(); };
+soundLabel();
 
 // ---------- Qualité adaptative ----------
 // Si le téléphone n'arrive pas à suivre (moins de ~45 images/s), on réduit la résolution.
@@ -343,4 +410,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { renderer, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return world; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

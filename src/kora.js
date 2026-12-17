@@ -179,9 +179,9 @@ export class Kora {
     });
   }
 
-  setShadow(x, z, visible, height) {
+  setShadow(x, z, visible, height, groundY = 0) {
     this.shadow.visible = visible;
-    this.shadow.position.set(x, 0.02, z);
+    this.shadow.position.set(x, groundY + 0.02, z);
     const s = Math.max(0.4, 1.1 - height * 0.25);
     this.shadow.scale.set(s, s, s);
   }

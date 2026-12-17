@@ -92,3 +92,16 @@ h2 { font-size: min(8vw, 36px); margin: 0 0 18px; }
 .stats small { font-size: 14px; opacity: .7; }
 .score { font-size: 20px; margin: 4px 0; }
 .score b { color: var(--vermilion); font-size: 26px; }
+
+/* Voile de nuages (passage vers le monde céleste) */
+#veil {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, #fffaf3 0%, #fbeff0 60%, #f3e6ef 100%);
+}
+/* Bouton son, toujours accessible */
+#btn-sound {
+  position: fixed; top: var(--top); right: 66px; z-index: 5;
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid var(--ink); background: rgba(243,234,216,.8);
+  font-size: 18px; line-height: 1; padding: 0;
+}

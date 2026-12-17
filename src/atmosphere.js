@@ -37,13 +37,47 @@ const KEYS = [
     mLit: 0xf3b4a2, mShade: 0x6b6d98, mSnow: 0xfff1ed, cLit: 0xffe9e1, cShade: 0xc4b4cd,
     glow: 0.8, night: 0.1,
   },
-].map((k) => {
-  const o = {};
-  // Les valeurs écrites en hexadécimal sont des couleurs ; les autres (intensités, tailles…) des nombres.
+].map(parse);
+
+// Monde des nuages : mêmes moments de la journée, en plus clair et plus pastel.
+const CLOUD_KEYS = [
+  { // Heure dorée céleste
+    top: 0x8fb8e8, mid: 0xf6d6e6, horizon: 0xfff0dc, fog: 0xfbe6e4,
+    sun: 0xffb03a, sunGlow: 0xffd27a, streak: 0xffffff, sunSize: 0.9975, sunElev: 0.3,
+    light: 0xfff0d8, lightI: 2.6, hemiSky: 0xffffff, hemiGround: 0xc9b6d6, hemiI: 1.8,
+    mLit: 0xffe0c8, mShade: 0x9aa0cf, mSnow: 0xffffff, cLit: 0xffffff, cShade: 0xe3d3ea,
+    glow: 0.5, night: 0,
+  },
+  { // Crépuscule céleste
+    top: 0x5a5fa0, mid: 0xe7a0c0, horizon: 0xffc4a0, fog: 0xefb8c0,
+    sun: 0xff7a52, sunGlow: 0xffa07a, streak: 0xffd6e0, sunSize: 0.997, sunElev: 0.05,
+    light: 0xffb8a0, lightI: 1.8, hemiSky: 0xf0c0d8, hemiGround: 0x6a5f90, hemiI: 1.5,
+    mLit: 0xffb0a0, mShade: 0x6a6aa0, mSnow: 0xffe6ee, cLit: 0xffe0e6, cShade: 0xb0a0c8,
+    glow: 1.0, night: 0.2,
+  },
+  { // Nuit céleste
+    top: 0x141a48, mid: 0x34397a, horizon: 0x6a64a8, fog: 0x4e4f8e,
+    sun: 0xfffbe8, sunGlow: 0xb8b0ff, streak: 0x5c5ca0, sunSize: 0.999, sunElev: 0.45,
+    light: 0xc8c8ff, lightI: 0.9, hemiSky: 0x6a70c0, hemiGround: 0x2a2850, hemiI: 1.2,
+    mLit: 0x9a9ad8, mShade: 0x2e2e60, mSnow: 0xe6e6ff, cLit: 0xb8b8f0, cShade: 0x4a4a88,
+    glow: 2.2, night: 1,
+  },
+  { // Aube céleste
+    top: 0x86a6dc, mid: 0xf7cfe0, horizon: 0xffe0d0, fog: 0xf8dcdc,
+    sun: 0xff9a7a, sunGlow: 0xffd0b8, streak: 0xffffff, sunSize: 0.9975, sunElev: 0.1,
+    light: 0xffd8c8, lightI: 2.2, hemiSky: 0xfff0f4, hemiGround: 0x9a90b8, hemiI: 1.6,
+    mLit: 0xffd0c0, mShade: 0x8a8cc0, mSnow: 0xffffff, cLit: 0xffffff, cShade: 0xd8cce4,
+    glow: 0.8, night: 0.1,
+  },
+].map(parse);
+
+// Les valeurs écrites en hexadécimal sont des couleurs ; les autres (intensités, tailles…) des nombres.
+function parse(k) {
   const NUM = ['sunSize', 'sunElev', 'lightI', 'hemiI', 'glow', 'night'];
+  const o = {};
   for (const [key, v] of Object.entries(k)) o[key] = NUM.includes(key) ? v : col(v);
   return o;
-});
+}
 
 const PHASE_M = 650;   // mètres par phase de la journée
 
@@ -57,6 +91,8 @@ export const U = {
   uMLit: { value: col(0) }, uMShade: { value: col(0) }, uMSnow: { value: col(0) },
   uCLit: { value: col(0) }, uCShade: { value: col(0) },
   uGlow: { value: 1 }, uNight: { value: 0 },
+  uWorld: { value: 0 },        // 0 : monde des temples, 1 : monde des nuages
+  uSeaY: { value: -34 },       // hauteur de la mer de nuages
 };
 
 // ---------- Ciel ----------
@@ -131,13 +167,19 @@ export class Atmosphere {
   }
 
   // t : position dans le cycle (0 = heure dorée, 1 = crépuscule, 2 = nuit, 3 = aube)
-  set(t) {
+  // world : 0 = temples, 1 = nuages (mélange progressif pendant la transition)
+  set(t, world = 0) {
     const i = Math.floor(t) % 4, f = t - Math.floor(t);
-    const a = KEYS[i], b = KEYS[(i + 1) % 4];
     const k = THREE.MathUtils.smoothstep(f, 0.6, 1); // longue tenue, puis transition
-    const L = (x, y) => (x.isColor ? x.clone().lerp(y, k) : x + (y - x) * k);
+    const L = (x, y, k) => (x.isColor ? x.clone().lerp(y, k) : x + (y - x) * k);
     const P = {};
-    for (const key in a) P[key] = L(a[key], b[key]);
+    for (const key in KEYS[0]) {
+      const a = L(KEYS[i][key], KEYS[(i + 1) % 4][key], k);
+      const c = L(CLOUD_KEYS[i][key], CLOUD_KEYS[(i + 1) % 4][key], k);
+      P[key] = L(a, c, world);
+    }
+    U.uWorld.value = world;
+    U.uSeaY.value = -34 + world * 50;   // la mer de nuages remonte juste sous la passerelle céleste
 
     U.uTop.value.copy(P.top); U.uMid.value.copy(P.mid); U.uHorizon.value.copy(P.horizon);
     U.uFog.value.copy(P.fog); U.uSun.value.copy(P.sun); U.uSunGlow.value.copy(P.sunGlow);
@@ -154,9 +196,9 @@ export class Atmosphere {
     this.palette = P;
   }
 
-  update(time, distance, camera) {
+  update(time, distance, camera, world = 0) {
     U.uTime.value = time;
-    this.set(distance / PHASE_M);
+    this.set(distance / PHASE_M, world);
     this.sky.position.copy(camera.position);
     // La lumière directionnelle suit la caméra (utile si on ajoute des ombres plus tard)
     this.sun.position.copy(camera.position).addScaledVector(U.uSunDir.value, 100);

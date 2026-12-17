@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v3';
+const VERSION = 'kora-v4';
 const FILES = [
   './',
   'index.html',
@@ -14,6 +14,9 @@ const FILES = [
   'src/atmosphere.js',
   'src/materials.js',
   'src/scenery.js',
+  'src/fauna.js',
+  'src/fx.js',
+  'src/audio.js',
   'vendor/three.module.min.js',
   'vendor/BufferGeometryUtils.js',
   'icons/icon-180.png',

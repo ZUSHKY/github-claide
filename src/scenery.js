@@ -3,7 +3,8 @@
 // et décor lointain (montagnes, mer de nuages, cerfs-volants, pétales).
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { MAT, cloudMat, glowMat, mountainMat, seaMat } from './materials.js';
+import { MAT, cloudMat, glowMat, mountainMat, seaMat, rainbowMat } from './materials.js';
+import { U } from './atmosphere.js';
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 
@@ -18,12 +19,13 @@ export const COL = {
 // ---------- Regroupement ----------
 const ATTRS = {
   floor: ['position', 'normal', 'uv'],
+  floorCloud: ['position', 'normal', 'uv'],
   decor: ['position', 'normal', 'color'],
   emissive: ['position', 'color'],
   pool: ['position', 'uv', 'color'],
   cloud: ['position', 'normal'],
 };
-const MATERIAL = { floor: MAT.floor, decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
+const MATERIAL = { floor: MAT.floor, floorCloud: MAT.floorCloud, decor: MAT.decor, emissive: MAT.emissive, pool: MAT.pool, cloud: cloudMat };
 const _c = new THREE.Color();
 
 export class Batch {
@@ -94,50 +96,70 @@ export const G = {
     new THREE.Vector3(-2.8, 1.55, 0), new THREE.Vector3(0, 1.15, 0), new THREE.Vector3(2.8, 1.55, 0)), 16, 0.09, 6, false),
 };
 
+// ---------- Thèmes : monde des temples et monde des nuages ----------
+export const THEMES = {
+  temple: {
+    floor: 'floor', body: COL.woodDark, edge: COL.lacquer, beam: COL.ink, rail: COL.lacquer, post: COL.ink, cap: COL.gold,
+    toriiMain: COL.lacquer, toriiTop: COL.ink, stone: COL.stone, stoneDark: COL.stoneDark, fire: COL.lanternWarm,
+    fireGlow: 0xffa94d, pool: 0xff9a40, chochin: COL.chochin, chochinGlow: 0xff7a3d, chochinPool: 0xff6a30, posts: true,
+    rope: COL.rope, ropePost: COL.ink, pillars: true, sakura: 1 / 3,
+    wall: COL.wall, band: COL.lacquer, roof: COL.roof, windowC: COL.lanternWarm,
+  },
+  cloud: {
+    floor: 'floorCloud', body: 0xe9e1d6, edge: 0xd8b25a, beam: 0xe2d6c6, rail: 0xf6f1e8, post: 0xd8b25a, cap: 0xfff0b8,
+    toriiMain: 0xe0b04a, toriiTop: 0xfbf7ef, stone: 0x8fd1c0, stoneDark: 0x5fae9c, fire: 0xe6fdff,
+    fireGlow: 0x9fe8ff, pool: 0x9fdcff, chochin: 0xfff0f4, chochinGlow: 0xff9fc8, chochinPool: 0xffa8d0, posts: false,
+    rope: 0xe8c66a, ropePost: 0xd8b25a, pillars: false, sakura: 2 / 3,
+    wall: 0xfbf7f0, band: 0xd8b25a, roof: 0x6a7fc0, windowC: 0xfff3c4,
+  },
+};
+
 // ---------- Éléments ----------
-export function torii(b, P, W) {
+export function torii(b, P, W, th = THEMES.temple) {
   const x = W / 2 + 0.5;
   for (const k of [-1, 1]) {
-    b.add('decor', G.cyl, mul(P, T(k * x, 2.2, 0, 0, 0.48, 6.4, 0.48)), COL.lacquer);
-    b.add('decor', G.cyl, mul(P, T(k * x, -0.8, 0, 0, 0.62, 0.8, 0.62)), COL.ink);
+    b.add('decor', G.cyl, mul(P, T(k * x, 2.2, 0, 0, 0.48, 6.4, 0.48)), th.toriiMain);
+    b.add('decor', G.cyl, mul(P, T(k * x, -0.8, 0, 0, 0.62, 0.8, 0.62)), th.toriiTop);
   }
-  b.add('decor', G.box, mul(P, T(0, 4.3, 0, 0, W + 1.8, 0.32, 0.36)), COL.lacquer);
-  b.add('decor', G.box, mul(P, T(0, 5.05, 0, 0, W + 2.6, 0.32, 0.55)), COL.lacquer);
-  b.add('decor', G.box, mul(P, T(0, 5.35, 0, 0, W + 3.4, 0.28, 0.7)), COL.ink);
-  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 1.65), 5.5, 0, 0, 0.6, 0.18, 0.7, 0, k * 0.35)), COL.ink);
-  b.add('decor', G.box, mul(P, T(0, 4.7, 0, 0, 0.35, 0.7, 0.3)), COL.lacquerDark);
+  b.add('decor', G.box, mul(P, T(0, 4.3, 0, 0, W + 1.8, 0.32, 0.36)), th.toriiMain);
+  b.add('decor', G.box, mul(P, T(0, 5.05, 0, 0, W + 2.6, 0.32, 0.55)), th.toriiMain);
+  b.add('decor', G.box, mul(P, T(0, 5.35, 0, 0, W + 3.4, 0.28, 0.7)), th.toriiTop);
+  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 1.65), 5.5, 0, 0, 0.6, 0.18, 0.7, 0, k * 0.35)), th.toriiTop);
+  b.add('decor', G.box, mul(P, T(0, 4.7, 0, 0, 0.35, 0.7, 0.3)), th.toriiTop);
 }
 
-// Lanterne de pierre (obstacle), avec feu, halo et flaque de lumière.
-export function stoneLantern(b, P) {
-  b.add('decor', G.box, mul(P, T(0, 0.1, 0, 0, 0.9, 0.2, 0.9)), COL.stoneDark);
-  b.add('decor', G.cylLow, mul(P, T(0, 0.55, 0, 0, 0.3, 0.7, 0.3)), COL.stone);
-  b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.7, 0.12, 0.7)), COL.stone);
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add('decor', G.box, mul(P, T(x * 0.22, 1.2, z * 0.22, 0, 0.1, 0.42, 0.1)), COL.stone);
-  b.add('emissive', G.box, mul(P, T(0, 1.2, 0, 0, 0.36, 0.36, 0.36)), COL.lanternWarm);
-  b.add('decor', G.cone4, mul(P, T(0, 1.58, 0, Math.PI / 4, 1.05, 0.42, 1.05)), COL.stoneDark);
-  b.add('decor', G.ball, mul(P, T(0, 1.83, 0, 0, 0.2, 0.2, 0.2)), COL.stone);
-  b.glow(at(P, 0, 1.2, 0), 4.2, 0xffa94d);
-  b.add('pool', G.plane, mul(P, T(0, 0.03, 0, 0, 3.2, 3.2, 1, -Math.PI / 2)), 0xff9a40);
-  b.light(at(P, 0, 1.3, 0));
+// Lanterne de pierre (obstacle, ou décor le long de l'escalier), avec feu, halo et flaque de lumière.
+export function stoneLantern(b, P, th = THEMES.temple, withLight = true) {
+  b.add('decor', G.box, mul(P, T(0, 0.1, 0, 0, 0.9, 0.2, 0.9)), th.stoneDark);
+  b.add('decor', G.cylLow, mul(P, T(0, 0.55, 0, 0, 0.3, 0.7, 0.3)), th.stone);
+  b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.7, 0.12, 0.7)), th.stone);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.add('decor', G.box, mul(P, T(x * 0.22, 1.2, z * 0.22, 0, 0.1, 0.42, 0.1)), th.stone);
+  b.add('emissive', G.box, mul(P, T(0, 1.2, 0, 0, 0.36, 0.36, 0.36)), th.fire);
+  b.add('decor', G.cone4, mul(P, T(0, 1.58, 0, Math.PI / 4, 1.05, 0.42, 1.05)), th.stoneDark);
+  b.add('decor', G.ball, mul(P, T(0, 1.83, 0, 0, 0.2, 0.2, 0.2)), th.stone);
+  b.glow(at(P, 0, 1.2, 0), 4.2, th.fireGlow);
+  b.add('pool', G.plane, mul(P, T(0, 0.03, 0, 0, 3.2, 3.2, 1, -Math.PI / 2)), th.pool);
+  if (withLight) b.light(at(P, 0, 1.3, 0));
 }
 
-// Lanterne de papier suspendue à une potence, à l'extérieur de la passerelle.
-export function chochin(b, P, side) {
-  const x = side * 0.55;
-  b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.12, 1.9, 0.12)), COL.ink);
-  b.add('decor', G.box, mul(P, T(x / 2, 1.85, 0, 0, Math.abs(x) + 0.1, 0.08, 0.08)), COL.ink);
-  b.add('emissive', G.ball, mul(P, T(x, 1.45, 0, 0, 0.42, 0.56, 0.42)), COL.chochin);
-  b.add('decor', G.cylLow, mul(P, T(x, 1.75, 0, 0, 0.24, 0.07, 0.24)), COL.ink);
-  b.add('decor', G.cylLow, mul(P, T(x, 1.15, 0, 0, 0.24, 0.07, 0.24)), COL.ink);
-  b.glow(at(P, x, 1.45, 0), 3.6, 0xff7a3d);
-  b.add('pool', G.plane, mul(P, T(-side * 0.6, 0.03, 0, 0, 2.6, 2.6, 1, -Math.PI / 2)), 0xff6a30);
-  b.light(at(P, x, 1.45, 0));
+// Lanterne de papier : suspendue à une potence (temples) ou flottant dans l'air (nuages).
+export function chochin(b, P, side, th = THEMES.temple) {
+  const x = side * 0.55, y = th.posts ? 1.45 : 1.9;
+  if (th.posts) {
+    b.add('decor', G.box, mul(P, T(0, 0.95, 0, 0, 0.12, 1.9, 0.12)), COL.ink);
+    b.add('decor', G.box, mul(P, T(x / 2, 1.85, 0, 0, Math.abs(x) + 0.1, 0.08, 0.08)), COL.ink);
+  }
+  b.add('emissive', G.ball, mul(P, T(x, y, 0, 0, 0.42, 0.56, 0.42)), th.chochin);
+  b.add('decor', G.cylLow, mul(P, T(x, y + 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
+  b.add('decor', G.cylLow, mul(P, T(x, y - 0.3, 0, 0, 0.24, 0.07, 0.24)), th.posts ? COL.ink : th.post);
+  b.glow(at(P, x, y, 0), 3.6, th.chochinGlow);
+  b.add('pool', G.plane, mul(P, T(-side * 0.6, 0.03, 0, 0, 2.6, 2.6, 1, -Math.PI / 2)), th.chochinPool);
+  b.light(at(P, x, y, 0));
 }
 
-export function sacredRope(b, P, W) {
-  b.add('decor', G.rope, P, COL.rope);
-  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 0.1), 0.95, 0, 0, 0.22, 1.9, 0.22)), COL.ink);
+export function sacredRope(b, P, W, th = THEMES.temple) {
+  b.add('decor', G.rope, P, th.rope);
+  for (const k of [-1, 1]) b.add('decor', G.box, mul(P, T(k * (W / 2 + 0.1), 0.95, 0, 0, 0.22, 1.9, 0.22)), th.ropePost);
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.95, y = 1.15 + (x / 2.8) ** 2 * 0.4 - 0.32;
     for (let j = 0; j < 3; j++) b.add('emissive', G.plane, mul(P, T(x + (j % 2) * 0.06, y - j * 0.14, 0.01, 0, 0.12, 0.15, 1, 0, (j % 2 ? .3 : -.3))), COL.paper);
@@ -146,49 +168,74 @@ export function sacredRope(b, P, W) {
 
 // Pin japonais : tronc tordu, coussins d'aiguilles.
 export function pine(b, P, s = 1) {
-  let x = 0, y = 0;
-  for (let i = 0; i < 3; i++) {
-    const nx = x + rand(-0.5, 0.5) * s, ny = y + 1.4 * s;
-    const len = Math.hypot(nx - x, ny - y);
-    b.add('decor', G.cylLow, mul(P, T((x + nx) / 2, (y + ny) / 2, 0, 0, 0.3 * s, len, 0.3 * s, 0, -Math.atan2(nx - x, ny - y))), COL.woodDark);
-    x = nx; y = ny;
-  }
+  const top = trunk(b, P, s, COL.woodDark);
   for (let i = 0; i < 4; i++) {
-    const px = x + rand(-1.4, 1.4) * s, py = y - i * 0.55 * s, pz = rand(-1, 1) * s;
+    const px = top.x + rand(-1.4, 1.4) * s, py = top.y - i * 0.55 * s, pz = rand(-1, 1) * s;
     b.add('decor', G.blob, mul(P, T(px, py, pz, rand(0, 3), 1.3 * s, 0.45 * s, 1.1 * s)), i % 2 ? COL.pine : COL.pineLight);
   }
 }
 
-export function pagoda(b, P) {
-  b.add('decor', G.box, mul(P, T(0, 0.3, 0, 0, 3.4, 0.6, 3.4)), COL.stoneDark);
+// Cerisier japonais (sakura) : nuages de fleurs roses.
+export function sakura(b, P, s = 1) {
+  const top = trunk(b, P, s, 0x5a3d35);
+  const pinks = [0xf4a6c0, 0xf9c9d8, 0xef8fb0, 0xfbd9e4];
+  for (let i = 0; i < 6; i++) {
+    const px = top.x + rand(-1.6, 1.6) * s, py = top.y + rand(-0.9, 0.5) * s, pz = rand(-1.3, 1.3) * s;
+    const r = rand(0.8, 1.2) * s;
+    b.add('decor', G.blob, mul(P, T(px, py, pz, rand(0, 3), r * 1.2, r * 0.85, r)), pinks[i % 4]);
+  }
+}
+
+function trunk(b, P, s, color) {
+  let x = 0, y = 0;
+  for (let i = 0; i < 3; i++) {
+    const nx = x + rand(-0.5, 0.5) * s, ny = y + 1.4 * s;
+    const len = Math.hypot(nx - x, ny - y);
+    b.add('decor', G.cylLow, mul(P, T((x + nx) / 2, (y + ny) / 2, 0, 0, 0.3 * s, len, 0.3 * s, 0, -Math.atan2(nx - x, ny - y))), color);
+    x = nx; y = ny;
+  }
+  return { x, y };
+}
+
+export function tree(b, P, s, th) {
+  if (Math.random() < th.sakura) sakura(b, P, s); else pine(b, P, s);
+}
+
+export function pagoda(b, P, th = THEMES.temple) {
+  b.add('decor', G.box, mul(P, T(0, 0.3, 0, 0, 3.4, 0.6, 3.4)), th.stoneDark);
   for (let i = 0; i < 3; i++) {
     const s = 1 - i * 0.22, y = 0.6 + i * 2.1;
-    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.3 * s, 1.5, 2.3 * s)), COL.wall);
-    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.35 * s, 0.25, 2.35 * s)), COL.lacquer);
-    b.add('decor', G.cone4, mul(P, T(0, y + 1.85, 0, Math.PI / 4, 4.6 * s, 0.75, 4.6 * s)), COL.roof);
-    b.add('emissive', G.box, mul(P, T(0, y + 0.7, 1.16 * s, 0, 0.5, 0.6, 0.02)), COL.lanternWarm);
+    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.3 * s, 1.5, 2.3 * s)), th.wall);
+    b.add('decor', G.box, mul(P, T(0, y + 0.75, 0, 0, 2.35 * s, 0.25, 2.35 * s)), th.band);
+    b.add('decor', G.cone4, mul(P, T(0, y + 1.85, 0, Math.PI / 4, 4.6 * s, 0.75, 4.6 * s)), th.roof);
+    b.add('emissive', G.box, mul(P, T(0, y + 0.7, 1.16 * s, 0, 0.5, 0.6, 0.02)), th.windowC);
   }
   b.add('decor', G.cyl, mul(P, T(0, 7.6, 0, 0, 0.1, 1.6, 0.1)), COL.gold);
 }
 
-// Île flottante : plateau herbeux, roche en pointe qui plonge vers les nuages.
-export function island(b, P, size) {
-  b.add('decor', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);
-  b.add('decor', G.cone8, mul(P, T(0, -size * 0.9, 0, rand(0, 3), size * 1.9, size * 1.8, size * 1.9, Math.PI)), COL.rock);
-  b.add('decor', G.cone8, mul(P, T(size * 0.3, -size * 1.4, size * 0.2, rand(0, 3), size * 0.9, size * 1.6, size * 0.9, Math.PI)), COL.rockDark);
+// Île flottante : plateau herbeux sur roche en pointe (temples), ou socle de nuages (monde céleste).
+export function island(b, P, size, th = THEMES.temple) {
+  if (th === THEMES.cloud) {
+    cloudPuff(b, mul(P, T(0, -size * 0.35, 0, rand(0, 3))), size * 0.55);
+    b.add('decor', G.cyl, mul(P, T(0, 0, 0, 0, size * 1.5, size * 0.12, size * 1.5)), 0xf3ede6);
+  } else {
+    b.add('decor', G.blob, mul(P, T(0, 0, 0, rand(0, 3), size, size * 0.28, size)), COL.moss);
+    b.add('decor', G.cone8, mul(P, T(0, -size * 0.9, 0, rand(0, 3), size * 1.9, size * 1.8, size * 1.9, Math.PI)), COL.rock);
+    b.add('decor', G.cone8, mul(P, T(size * 0.3, -size * 1.4, size * 0.2, rand(0, 3), size * 0.9, size * 1.6, size * 0.9, Math.PI)), COL.rockDark);
+  }
   const n = Math.floor(rand(1, 3.5));
   for (let i = 0; i < n; i++) {
     const a = rand(0, 6.28), r = rand(0, size * 0.55);
-    pine(b, mul(P, T(Math.cos(a) * r, size * 0.2, Math.sin(a) * r, rand(0, 6))), size * 0.32);
+    tree(b, mul(P, T(Math.cos(a) * r, size * 0.2, Math.sin(a) * r, rand(0, 6))), size * 0.32, th);
   }
-  if (size > 5 && Math.random() < 0.45) pagoda(b, mul(P, T(-size * 0.3, size * 0.2, 0, rand(0, 6), 0.8, 0.8, 0.8)));
+  if (size > 5 && Math.random() < 0.45) pagoda(b, mul(P, T(-size * 0.3, size * 0.2, 0, rand(0, 6), 0.8, 0.8, 0.8)), th);
 }
 
-export function cloudPuff(b, P, s = 1) {
+export function cloudPuff(b, P, s = 1, geo = G.puff) {
   const n = 3 + Math.floor(Math.random() * 4);
   for (let i = 0; i < n; i++) {
     const r = rand(1.2, 2.6) * s;
-    b.add('cloud', G.puff, mul(P, T((i - n / 2) * 1.7 * s, rand(-0.3, 0.6) * s, rand(-1, 1) * s, 0, r * 1.25, r * 0.8, r)));
+    b.add('cloud', geo, mul(P, T((i - n / 2) * 1.7 * s, rand(-0.3, 0.6) * s, rand(-1, 1) * s, 0, r * 1.25, r * 0.8, r)));
   }
 }
 
@@ -235,6 +282,23 @@ export class Distant {
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -34;
     this.group.add(sea);
+    this.sea = sea;
+
+    // Arc-en-ciel (visible dans le monde des nuages)
+    const rainbow = new THREE.Mesh(new THREE.TorusGeometry(380, 16, 8, 64, Math.PI), rainbowMat);
+    rainbow.position.set(120, -60, -560);
+    rainbow.renderOrder = 1;
+    this.group.add(rainbow);
+
+    // Grands cumulus lointains
+    const b = new Batch();
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + rand(-0.2, 0.2), r = rand(170, 220);
+      cloudPuff(b, T(Math.cos(a) * r, rand(-10, 25), Math.sin(a) * r, rand(0, 3)), rand(5, 9));
+    }
+    this.cumulus = new THREE.Group();
+    b.build(this.cumulus);
+    this.group.add(this.cumulus);
 
     // Cerfs-volants sacrés au loin (ceux dont Kõra cherche les fils)
     this.kites = [];
@@ -257,6 +321,9 @@ export class Distant {
 
   update(camera, time) {
     this.group.position.set(camera.position.x, 0, camera.position.z);
+    this.sea.position.y = U.uSeaY.value;
+    this.cumulus.position.y = U.uSeaY.value + 34;
+    this.cumulus.rotation.y = time * 0.004;
     for (const k of this.kites) {
       const { ph, y } = k.userData;
       k.lookAt(camera.position.x, k.position.y, camera.position.z);
