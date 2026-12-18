@@ -105,7 +105,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
   title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
-  vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'), purse: $('purse'),
+  vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'), purse: $('purse'), alert: $('intro-alert'),
 };
 const show = (el, on) => el.classList.toggle('hidden', !on);
 let best = +(localStorage.getItem('kora.best') || 0);
@@ -113,9 +113,14 @@ $('title-best').textContent = best;
 const vibrate = (ms) => navigator.vibrate?.(ms);
 
 // ---------- État ----------
-let state = 'title';   // title | shop | play | pause | dying | over
+let state = 'title';   // title | shop | rank | intro | play | pause | dying | over
 const idle = () => state === 'title' || state === 'shop' || state === 'rank';
 let banked = false;    // pièces de la partie déjà versées dans la bourse
+// Scène d'ouverture : les kitsune surgissent de la tempête dans le dos de Kõra, il sursaute,
+// regarde derrière lui, puis détale ; la caméra passe de face à derrière lui et la partie commence.
+const INTRO = { alert: 1.05, dash: 1.95, end: 3.15 };
+const INTRO_OFF = PARAMS.get('intro') === '0';
+let introT = 0, introSide = 1, introSnap = false, introCue = 0, runIn = 1;
 const p = {};
 let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
 let veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
@@ -173,7 +178,7 @@ function reset() {
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
   Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
   speed = SPEED_START; threads = 0; recordCheered = false; banked = false;
-  stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
+  stormDist = STORM_FAR; runIn = 1; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   placeKora();
   kora.reset();
@@ -238,7 +243,8 @@ function stumble() {
 }
 
 function die(kind) {
-  if (state !== 'play') return;
+  if (state !== 'play' && state !== 'intro') return;
+  show(ui.alert, false); runIn = 1;
   state = 'dying'; deathKind = kind; deathTimer = 0;
   vibrate([80, 40, 120]);
   sound.death();
@@ -261,7 +267,7 @@ function updatePlay(dt) {
 
   speed = Math.min(SPEED_MAX, SPEED_START + distance * SPEED_PER_M);
   p.slow = Math.max(0, p.slow - dt);
-  const v = speed * (p.slow > 0 ? 0.7 : 1);
+  const v = speed * (p.slow > 0 ? 0.7 : 1) * runIn;
   p.s += v * dt; distance += v * dt;
   checkRecord();
 
@@ -369,6 +375,21 @@ function updateCamera(dt) {
     rotY(Math.sin(t * 0.4) * 1.5, 1.4, -4.6, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
     camK = 2;
+  } else if (state === 'intro') {
+    // De face (trois quarts, la tempête dans le dos de Kõra) → derrière lui, à la place de la caméra de jeu.
+    const ss = THREE.MathUtils.smoothstep, t = introT;
+    const e = ss(t, INTRO.dash - 0.15, INTRO.end);
+    const th = 0.45 + 0.15 * ss(t, 0, INTRO.dash) + (Math.PI - 0.6) * e;
+    // Trajectoire en ellipse étroite : la caméra reste au-dessus de la passerelle (ni rambarde ni torii).
+    const rz = 3.9 + 2.1 * e;
+    rotY(introSide * Math.sin(th) * 2.1, 0, -Math.cos(th) * rz, camYaw, eye).add(k);
+    eye.y = THREE.MathUtils.lerp(ground + 1.2 + 0.15 * ss(t, 0, INTRO.dash), seg.groundAt(p.s - 6) + 3.3, e) + Math.sin(Math.PI * e) * 0.6;
+    const front = rotY(0, 0.35, 1.1, camYaw, new THREE.Vector3()).add(k);   // un peu derrière lui : on voit venir les renards
+    rotY(0, 0, -7, camYaw, look).add(k);
+    look.y = (ground + seg.groundAt(p.s + 7)) / 2 + 1.0;
+    look.lerpVectors(front, look, ss(t, INTRO.dash + 0.4, INTRO.end));   // le regard ne quitte Kõra qu'une fois la caméra dans son dos
+    camK = Math.min(10, camK + dt * 5);
+    camShiftTarget.set(0, 0, 0);
   } else {
     const lift = deathKind === 'fall' && state !== 'play' ? 0 : Math.max(0, p.y - HOVER);
     rotY(0, 0, 6.0, camYaw, eye).add(k);
@@ -383,8 +404,9 @@ function updateCamera(dt) {
   if (idle()) camShiftTarget.set(0, 0, 0);
   camShift.lerp(camShiftTarget, damp(4.5, dt));
   eye.add(camShift); look.add(camShift);
+  if (!camera.userData.look || introSnap) camera.userData.look = look.clone();
+  if (introSnap) { camera.position.copy(eye); introSnap = false; }   // Rejouer : on repart directement au départ
   camera.position.lerp(eye, damp(camK, dt));
-  if (!camera.userData.look) camera.userData.look = look.clone();
   camera.userData.look.lerp(look, damp(camK * 1.2, dt));
   camera.lookAt(camera.userData.look);
   // Dans la boutique, l'image est décalée vers le bas : Kõra apparaît dans le haut de l'écran,
@@ -409,7 +431,7 @@ function updateWorld(dt, time) {
   for (const seg of track.segs) seg.coins?.update(time);
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
-  kitsune.update(dt, time, idle() ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);
+  kitsune.update(dt, time, idle() ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' || state === 'intro' ? Math.max(4, speed * runIn) : 4);
   blend += (1 - blend) * damp(3, dt);
   baseY += (ground - baseY) * damp(2, dt);
   atmosphere.update(time, idle() ? 0 : distance, camera, dimFrom, dimTo, blend, baseY);
@@ -447,14 +469,17 @@ function updateWorld(dt, time) {
   const overGap = seg.onGap(p.s) || (seg.turn !== 0 && p.s > seg.len + W / 2);
   kora.setShadow(kora.root.position.x, kora.root.position.z, !overGap && p.y > 0, p.y - HOVER, ground);
   const dying = state === 'dying' || state === 'over';
+  const scared = state === 'intro' && introT > INTRO.alert && introT < INTRO.dash;   // il tremble en regardant derrière lui
   kora.update(dt, time, {
-    roll: p.roll,
+    roll: p.roll + (scared ? Math.sin(time * 38) * 0.05 : 0),
     pitch: p.slide > 0 ? -0.9 : (p.slow > 0 ? 0.35 * Math.sin(time * 30) : 0),
-    squash: p.slide > 0 ? 0.7 : 1,
+    squash: p.slide > 0 ? 0.7 : scared ? 0.93 + Math.sin(time * 45) * 0.04 : 1,
     faceCamera: dying && deathKind !== 'fall',
-    speed: state === 'play' ? speed : 0,
-    spin: state === 'shop' ? (time - shop.spinFrom) * 0.6 : null,   // aperçu : part de face, tourne lentement
+    speed: state === 'play' || state === 'intro' ? speed * runIn : 0,
+    spin: state === 'shop' ? (time - shop.spinFrom) * 0.6   // aperçu : part de face, tourne lentement
+      : state === 'intro' ? (introT > INTRO.alert + 0.12 && introT < INTRO.dash ? -introSide * 2.15 : 0) : null,
   });
+  if (state === 'intro') placeAlert();
   storm.group.visible = !idle();
 
   ui.vignette.style.opacity = Math.max(0, Math.min(0.85, (11 - stormDist) / 7));
@@ -469,12 +494,61 @@ function updateWorld(dt, time) {
 // ---------- Écrans ----------
 function startGame() {
   sound.unlock(); sound.click();
-  if (state !== 'title') reset();
-  state = 'play';
+  const fromTitle = state === 'title';
+  if (!fromTitle) reset();
   sound.setDimension(curDim(), false);
-  sound.setMode('play');
   input.clear();
-  show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true); show(ui.purse, false);
+  show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.purse, false);
+  if (INTRO_OFF) return beginPlay();
+  state = 'intro'; introT = 0; introCue = 0; runIn = 0; skipIntro = false;
+  introSide = Math.sin(performance.now() / 1000 * 0.4) >= 0 ? 1 : -1;   // du côté où se trouvait la caméra du titre
+  introSnap = !fromTitle;
+  show(ui.hud, false);
+}
+
+function beginPlay() {
+  state = 'play'; runIn = 1;
+  sound.setMode('play');
+  show(ui.hud, true); show(ui.alert, false);
+}
+
+// ---------- Scène d'ouverture ----------
+let skipIntro = false;
+addEventListener('pointerdown', (e) => { if (state === 'intro' && !e.target.closest('button')) skipIntro = true; });
+function updateIntro(dt) {
+  introT += dt;
+  const t = introT, ss = THREE.MathUtils.smoothstep;
+  // Toucher l'écran (ou un geste) : on passe directement à la course. Le geste reste en file pour le jeu.
+  if (skipIntro || input.queue.length) {
+    skipIntro = false;
+    if (introCue < 3) sound.introDash();
+    return beginPlay();
+  }
+  if (t < INTRO.dash) {
+    // Les renards sortent de la tempête et se rapprochent de son dos.
+    stormDist = THREE.MathUtils.lerp(STORM_FAR, 3.7, ss(t, 0.05, INTRO.alert));
+    if (introCue === 0 && t > 0.1) { introCue = 1; sound.introApproach(); }
+    if (introCue === 1 && t > INTRO.alert) { introCue = 2; sound.introAlert(); vibrate(30); show(ui.alert, true); }
+    // Sursaut : petit bond sur place
+    const u = (t - INTRO.alert) / 0.34;
+    p.y = HOVER + (u > 0 && u < 1 ? Math.sin(Math.PI * u) * 0.45 : 0);
+    if (t > INTRO.dash - 0.25) show(ui.alert, false);
+  } else {
+    if (introCue < 3) { introCue = 3; sound.introDash(); sound.setMode('play'); show(ui.hud, true); }
+    runIn = ss(t, INTRO.dash, INTRO.dash + 0.75);
+    input.clear();
+    updatePlay(dt);
+    if (state === 'intro' && t >= INTRO.end) beginPlay();
+  }
+}
+
+// Le « ! » de surprise flotte au-dessus de la tête de Kõra.
+const alertPos = new THREE.Vector3();
+function placeAlert() {
+  if (ui.alert.classList.contains('hidden')) return;
+  alertPos.copy(kora.root.position).y += 1.25;
+  alertPos.project(camera);
+  ui.alert.style.transform = `translate(${((alertPos.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - alertPos.y) / 2 * innerHeight).toFixed(1)}px)`;
 }
 
 // Les pièces ramassées pendant la partie rejoignent la bourse (une seule fois par partie).
@@ -580,6 +654,7 @@ function frame(now) {
   last = now;
   const time = now / 1000;
   if (state === 'play') updatePlay(dt);
+  else if (state === 'intro') updateIntro(dt);
   else if (state === 'dying') updateDying(dt);
   else input.clear();
   if (state !== 'pause') {
@@ -593,4 +668,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

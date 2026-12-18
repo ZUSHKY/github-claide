@@ -171,6 +171,10 @@ directement dans le monde des nuages). `?depart=900` permet de voir l'escalier a
 `?dim=3` démarre directement dans une dimension (0 à 6, dans l'ordre de la liste ci-dessus), et `?essai=1`
 change de dimension tous les 150 m environ pour les parcourir rapidement.
 
+Scène d'ouverture : à chaque partie (Jouer ou Rejouer), les kitsune sortent de la tempête dans le dos de Kõra ;
+il sursaute (« ! »), regarde derrière lui, puis détale pendant que la caméra passe de face à derrière lui (environ 3 s).
+Toucher l'écran la passe. `?intro=0` la désactive pour les tests.
+
 Après une modification, augmenter `VERSION` dans `sw.js` pour que les joueurs reçoivent la mise à jour.
 
 ## Mise en ligne

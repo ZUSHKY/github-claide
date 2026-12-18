@@ -461,6 +461,33 @@ export class Sound {
     this._play('woosh3', { vol: 0.4, rate: 0.35, verb: 0.6, max: 2 });
   }
 
+  // ---------- Scène d'ouverture ----------
+  // Les kitsune sortent de la tempête : grondement et souffle qui monte.
+  introApproach() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this.thunder(0.55);
+    this._play('woosh3', { t: t + 0.25, vol: 0.4, rate: 0.5, verb: 0.5, max: 2 });
+    this._play('taiko-chu', { t: t + 0.55, vol: 0.35, rate: 0.8, max: 2 });
+  }
+
+  // Kõra les aperçoit : coup sec de bois, note aiguë du shamisen, la musique se retient.
+  introAlert() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._duck(0.3, 0.9);
+    this._play('taiko-shime', { vol: 0.8, max: 2 });
+    this._play('wood-hi', { vol: 0.6, rate: 1.3, max: 3 });
+    this._note('chime', this._deg(14, DIM_MUSIC[0], 62), { t: t + 0.02, vol: 0.3, verb: 0.4, max: 3 });
+    this._play('cloth2', { t: t + 0.05, vol: 0.35, rate: 1.3, max: 2 });
+  }
+
+  // Il détale : glissando, souffle et grand coup de taiko qui lance la course.
+  introDash() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('koto-gliss-up', { vol: 0.45, rate: 1.25, verb: 0.3, max: 1 });
+    this._play(pick(['woosh1', 'woosh2']), { vol: 0.55, rate: 0.9, max: 2 });
+    this._play('taiko-o-ff', { t: t + 0.12, vol: 0.75, rate: 0.85, max: 2 });
+  }
+
   // ---------- Boutique ----------
   shopOpen() {
     this._play('wood-hi', { vol: 0.5, vary: 60, max: 3 });
