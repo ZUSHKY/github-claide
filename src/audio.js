@@ -7,6 +7,9 @@
 //   son tempo et ses instruments.
 // • Bruitages : variantes tirées au hasard, hauteur et volume légèrement variés, nombre de voix
 //   limité par son, limiteur en sortie : pas de saturation, même quand tout joue en même temps.
+// • Musique de course : un morceau enregistré (assets/audio/music/partie.mp3) joué en boucle pendant
+//   les parties. La boucle repart du début une mesure avant la fin, calée sur le tempo (128 BPM) :
+//   l'ouverture du morceau monte pendant que sa fin s'efface, sans blanc ni coupure.
 // • Mobile : contexte audio débloqué au premier toucher (iOS et Android), suspendu en arrière-plan.
 
 const DIR = 'assets/audio/';
@@ -28,6 +31,10 @@ const ONESHOTS = [
 ];
 const NAMES = [...Object.values(PITCHED).flatMap(Object.keys), ...ONESHOTS];
 export const AUDIO_FILES = NAMES.map((n) => `${DIR}${n}.mp3`);
+
+// Musique des parties. 128 BPM : une mesure = 1,875 s. La copie suivante démarre à la 72ᵉ mesure
+// (135 s), pendant le fondu de sortie du morceau ; l'ancienne copie s'efface entre 135,6 s et 138,4 s.
+const TRACK = { url: `${DIR}music/partie.mp3`, loopAt: 72 * 1.875, fadeFrom: 135.6, fadeTo: 138.4, vol: 0.42 };
 
 // Gammes pentatoniques japonaises (demi-tons depuis la tonique).
 const SCALES = {
@@ -87,6 +94,10 @@ export class Sound {
     this.musicTone = c.createBiquadFilter(); this.musicTone.type = 'lowpass'; this.musicTone.frequency.value = 9000;
     this.music = c.createGain(); this.music.gain.value = 0.55;
     this.musicTone.connect(this.music); this.music.connect(limiter);
+    this.trackBus = c.createGain(); this.trackBus.gain.value = 0; this.trackBus.connect(this.musicTone);
+    this.track = null;        // morceau décodé
+    this.trackOn = false;     // en cours de lecture
+    this.trackVoices = [];
     this.sfx = c.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(limiter);
 
     // Réverbération partagée (salle de temple), dosée par dimension.
@@ -129,6 +140,51 @@ export class Sound {
         this.buf[n] = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
       } catch { /* son manquant : on continue sans lui */ }
     }));
+    // Le morceau (plus lourd) se charge après les bruitages.
+    try {
+      const ab = await (await fetch(TRACK.url)).arrayBuffer();
+      this.track = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+    } catch { /* sans le morceau, le séquenceur joue la musique de course */ }
+  }
+
+  // ---------- Morceau des parties ----------
+  _trackStart() {
+    const c = this.ctx;
+    if (!this.track || this.trackOn || c.state !== 'running') return;
+    this.trackOn = true;
+    this.trackSince = c.currentTime;
+    const g = this.trackBus.gain, now = c.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(TRACK.vol, now);
+    this.trackNext = now + 0.05;
+    this._trackQueue();
+  }
+
+  // Programme la copie suivante dès qu'elle approche (appelé par le séquenceur toutes les 50 ms).
+  _trackQueue() {
+    const c = this.ctx, when = this.trackNext;
+    if (when > c.currentTime + 1) return;
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = this.track;
+    // Fondu de sortie de cette copie, pendant que la suivante démarre.
+    g.gain.setValueAtTime(1, when + TRACK.fadeFrom);
+    g.gain.linearRampToValueAtTime(0, when + TRACK.fadeTo);
+    src.connect(g); g.connect(this.trackBus);
+    src.start(when);
+    src.stop(when + TRACK.fadeTo + 0.1);
+    const v = { src, g };
+    this.trackVoices.push(v);
+    src.onended = () => { const i = this.trackVoices.indexOf(v); if (i >= 0) this.trackVoices.splice(i, 1); };
+    this.trackNext = when + TRACK.loopAt;
+  }
+
+  _trackStop(fade = 0.5) {
+    if (!this.trackOn) return;
+    this.trackOn = false;
+    const c = this.ctx, now = c.currentTime;
+    this.trackBus.gain.cancelScheduledValues(now);
+    this.trackBus.gain.setTargetAtTime(0, now, fade / 3);
+    for (const { src } of this.trackVoices) { try { src.stop(now + fade + 0.2); } catch { /* déjà arrêtée */ } }
+    this.trackVoices = [];
   }
 
   // À appeler lors d'un geste de l'utilisateur (obligatoire sur iPhone et Android).
@@ -156,7 +212,8 @@ export class Sound {
   setMode(m) {
     if (!this.ctx || this.mode === m) return;
     this.mode = m;
-    if (m !== 'play') this.windG.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4);
+    if (m !== 'play') { this.windG.gain.setTargetAtTime(0, this.ctx.currentTime, 0.4); this._trackStop(m === 'over' ? 1.2 : 0.5); }
+    else if (this.ctx.state === 'running') this._trackStart();
   }
 
   // Change d'univers musical (appliqué à la mesure suivante, avec une transition).
@@ -229,7 +286,11 @@ export class Sound {
     const play = this.mode === 'play', now = c.currentTime;
     this.level += ((play ? this.intensity : 0) - this.level) * 0.03;
     const L = this.level, cfg = this.cfg;
-    const set = (k, v) => this.layers[k].gain.setTargetAtTime(v, now, 0.6);
+    // Pendant la course, le morceau remplace le séquenceur (qui reprend s'il n'a pas pu être chargé).
+    if (play && !this.trackOn && this.track) this._trackStart();
+    if (this.trackOn) this._trackQueue();
+    const seq = this.trackOn ? 0 : 1;
+    const set = (k, v) => this.layers[k].gain.setTargetAtTime(v * seq, now, this.trackOn ? 0.3 : 0.6);
     set('koto', play ? 0.5 : 0.75);
     set('melody', play ? 0.32 + L * 0.1 : 0.6);
     set('shaku', (play ? 0.3 : 0.5) * Math.max(cfg.shaku, play ? 0 : 0.8));
@@ -259,7 +320,7 @@ export class Sound {
       this.musicTone.frequency.setTargetAtTime(this.cfg.lp, t, 0.8);
       this.verbOut.gain.setTargetAtTime(this.cfg.verb, t, 0.8);
     }
-    if (this.mode === 'play') this._tickPlay(s, t, spb);
+    if (this.mode === 'play') { if (!this.trackOn || t < this.trackSince + 1.5) this._tickPlay(s, t, spb); }
     else if (this.mode === 'menu') this._tickMenu(s, t, spb);
   }
 

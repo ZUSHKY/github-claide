@@ -43,6 +43,13 @@ Fournies par l'auteur du jeu : enseigne « Boutique » (`assets/ui-shop.webp`, d
 (`assets/textures/coin.webp`, `assets/ui-coin.webp`) et planche des quinze masques (vignettes `assets/skins/*.webp`,
 qui servent aussi de modèle aux textures des masques en 3D). La vignette `assets/skins/kora.webp` est un rendu du masque 3D du jeu.
 
+## Musique des parties
+
+`assets/audio/music/partie.mp3` : « Chinese Music », par Art_Roseman. Fichier fourni par l'auteur du jeu
+(nom d'origine `art_roseman-chinese-music-649524.mp3`, qui correspond au format des téléchargements de Pixabay, sous
+[licence de contenu Pixabay](https://pixabay.com/service/license-summary/) : utilisation gratuite, y compris dans un jeu,
+sans attribution obligatoire). Réencodé en MP3 128 kb/s ; la boucle est faite par le jeu, sans modifier le morceau.
+
 ## Sons et instruments (CC0 1.0 — domaine public)
 
 Tous les sons sont en CC0 : utilisation commerciale autorisée, sans attribution obligatoire.
@@ -57,5 +64,5 @@ Ils ont été découpés, nettoyés, normalisés et convertis en MP3 mono (compa
 | Tambour à fente (bois), gong, carillons à main | `assets/audio/wood-*`, `gong`, `chime-*` | VCSL |
 | Souffles, tissu, glissade, impacts, pas, interface | `assets/audio/woosh*`, `cloth*`, `slide1`, `land*`, `step-wood`, `hit-*`, `ui-*` | [Kenney](https://kenney.nl) (Foley Sounds, RPG Audio, Casino Audio, Impact Sounds, Interface Sounds), via [open-game-sfx-index](https://github.com/Mcamento8/open-game-sfx-index) et [game-assets](https://github.com/eturner58/game-assets) |
 
-La musique n'est pas un fichier enregistré : elle est composée en direct par le jeu (`src/audio.js`)
+La musique du menu n'est pas un fichier enregistré : elle est composée en direct par le jeu (`src/audio.js`)
 à partir de ces échantillons.
