@@ -23,6 +23,15 @@ function tex(id, kind, srgb) {
   return (cache[key] = t);
 }
 
+// Image simple (pièces, etc.), comptée dans le chargement.
+export function image(path, srgb = true) {
+  let t;
+  pending.push(new Promise((ok) => { t = loader.load(path, ok, undefined, () => ok()); }));
+  t.anisotropy = 4;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 // Couleur moyenne (sRGB) de chaque texture : sert à la « normaliser » pour que la teinte vienne de la palette.
 const MEAN = {
   clay_plaster: [0.448, 0.353, 0.235], granite_wall: [0.446, 0.374, 0.286], grey_roof_tiles: [0.379, 0.361, 0.294],

@@ -37,6 +37,12 @@ avec glTF-Transform. Aucune attribution n'est exigée, mais merci aux auteurs :
 | Namaqualand Boulder 05 (socles des îles) | `assets/models/boulder.glb` | Jenelle van Heerden, Dario Barresi |
 | Moon Rock 02 (rochers) | `assets/models/rock.glb` | Rico Cilliers, Greg Zaal, Jenelle van Heerden |
 
+## Illustrations de la boutique et des pièces
+
+Fournies par l'auteur du jeu : enseigne « Boutique » (`assets/ui-shop.webp`), pièce d'or au tourbillon et au torii
+(`assets/textures/coin.webp`, `assets/ui-coin.webp`) et planche des quinze masques (vignettes `assets/skins/*.webp`,
+qui servent aussi de modèle aux textures des masques en 3D). La vignette `assets/skins/kora.webp` est un rendu du masque 3D du jeu.
+
 ## Sons et instruments (CC0 1.0 — domaine public)
 
 Tous les sons sont en CC0 : utilisation commerciale autorisée, sans attribution obligatoire.

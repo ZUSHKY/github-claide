@@ -12,6 +12,8 @@ import { Renderer } from './render.js';
 import { loadAssets } from './assets.js';
 import { texturesLoaded } from './pbr.js';
 import { Kitsune } from './kitsune.js';
+import { wallet, skinById } from './skins.js';
+import { Shop } from './shop.js';
 
 // ---------- Réglages du gameplay ----------
 const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
@@ -88,6 +90,7 @@ const track = new Track(scene);
 const storm = new Storm(scene);
 const kitsune = new Kitsune(storm.group);
 const kora = new Kora(scene);
+kora.setSkin(skinById(wallet.equipped));
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
 const sparkles = new Sparkles(scene);
@@ -101,7 +104,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
   title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
-  vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'),
+  vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'), purse: $('purse'),
 };
 const show = (el, on) => el.classList.toggle('hidden', !on);
 let best = +(localStorage.getItem('kora.best') || 0);
@@ -109,7 +112,9 @@ $('title-best').textContent = best;
 const vibrate = (ms) => navigator.vibrate?.(ms);
 
 // ---------- État ----------
-let state = 'title';   // title | play | pause | dying | over
+let state = 'title';   // title | shop | play | pause | dying | over
+const idle = () => state === 'title' || state === 'shop';
+let banked = false;    // pièces de la partie déjà versées dans la bourse
 const p = {};
 let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
 let veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
@@ -166,7 +171,7 @@ function reset() {
   baseY = track.baseY;
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
   Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
-  speed = SPEED_START; threads = 0; recordCheered = false;
+  speed = SPEED_START; threads = 0; recordCheered = false; banked = false;
   stormDist = STORM_FAR; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   placeKora();
@@ -340,6 +345,7 @@ function updateDying(dt) {
   if (deathTimer > 1.4) gameOver();
 }
 
+let viewShift = 0;
 const CAM_LATERAL_LAG = 0.45;   // part du déplacement latéral que la caméra ne suit pas
 const camShift = new THREE.Vector3(), camShiftTarget = new THREE.Vector3();
 function updateCamera(dt) {
@@ -352,7 +358,12 @@ function updateCamera(dt) {
 
   const k = kora.root.position;
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
-  if (state === 'title') {
+  if (state === 'shop') {
+    // Boutique : gros plan de face, Kõra tourne lentement sur lui-même au-dessus du catalogue.
+    rotY(0, 0.2, -5.1, camYaw, eye).add(k);
+    look.copy(k).add(new THREE.Vector3(0, 0.05, 0));
+    camK = 3;
+  } else if (state === 'title') {
     const t = performance.now() / 1000;
     rotY(Math.sin(t * 0.4) * 1.5, 1.4, -4.6, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
@@ -368,13 +379,20 @@ function updateCamera(dt) {
     // sans pivoter : c'est Kõra qui glisse à l'écran plutôt que tout le décor.
     camShiftTarget.copy(rightOf(seg.dir)).multiplyScalar(-p.lx * CAM_LATERAL_LAG);
   }
-  if (state === 'title') camShiftTarget.set(0, 0, 0);
+  if (idle()) camShiftTarget.set(0, 0, 0);
   camShift.lerp(camShiftTarget, damp(4.5, dt));
   eye.add(camShift); look.add(camShift);
   camera.position.lerp(eye, damp(camK, dt));
   if (!camera.userData.look) camera.userData.look = look.clone();
   camera.userData.look.lerp(look, damp(camK * 1.2, dt));
   camera.lookAt(camera.userData.look);
+  // Dans la boutique, l'image est décalée vers le bas : Kõra apparaît dans le haut de l'écran,
+  // au-dessus du catalogue.
+  viewShift += ((state === 'shop' ? 0.27 : state === 'title' ? 0.08 : 0) - viewShift) * damp(5, dt);
+  if (viewShift > 0.002) {
+    const w = innerWidth, h = innerHeight;
+    camera.setViewOffset(w, h, 0, h * viewShift, w, h);
+  } else if (camera.view?.enabled) camera.clearViewOffset();
   // Sensation de vitesse : l'angle de vue s'ouvre quand Kõra accélère ; secousse au choc ;
   // légère inclinaison quand il change de voie.
   const run = state === 'play' ? (speed - SPEED_START) / (SPEED_MAX - SPEED_START) : 0;
@@ -387,15 +405,15 @@ function updateCamera(dt) {
 }
 
 function updateWorld(dt, time) {
-  for (const seg of track.segs) seg.spools?.update(time);
+  for (const seg of track.segs) seg.coins?.update(time);
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
-  kitsune.update(dt, time, state === 'title' ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);
+  kitsune.update(dt, time, idle() ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' ? speed : 4);
   blend += (1 - blend) * damp(3, dt);
   baseY += (ground - baseY) * damp(2, dt);
-  atmosphere.update(time, state === 'title' ? 0 : distance, camera, dimFrom, dimTo, blend, baseY);
+  atmosphere.update(time, idle() ? 0 : distance, camera, dimFrom, dimTo, blend, baseY);
   view.followShadow(rotY(0, 0, -9, camYaw, tmp2).add(kora.root.position), U.uSunDir.value);
-  const ph = ((state === 'title' ? 0 : distance) / 650) % 4;
+  const ph = ((idle() ? 0 : distance) / 650) % 4;
   view.setGrade(U.uNight.value, Math.max(0, 1 - Math.abs(ph - 1)), atmosphere.palette);
   const dim = curDim();
   petals.setMode(DIM_PARTICLES[dim]);
@@ -434,8 +452,9 @@ function updateWorld(dt, time) {
     squash: p.slide > 0 ? 0.7 : 1,
     faceCamera: dying && deathKind !== 'fall',
     speed: state === 'play' ? speed : 0,
+    spin: state === 'shop' ? (time - shop.spinFrom) * 0.6 : null,   // aperçu : part de face, tourne lentement
   });
-  storm.group.visible = state !== 'title';
+  storm.group.visible = !idle();
 
   ui.vignette.style.opacity = Math.max(0, Math.min(0.85, (11 - stormDist) / 7));
   const d = Math.floor(distance);
@@ -454,11 +473,19 @@ function startGame() {
   sound.setDimension(curDim(), false);
   sound.setMode('play');
   input.clear();
-  show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true);
+  show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.hud, true); show(ui.purse, false);
+}
+
+// Les pièces ramassées pendant la partie rejoignent la bourse (une seule fois par partie).
+function bankRun() {
+  if (banked) return;
+  banked = true;
+  wallet.add(threads);
 }
 
 function gameOver() {
   state = 'over';
+  bankRun();
   const d = Math.floor(distance), score = d + threads * 10;
   const record = score > best;
   if (record) { best = score; localStorage.setItem('kora.best', best); }
@@ -471,18 +498,35 @@ function gameOver() {
   $('over-best').textContent = record ? 'Nouveau record !' : `Record : ${best}`;
   $('over-best').classList.toggle('record', record);
   $('title-best').textContent = best;
-  show(ui.hud, false); show(ui.over, true);
+  show(ui.hud, false); show(ui.over, true); show(ui.purse, true);
+  shop.updatePurse(threads > 0 ? 'gain' : null);
   sound.gameOver(record);
 }
 
 function toTitle() {
   sound.click();
+  if (state === 'pause') bankRun();
   reset();
   state = 'title';
   sound.setDimension(0, false);
   sound.setMode('menu');
-  show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true);
+  show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true); show(ui.purse, true);
+  shop.updatePurse();
 }
+
+// ---------- Boutique ----------
+const shop = new Shop({
+  kora, sound,
+  onClose: () => { state = 'title'; show(ui.title, true); },
+});
+function openShop() {
+  if (state !== 'title') return;
+  sound.unlock();
+  state = 'shop';
+  show(ui.title, false);
+  shop.open();
+}
+$('btn-shop').onclick = openShop;
 
 function pause(on) {
   if (on && state === 'play') { state = 'pause'; show(ui.pause, true); sound.pause(true); }
@@ -527,4 +571,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { kora, wallet, shop, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
