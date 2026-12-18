@@ -19,6 +19,7 @@
   <link rel="preload" href="assets/ui-play.webp" as="image">
   <link rel="preload" href="assets/ui-over.webp" as="image">
   <link rel="preload" href="assets/ui-shop.webp" as="image">
+  <link rel="preload" href="assets/ui-rank.webp" as="image">
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
@@ -40,13 +41,16 @@
     <h1 class="logo"><img src="assets/logo.webp" alt="Kõra — l'esprit du vent" width="960" height="483"></h1>
     <p class="story">Les cerfs-volants sacrés ont été coupés et leurs offrandes dispersées.<br>Ramasse les pièces avant que la Grande Tempête ne t'emporte.</p>
     <button id="btn-play" aria-label="Jouer" disabled>Jouer</button>
-    <button id="btn-shop" aria-label="Boutique"></button>
+    <div class="title-row">
+      <button id="btn-shop" aria-label="Boutique"></button>
+      <button id="btn-rank" class="hidden" aria-label="Classement"></button>
+    </div>
     <p id="load-label" class="loading">Chargement…</p>
     <ul class="help">
       <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
       <li>Glisse <b>vers le haut</b> : sauter · <b>vers le bas</b> : passer sous les cordes</li>
     </ul>
-    <p class="best">Record : <span id="title-best">0</span></p>
+    <p class="best"><span id="title-name" class="hidden"></span>Record : <span id="title-best">0</span></p>
     <a class="credits" href="assets/CREDITS.md" target="_blank" rel="noopener">Crédits et licences</a>
   </div>
 
@@ -96,6 +100,34 @@
       <p class="unlock-tap">Touche l'écran pour continuer</p>
     </div>
     <div class="unlock-sparks" id="unlock-sparks"></div>
+  </div>
+
+  <!-- Choix du nom (une seule fois) -->
+  <div id="screen-name" class="screen hidden">
+    <form class="name-card" id="name-form" autocomplete="off">
+      <div class="bamboo"></div>
+      <p class="name-kicker">名 · Bienvenue</p>
+      <h2>Choisis ton nom d'esprit</h2>
+      <p class="name-help">Il apparaîtra dans le classement de tes amis.<br>Tu ne pourras plus le changer.</p>
+      <input id="name-input" type="text" maxlength="16" placeholder="Ton nom" enterkeyhint="done" autocapitalize="words" spellcheck="false">
+      <p id="name-error" class="name-error"></p>
+      <button type="submit" id="name-ok" class="shop-btn">Valider</button>
+      <button type="button" id="name-later" class="name-later">Plus tard</button>
+    </form>
+  </div>
+
+  <!-- Classement -->
+  <div id="screen-rank" class="hidden">
+    <header class="shop-top">
+      <button id="rank-back" class="icon-btn" aria-label="Retour au menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <img class="shop-sign" src="assets/ui-rank.webp" alt="Classement" width="720" height="173">
+    </header>
+    <section class="rank-sheet">
+      <div class="bamboo"></div>
+      <p class="rank-sub" id="rank-sub">Meilleur score de chaque esprit</p>
+      <ol class="rank-list" id="rank-list"></ol>
+      <div class="rank-me" id="rank-me"></div>
+    </section>
   </div>
 
   <!-- Pause -->

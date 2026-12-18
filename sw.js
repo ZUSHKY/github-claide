@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v13';
+const VERSION = 'kora-v14';
 const FILES = [
   './',
   'index.html',
@@ -23,12 +23,16 @@ const FILES = [
   'src/pbr.js',
   'src/skins.js',
   'src/shop.js',
+  'src/config.js',
+  'src/leaderboard.js',
+  'src/rankui.js',
   'vendor/three.module.min.js',
   'vendor/extras.module.min.js',
   'assets/logo.webp',
   'assets/ui-play.webp',
   'assets/ui-over.webp',
   'assets/ui-shop.webp',
+  'assets/ui-rank.webp',
   'assets/ui-coin.webp',
   'assets/textures/coin.webp',
   'assets/skins/kora.webp',
@@ -156,6 +160,7 @@ self.addEventListener('activate', (e) => {
 // Réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== location.origin) return;   // classement en ligne : jamais mis en cache
   e.respondWith(
     fetch(e.request)
       .then((res) => {
