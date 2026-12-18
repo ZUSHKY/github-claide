@@ -461,6 +461,57 @@ export class Sound {
     this._play('woosh3', { vol: 0.4, rate: 0.35, verb: 0.6, max: 2 });
   }
 
+  // ---------- Boutique ----------
+  shopOpen() {
+    this._play('wood-hi', { vol: 0.5, vary: 60, max: 3 });
+    this._play('koto-gliss-up', { vol: 0.28, rate: 1.2, verb: 0.4, max: 1 });
+  }
+
+  // Sélection d'un masque : petit coup de bois et note plus aiguë selon la rareté.
+  select(level = 1) {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('wood-lo', { vol: 0.45, vary: 80, max: 3 });
+    this._note('koto', this._deg(7 + level * 2, DIM_MUSIC[0], 62), { t: t + 0.02, vol: 0.32, vary: 4, max: 3, verb: 0.25 });
+  }
+
+  // Achat : pièces qui tintent, puis tampon (taiko shime).
+  buy() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._duck(0.5, 1);
+    this._play('ui-confirm', { vol: 0.35, max: 2 });
+    [0, 2, 4, 7, 9].forEach((d, i) => this._note('chime', this._deg(10 + d, DIM_MUSIC[0], 62), { t: t + 0.05 + i * 0.06, vol: 0.26, vary: 6, max: 6, verb: 0.35 }));
+    this._play('taiko-shime', { t: t + 0.38, vol: 0.7, max: 2 });
+    this._play('taiko-chu', { t: t + 0.38, vol: 0.45, max: 2 });
+  }
+
+  // Masque légendaire : glissando, gong, carillons en cascade et grand coup d'ō-daiko.
+  legendary() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._duck(0.25, 3);
+    this._play('taiko-roll', { vol: 0.5, rate: 0.9, max: 2 });
+    this._play('koto-gliss-up', { t: t + 0.15, vol: 0.6, verb: 0.5, max: 1 });
+    this._play('taiko-o-ff', { t: t + 1.0, vol: 1, rate: 0.75, max: 2 });
+    this._play('gong', { t: t + 1.0, vol: 0.55, verb: 0.6, max: 1 });
+    [0, 2, 4, 7, 9, 12, 14].forEach((d, i) => this._note('chime', this._deg(10 + d, DIM_MUSIC[1], 64), { t: t + 1.05 + i * 0.09, vol: 0.3, verb: 0.6, max: 8 }));
+    [0, 4, 7].forEach((d, i) => this._note('koto', this._deg(7 + d, DIM_MUSIC[1], 64), { t: t + 1.7 + i * 0.12, vol: 0.4, verb: 0.5, max: 6 }));
+  }
+
+  equip() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('cloth2', { vol: 0.4, vary: 120, max: 2 });
+    this._play('wood-hi', { vol: 0.5, vary: 60, max: 3 });
+    this._note('chime', this._deg(12, DIM_MUSIC[0], 62), { t: t + 0.08, vol: 0.3, verb: 0.4, max: 3 });
+    this._note('koto', this._deg(9, DIM_MUSIC[0], 62), { t: t + 0.08, vol: 0.35, verb: 0.3, max: 3 });
+  }
+
+  // Solde insuffisant : deux notes graves, sourdes.
+  denied() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('wood-lo', { vol: 0.6, rate: 0.8, max: 2 });
+    this._note('koto', this._deg(2, DIM_MUSIC[0], 50), { t, vol: 0.4, max: 2 });
+    this._note('koto', this._deg(1, DIM_MUSIC[0], 50), { t: t + 0.14, vol: 0.4, max: 2 });
+  }
+
   click() {
     this._play('wood-hi', { vol: 0.55, vary: 60, max: 3 });
     this._play('ui-select', { vol: 0.2, vary: 60, max: 2 });

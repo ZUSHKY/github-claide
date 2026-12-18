@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { U } from './atmosphere.js';
 import { MAT } from './materials.js';
+import { image } from './pbr.js';
 import {
   Batch, T, G, COL, THEMES, DIM_THEME, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
   bambooStalk, kelp, mask,
@@ -21,26 +22,76 @@ export const yawOf = (d) => -d * Math.PI / 2;
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-// Bobines de fil doré (objets à ramasser) : toutes celles d'un segment en deux maillages instanciés.
-const spoolGeo = new THREE.TorusGeometry(0.26, 0.1, 10, 24);
-const spoolCore = new THREE.CylinderGeometry(0.17, 0.17, 0.22, 14).rotateX(Math.PI / 2);
+// Pièces d'or (objets à ramasser) : une pièce percée d'un trou carré, une face au tourbillon de vent,
+// l'autre au torii. Les deux faces viennent de l'illustration (atlas : face avant à gauche, revers à droite).
+// Toutes les pièces d'un segment tiennent en un seul maillage instancié.
+const COIN_R = 0.36, COIN_T = 0.085, COIN_HOLE = 0.058;
+function coinGeometry() {
+  const pos = [], nor = [], uv = [];
+  const push = (p, n, u) => { pos.push(...p); nor.push(...n); uv.push(...u); };
+  // Faces : disque percé (triangulé par ShapeGeometry), UV calculées sur l'atlas.
+  const shape = new THREE.Shape().absarc(0, 0, COIN_R, 0, Math.PI * 2, false);
+  const h = COIN_HOLE;
+  shape.holes.push(new THREE.Path().moveTo(-h, -h).lineTo(-h, h).lineTo(h, h).lineTo(h, -h).lineTo(-h, -h));
+  const cap = new THREE.ShapeGeometry(shape, 24).toNonIndexed();
+  const cp = cap.attributes.position;
+  for (const side of [1, -1]) {
+    const order = side > 0 ? [0, 1, 2] : [0, 2, 1];
+    for (let i = 0; i < cp.count; i += 3) for (const k of order) {
+      const x = cp.getX(i + k), y = cp.getY(i + k);
+      const u = side > 0 ? 0.25 + x / COIN_R * 0.25 : 0.75 - x / COIN_R * 0.25;
+      push([x, y, side * COIN_T / 2], [0, 0, side], [u, 0.5 + y / COIN_R * 0.5]);
+    }
+  }
+  // Tranche extérieure et parois du trou : or uni, pris dans le liseré de la face.
+  const rim = [0.25, 0.965], wall = [0.25, 0.6];
+  const quad = (a, b, n, t) => {
+    const z = COIN_T / 2;
+    const A = [a[0], a[1], z], B = [b[0], b[1], z], C = [b[0], b[1], -z], D = [a[0], a[1], -z];
+    for (const q of [A, D, B, B, D, C]) push(q, n, t);
+  };
+  const N = 40;
+  for (let i = 0; i < N; i++) {
+    const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2, am = (a0 + a1) / 2;
+    quad([Math.cos(a0) * COIN_R, Math.sin(a0) * COIN_R], [Math.cos(a1) * COIN_R, Math.sin(a1) * COIN_R], [Math.cos(am), Math.sin(am), 0], rim);
+  }
+  const c = [[-h, -h], [h, -h], [h, h], [-h, h]];
+  for (let i = 0; i < 4; i++) {
+    const a = c[i], b = c[(i + 1) % 4];
+    const n = [-(b[1] - a[1]) / (2 * h), (b[0] - a[0]) / (2 * h), 0];   // vers le centre du trou
+    quad(b, a, n, wall);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  return g;
+}
+const coinGeo = coinGeometry();
+const coinTex = image('assets/textures/coin.webp');
+export const coinMat = new THREE.MeshStandardMaterial({
+  map: coinTex, metalness: 0.55, roughness: 0.32,
+  emissive: 0xffffff, emissiveMap: coinTex, emissiveIntensity: 0.32,
+});
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
-class Spools {
+class Coins {
   constructor(group, items) {
     this.items = items;
-    this.ring = new THREE.InstancedMesh(spoolGeo, MAT.gold, items.length);
-    this.core = new THREE.InstancedMesh(spoolCore, MAT.red, items.length);
-    for (const m of [this.ring, this.core]) { m.castShadow = true; group.add(m); }
+    this.mesh = new THREE.InstancedMesh(coinGeo, coinMat, items.length);
+    this.mesh.castShadow = true;
+    group.add(this.mesh);
     this.update(0);
   }
   update(time) {
     this.items.forEach((it, i) => {
-      _q.setFromAxisAngle(_up, time * 3 + i * 0.7);
+      _q.setFromAxisAngle(_up, time * 2.6 + i * 0.55);
       _m.compose(_v.set(it.lx, it.y + Math.sin(time * 2.5 + i) * 0.06, -it.s), _q, _s.setScalar(it.taken ? 0 : 1));
-      this.ring.setMatrixAt(i, _m); this.core.setMatrixAt(i, _m);
+      this.mesh.setMatrixAt(i, _m);
     });
-    this.ring.instanceMatrix.needsUpdate = this.core.instanceMatrix.needsUpdate = true;
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
+  dispose() { this.mesh.dispose(); }
 }
 
 // ---------- Segment ----------
@@ -208,7 +259,7 @@ class Segment {
     this._sides(b, r0, r1);
     b.far = false;
     this._finish(b);
-    if (this.items.length) this.spools = new Spools(this.group, this.items);
+    if (this.items.length) this.coins = new Coins(this.group, this.items);
   }
 
   // Décor qui borde la passerelle, propre à chaque dimension. Comme pour les îles, on écarte
@@ -339,7 +390,7 @@ class Segment {
   dispose() {
     this.group.removeFromParent();
     this.meshes.forEach((m) => m.geometry.dispose());
-    if (this.spools) { this.spools.ring.dispose(); this.spools.core.dispose(); }
+    this.coins?.dispose();
   }
 }
 

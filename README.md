@@ -1,8 +1,8 @@
 # Kõra — l'esprit du vent
 
 Course sans fin en 3D pour téléphone, open source. Kõra est un petit esprit en forme de masque de papier, porté par le vent.
-Les cerfs-volants sacrés qui retenaient les orages ont été coupés : Kõra doit retrouver les fils
-dispersés au sommet du monde avant que la Grande Tempête ne s'abatte sur la vallée.
+Les cerfs-volants sacrés qui retenaient les orages ont été coupés : Kõra doit ramasser leurs offrandes,
+des pièces d'or dispersées au sommet du monde, avant que la Grande Tempête ne s'abatte sur la vallée.
 
 Kõra file sur une passerelle de bois suspendue au-dessus d'une mer de nuages, poursuivi par la Grande Tempête
 et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
@@ -13,7 +13,7 @@ et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 | Glisser vers le haut | Sauter (par-dessus les planches manquantes et les lanternes) |
 | Glisser vers le bas | Passer sous les cordes sacrées (et retomber vite pendant un saut) |
 
-- **Bobines de fil doré** : à ramasser (+10 points chacune).
+- **Pièces d'or** (au tourbillon de vent et au torii) : à ramasser (+10 points chacune). Elles s'ajoutent à la bourse pour la boutique.
 - **Lanternes de pierre** : Kõra trébuche et les kitsune de l'orage se rapprochent. Deux chocs en 5 secondes et ils le rattrapent.
 - **Cordes sacrées**, **planches manquantes**, **virage raté** : fin de la partie.
 - La vitesse augmente avec la distance. Le record est gardé sur le téléphone.
@@ -59,6 +59,27 @@ Après les nuages, **tous les 500 à 600 m**, Kõra traverse un tunnel de portiq
 dans une dimension tirée au sort, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
+### Boutique de masques
+
+Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, payés avec les pièces ramassées en course
+(jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer le masque choisi.
+
+| Rareté | Masques (prix en pièces) |
+|---|---|
+| Origine (gratuit) | Kõra, le masque de papier washi |
+| Commun (bordure argentée) | Momo 200 · Matcha 250 · Ume 300 · Kinako 350 · Asagi 400 · Mikan 450 · Kohaku 500 |
+| Rare (bordure bleue) | Tora 1 000 · Hannya 1 250 · Nami 1 500 · Hotaru 2 000 |
+| Légendaire (bordure dorée animée) | Yatagarasu 5 000 · Byakko 7 500 · Kagutsuchi 10 000 |
+| Bonus (bordure vermillon) | Daruma 3 000 |
+
+- Un achat demande une confirmation (second appui), retire le prix de la bourse et équipe aussitôt le masque.
+  Impossible d'acheter sans assez de pièces, ou d'acheter deux fois le même masque.
+- Changer de masque parmi ceux que l'on possède est gratuit. Le masque porté se voit au menu, dans la boutique et en course.
+- Les masques légendaires ont leurs effets en course aussi : aura violette et plumes (Yatagarasu), aura glaciale et
+  cristaux (Byakko), fissures incandescentes et braises (Kagutsuchi). Leur achat déclenche une animation spéciale.
+- Purement cosmétique : aucun avantage de jeu. La bourse, les masques achetés et le masque porté sont sauvegardés
+  sur le téléphone (ils restent après fermeture du jeu).
+
 ### Son
 
 Identité sonore japonaise faite de **vrais instruments enregistrés** (banques libres CC0, voir les crédits) :
@@ -67,8 +88,8 @@ koto, shamisen, shakuhachi, taiko, gong et carillons. La musique est **composée
 - en partie, les couches s'ajoutent avec la vitesse (taiko, shamisen, bois), et le tempo accélère ;
 - chaque dimension a sa gamme et ses instruments.
 
-Bruitages pour les déplacements, sauts, glissades, atterrissages, chocs, bobines (une note de plus à chaque
-bobine enchaînée), enchaînements, records, boutons et fin de partie. La hauteur des sons répétitifs varie
+Bruitages pour les déplacements, sauts, glissades, atterrissages, chocs, pièces (une note de plus à chaque
+pièce enchaînée), enchaînements, records, boutons, fin de partie et boutique (achat, masque légendaire, équipement). La hauteur des sons répétitifs varie
 légèrement, le nombre de voix est limité et un limiteur évite toute saturation.
 Bouton haut-parleur pour couper le son. Sur iPhone, si le son ne sort pas, vérifier que le mode silencieux n'est pas activé.
 
@@ -102,11 +123,14 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/render.js` | Rendu : post-traitement, ombres, reflets du ciel, étalonnage, qualité adaptative |
 | `src/assets.js` | Chargement des modèles glTF (compressés meshopt) |
 | `src/pbr.js` | Matériaux PBR texturés (projection triplanaire teintée par la palette) |
-| `src/world.js` | Passerelle générée à l'infini, obstacles, bobines, lumières des lanternes, tempête |
+| `src/world.js` | Passerelle générée à l'infini, obstacles, pièces d'or, lumières des lanternes, tempête |
 | `src/atmosphere.js` | Palettes de couleurs, cycle jour/nuit, ciel peint (shader), soleil, brouillard |
 | `src/materials.js` | Matériaux et shaders : nuages, montagnes, mer de nuages, halos |
 | `src/scenery.js` | Décors (torii, lanternes de pierre, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
-| `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés |
+| `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés, effets des masques légendaires |
+| `src/skins.js` | Catalogue des masques, textures peintes de chaque masque, sauvegarde de la bourse et des achats |
+| `src/shop.js` | La boutique : catalogue, filtres, achat, équipement, animations |
+| `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
 | `src/fauna.js` | Oiseaux, grues et dragon |
@@ -117,7 +141,7 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `assets/` | Modèles glTF, textures WebP, polices, et `CREDITS.md` (licences) |
 | `vendor/` | [Three.js](https://threejs.org) r187, GLTFLoader, décodeur meshopt et postprocessing, inclus pour fonctionner hors ligne |
 
-Les décors de chaque segment sont fusionnés par matériau, les bobines sont instanciées (≈ 180 appels de dessin par image,
+Les décors de chaque segment sont fusionnés par matériau, les pièces sont instanciées (≈ 180 appels de dessin par image,
 ombres et post-traitement compris), et la qualité baisse toute seule si le téléphone n'arrive pas à suivre.
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,

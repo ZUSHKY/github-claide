@@ -1,0 +1,183 @@
+// Boutique de masques : catalogue filtrable, aperçu 3D (Kõra tourne sur lui-même dans le décor),
+// achat avec les pièces ramassées en course, équipement gratuit des masques possédés.
+import { SKINS, RARITY, wallet, skinById } from './skins.js';
+
+const $ = (id) => document.getElementById(id);
+const COIN = '<img src="assets/ui-coin.webp" alt="">';
+const fmt = (n) => n.toLocaleString('fr-FR');
+
+export class Shop {
+  // kora : personnage (aperçu) ; sound : bruitages ; onClose : retour au menu.
+  constructor({ kora, sound, onClose }) {
+    this.kora = kora; this.sound = sound; this.onClose = onClose;
+    this.el = $('screen-shop');
+    this.grid = $('shop-grid');
+    this.btn = $('shop-buy');
+    this.filter = 'all';
+    this.selected = wallet.equipped;
+    this.confirmTimer = 0;
+    this.spinFrom = 0;   // instant où l'aperçu a commencé à tourner (de face)
+
+    $('shop-back').onclick = () => { this.sound.click(); this.close(); };
+    $('shop-filters').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      this.sound.click();
+      this.filter = b.dataset.f;
+      for (const x of $('shop-filters').children) x.classList.toggle('on', x === b);
+      this.renderGrid();
+    };
+    this.grid.onclick = (e) => {
+      const c = e.target.closest('.skin-card'); if (!c) return;
+      this.select(c.dataset.id);
+    };
+    this.btn.onclick = () => this.action();
+    $('unlock').onclick = () => this.closeUnlock();
+    this.updatePurse();
+  }
+
+  get isOpen() { return !this.el.classList.contains('hidden'); }
+
+  open() {
+    this.sound.shopOpen();
+    this.selected = wallet.equipped;
+    document.body.classList.add('shop-open');
+    this.el.classList.remove('hidden');
+    this.renderGrid();
+    this.renderInfo();
+    this.grid.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  close() {
+    this.closeUnlock(true);
+    this.el.classList.add('hidden');
+    document.body.classList.remove('shop-open');
+    this.kora.setSkin(skinById(wallet.equipped));   // l'aperçu redevient le masque équipé
+    this.onClose();
+  }
+
+  // fx : 'gain' (pièces gagnées) ou 'spend' (achat) pour une petite animation.
+  updatePurse(fx) {
+    $('purse-coins').textContent = fmt(wallet.coins);
+    const p = $('purse');
+    p.classList.remove('pop', 'spend'); void p.offsetWidth;
+    if (fx) p.classList.add('pop');
+    if (fx === 'spend') p.classList.add('spend');
+  }
+
+  // still : met à jour les cartes sans rejouer leur animation d'entrée.
+  renderGrid(still = false) {
+    this.grid.classList.toggle('still', still);
+    const list = SKINS.filter((s) => this.filter === 'all' || s.rarity === this.filter || (this.filter === 'common' && s.rarity === 'origin'));
+    this.grid.innerHTML = list.map((s, i) => {
+      const own = wallet.owned.has(s.id), eq = wallet.equipped === s.id;
+      const price = own ? `<span class="pr own">${eq ? 'Équipé' : 'Possédé'}</span>`
+        : `<span class="pr${wallet.coins < s.price ? ' poor' : ''}">${COIN}${fmt(s.price)}</span>`;
+      return `<button class="skin-card r-${s.rarity}${s.id === this.selected ? ' sel' : ''}" data-id="${s.id}" style="--i:${i}" aria-label="${s.name}">
+        ${eq ? '<span class="badge">✓</span>' : ''}
+        <span class="thumb"><img class="mask" src="assets/skins/${s.id}.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="nm">${s.name}</span>${price}</button>`;
+    }).join('');
+  }
+
+  refreshCards() {
+    for (const c of this.grid.children) c.classList.toggle('sel', c.dataset.id === this.selected);
+  }
+
+  select(id) {
+    if (id === this.selected) return;
+    const s = skinById(id);
+    this.selected = id;
+    this.cancelConfirm();
+    this.sound.select(RARITY[s.rarity].order);
+    this.refreshCards();
+    this.renderInfo();
+  }
+
+  renderInfo() {
+    const s = skinById(this.selected);
+    this.kora.setSkin(s);
+    this.spinFrom = performance.now() / 1000;
+    $('shop-jp').textContent = s.jp;
+    $('shop-name').textContent = s.name;
+    const tag = $('shop-rarity');
+    tag.textContent = RARITY[s.rarity].label;
+    tag.className = `rarity-tag r-${s.rarity}`;
+    $('shop-desc').textContent = s.desc;
+    const info = $('shop-info');
+    info.classList.remove('swap'); void info.offsetWidth; info.classList.add('swap');
+    this.renderButton();
+  }
+
+  renderButton() {
+    const s = skinById(this.selected), b = this.btn;
+    b.className = 'shop-btn';
+    if (wallet.equipped === s.id) { b.classList.add('done'); b.innerHTML = 'Équipé ✓'; }
+    else if (wallet.owned.has(s.id)) { b.classList.add('equip'); b.innerHTML = 'Équiper'; }
+    else if (wallet.coins < s.price) {
+      b.classList.add('poor');
+      b.innerHTML = `Il manque <span class="price">${COIN}${fmt(s.price - wallet.coins)}</span>`;
+    } else if (this.confirmTimer) {
+      b.classList.add('confirm'); b.innerHTML = `Confirmer l'achat <span class="price">${COIN}${fmt(s.price)}</span>`;
+    } else b.innerHTML = `Acheter <span class="price">${COIN}${fmt(s.price)}</span>`;
+  }
+
+  cancelConfirm() { clearTimeout(this.confirmTimer); this.confirmTimer = 0; }
+
+  action() {
+    const s = skinById(this.selected);
+    if (wallet.equipped === s.id) { this.sound.click(); return; }
+    if (wallet.owned.has(s.id)) {
+      wallet.equip(s.id);
+      this.sound.equip();
+      this.renderGrid(true); this.renderButton();
+      return;
+    }
+    if (wallet.coins < s.price) {
+      this.sound.denied();
+      this.btn.classList.remove('shake'); void this.btn.offsetWidth; this.btn.classList.add('shake');
+      return;
+    }
+    // Premier appui : demande de confirmation (évite les achats par erreur).
+    if (!this.confirmTimer) {
+      this.sound.click();
+      this.confirmTimer = setTimeout(() => { this.confirmTimer = 0; this.renderButton(); }, 3000);
+      this.renderButton();
+      return;
+    }
+    this.cancelConfirm();
+    if (wallet.buy(s.id) !== 'ok') { this.renderButton(); return; }
+    wallet.equip(s.id);   // un masque tout juste acheté est porté aussitôt
+    this.updatePurse('spend');
+    this.renderGrid(true); this.renderButton();
+    if (s.rarity === 'legendary') this.showUnlock(s);
+    else {
+      this.sound.buy();
+      const st = $('stamp'); st.classList.remove('go'); void st.offsetWidth; st.classList.add('go');
+    }
+    this.kora.celebrate();
+  }
+
+  showUnlock(s) {
+    this.sound.legendary();
+    const u = $('unlock');
+    u.style.setProperty('--aura', s.aura);
+    $('unlock-img').src = `assets/skins/${s.id}.webp`;
+    $('unlock-jp').textContent = s.jp;
+    $('unlock-name').textContent = s.name;
+    const sp = $('unlock-sparks');
+    sp.innerHTML = Array.from({ length: 28 }, (_, i) => {
+      const a = i / 28 * Math.PI * 2, d = 120 + Math.random() * 220;
+      return `<i style="--x:${(Math.cos(a) * d).toFixed(0)}px;--y:${(Math.sin(a) * d).toFixed(0)}px;animation-delay:${(0.9 + Math.random() * 0.5).toFixed(2)}s"></i>`;
+    }).join('');
+    u.classList.remove('hidden');
+    this.unlockAt = performance.now();
+  }
+
+  closeUnlock(force = false) {
+    const u = $('unlock');
+    if (u.classList.contains('hidden')) return;
+    if (!force && performance.now() - this.unlockAt < 1200) return;   // laisse l'animation se jouer
+    u.classList.add('hidden');
+    if (!force) this.sound.click();
+  }
+}

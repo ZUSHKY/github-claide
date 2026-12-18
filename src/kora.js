@@ -3,6 +3,8 @@
 // le cœur lumineux, le cordon noué et un corps de bandelettes de papier (shide) que le vent emporte.
 import * as THREE from 'three';
 import { C } from './palette.js';
+import { U } from './atmosphere.js';
+import { paintSkin } from './skins.js';
 
 // ---------- Textures peintes (papier washi, visage, laque) ----------
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
@@ -236,6 +238,9 @@ export class Kora {
     const front = new THREE.MeshStandardMaterial({ map: faceTex, bumpMap: bump, bumpScale: 0.6, roughness: 0.82, alphaMap: alpha, alphaTest: 0.5 });
     const back = new THREE.MeshPhysicalMaterial({ map: lacTex, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12, alphaMap: alpha, alphaTest: 0.5 });
     const mask = new THREE.Mesh(maskGeometry(), [front, back]);
+    this.mask = mask;
+    this.bump = bump;
+    this.original = [front, back];
     mask.castShadow = true;
     mask.position.y = 0.05;
     this.body.add(mask);
@@ -261,6 +266,7 @@ export class Kora {
     for (const m of [cord, knot, tassel]) m.castShadow = true;
     this.body.add(cord, knot, tassel);
     this.knot = knot;
+    this.red = red;
 
     // Ombre de contact douce (complète l'ombre portée du soleil)
     const [sc, sg] = canvas(64, 64);
@@ -285,13 +291,60 @@ export class Kora {
       this.shideAnchors.push(new THREE.Vector3(x, y, 0.06));
       this.shide.push(new Ribbon(scene, shideMat, 7, 0.16, (t) => 0.19 * (1 - t * 0.3)));
     }
+    this.ribbonMat = ribbonMat;
     this.ribbons = [
       new Ribbon(scene, ribbonMat, 13, 0.19, (t) => 0.15 * (1 - t * 0.45)),
       new Ribbon(scene, ribbonMat, 11, 0.19, (t) => 0.12 * (1 - t * 0.45)),
     ];
     this._wind = new THREE.Vector3();
     this._a = new THREE.Vector3();
+    this.fx = new SkinFX(scene, this.body);
+    this.skinCache = new Map();
+    this.skin = null;
     this.reset();
+  }
+
+  // Change de masque : textures, couleur des rubans, lueur du cœur et effet légendaire.
+  setSkin(skin) {
+    if (this.skin === skin) return;
+    this.skin = skin;
+    if (skin.id === 'kora') {
+      this.mask.material = this.original;
+      this.red.color.set(C.vermilion); this.ribbonMat.color.set(C.vermilion);
+      this.core.material.color.set(0xffd9a0).multiplyScalar(2.2); this.coreLight.color.set(0xffb070);
+    } else {
+      this.mask.material = this._skinMaterials(skin);
+      this.red.color.set(skin.ribbon); this.ribbonMat.color.set(skin.ribbon);
+      const core = skin.core ?? 0xffd9a0;
+      this.core.material.color.set(core).multiplyScalar(2.2); this.coreLight.color.set(core);
+    }
+    this.fx.set(skin);
+  }
+
+  _skinMaterials(skin) {
+    let m = this.skinCache.get(skin.id);
+    if (m) { this.skinCache.delete(skin.id); this.skinCache.set(skin.id, m); return m; }
+    const c = paintSkin(skin);
+    const tex = (cv, srgb = true) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const front = new THREE.MeshStandardMaterial({
+      map: tex(c.front), bumpMap: this.bump, bumpScale: 0.25, roughness: 0.5,
+      emissive: 0xffffff, emissiveMap: tex(c.emissive), emissiveIntensity: c.glow ? 1 : 0.6,
+    });
+    const back = new THREE.MeshPhysicalMaterial({
+      map: tex(c.back), roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.15,
+      emissive: 0xffffff, emissiveMap: tex(c.emissiveBack), emissiveIntensity: c.glow ? 1 : 0,
+    });
+    m = [front, back];
+    m.glow = c.glow;
+    this.skinCache.set(skin.id, m);
+    // Garde au plus quatre masques en mémoire (aperçus de la boutique).
+    for (const [id, old] of this.skinCache) {
+      if (this.skinCache.size <= 4) break;
+      if (old === this.mask.material) continue;
+      old.forEach((mt) => { mt.map.dispose(); mt.emissiveMap.dispose(); mt.dispose(); });
+      this.skinCache.delete(id);
+    }
+    return m;
   }
 
   anchor(i, out) {
@@ -313,8 +366,15 @@ export class Kora {
     const b = this.body;
     b.rotation.z += ((pose.roll || 0) - b.rotation.z) * Math.min(1, dt * 10);
     b.rotation.x += ((pose.pitch || 0) - b.rotation.x) * Math.min(1, dt * 10);
-    const targetYaw = pose.faceCamera ? Math.PI : 0;
-    b.rotation.y += (targetYaw - b.rotation.y) * Math.min(1, dt * 4);
+    if (pose.spin != null) {   // aperçu de la boutique : rejoint l'angle demandé en douceur
+      const d = THREE.MathUtils.euclideanModulo(pose.spin - b.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+      b.rotation.y += d * Math.min(1, dt * 7);
+    }
+    else {
+      const targetYaw = pose.faceCamera ? Math.PI : 0;
+      b.rotation.y = THREE.MathUtils.euclideanModulo(b.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
+      b.rotation.y += (targetYaw - b.rotation.y) * Math.min(1, dt * 4);
+    }
     const sq = pose.squash || 1;
     b.scale.y += (sq - b.scale.y) * Math.min(1, dt * 14);
     b.scale.x = b.scale.z = 1 + (1 - b.scale.y) * 0.5;
@@ -323,7 +383,10 @@ export class Kora {
     const flick = 1 + Math.sin(time * 9) * 0.08 + Math.sin(time * 23) * 0.05;
     this.core.scale.setScalar(flick);
     this.coreLight.intensity = 0.5 * flick;
+    const mm = this.mask.material;
+    if (mm.glow) mm[0].emissiveIntensity = mm[1].emissiveIntensity = 0.85 + Math.sin(time * 3.1) * 0.25 + Math.sin(time * 7.3) * 0.08;
     this.root.updateMatrixWorld(true);
+    this.fx.update(dt, time, pose.speed || 0, this.root.rotation.y);
     // Vent relatif : vers l'arrière de Kõra, plus fort quand il va vite, avec une légère portance.
     const yaw = this.root.rotation.y, v = (pose.speed || 0) * 6 + 30;
     this.ribbons.forEach((r, i) => {
@@ -338,10 +401,146 @@ export class Kora {
     });
   }
 
+  // Gerbe d'éclats autour du masque (achat d'un masque légendaire).
+  celebrate() { this.fx.celebrate(); }
+
   setShadow(x, z, visible, height, groundY = 0) {
     this.shadow.visible = visible;
     this.shadow.position.set(x, groundY + 0.02, z);
     const s = Math.max(0.4, 1.1 - height * 0.25);
     this.shadow.scale.set(s, s, s);
+  }
+}
+
+// ---------- Effets des masques légendaires : aura et particules légères ----------
+function spriteCanvas(kind) {
+  const [c, g] = canvas(64, 64);
+  if (kind === 'aura') {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(0.55, 'rgba(255,255,255,0.05)');
+    grd.addColorStop(0.74, 'rgba(255,255,255,0.75)'); grd.addColorStop(0.86, 'rgba(255,255,255,0.25)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  } else if (kind === 'feathers') {
+    g.translate(32, 32); g.rotate(-0.6);
+    const grd = g.createLinearGradient(0, -28, 0, 28);
+    grd.addColorStop(0, '#ffffff'); grd.addColorStop(1, '#d8c2ff');
+    g.fillStyle = grd;
+    g.beginPath(); g.moveTo(0, -28); g.bezierCurveTo(13, -14, 12, 14, 0, 26); g.bezierCurveTo(-12, 14, -13, -14, 0, -28); g.fill();
+    g.strokeStyle = 'rgba(120,80,190,.8)'; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(0, -24); g.lineTo(0, 30); g.stroke();
+    g.lineWidth = 0.8;
+    for (let y = -18; y < 20; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(-9, y - 4); g.moveTo(0, y); g.lineTo(9, y - 4); g.stroke(); }
+  } else if (kind === 'frost') {
+    g.translate(32, 32);
+    const grd = g.createRadialGradient(0, 0, 0, 0, 0, 30);
+    grd.addColorStop(0, 'rgba(255,255,255,1)'); grd.addColorStop(0.2, 'rgba(200,240,255,.6)'); grd.addColorStop(1, 'rgba(160,220,255,0)');
+    g.fillStyle = grd; g.fillRect(-32, -32, 64, 64);
+    g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 2.2; g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(-26, 0); g.lineTo(26, 0); g.stroke(); }
+  } else {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+    grd.addColorStop(0, 'rgba(255,250,220,1)'); grd.addColorStop(0.25, 'rgba(255,190,90,.9)'); grd.addColorStop(1, 'rgba(255,80,20,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const FX_KIND = {
+  feathers: { n: 14, life: [1.6, 2.4], size: [0.22, 0.32], additive: false, rate: 5 },
+  frost: { n: 26, life: [0.7, 1.2], size: [0.12, 0.24], additive: true, rate: 16 },
+  embers: { n: 30, life: [0.8, 1.4], size: [0.08, 0.17], additive: true, rate: 20 },
+};
+
+class SkinFX {
+  constructor(scene, body) {
+    this.body = body;
+    this.aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: spriteCanvas('aura'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.aura.scale.set(1.6, 2.05, 1);
+    this.aura.position.set(0, 0.05, 0.05);
+    this.aura.visible = false;
+    body.add(this.aura);
+    const N = 48;
+    this.pos = new Float32Array(N * 3); this.data = new Float32Array(N * 2);   // data : taille, opacité
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('aData', new THREE.BufferAttribute(this.data, 2));
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, uScale: U.uPointScale, uColor: { value: new THREE.Color() } },
+      vertexShader: `attribute vec2 aData; varying float vA; varying float vR; uniform float uScale;
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+          gl_PointSize = aData.x * uScale / -mv.z; vA = aData.y; vR = fract(float(gl_VertexID) * 0.618) * 6.28; }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 uColor; varying float vA; varying float vR;
+        void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR);
+          vec4 t = texture2D(map, vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5);
+          gl_FragColor = vec4(t.rgb * uColor, t.a * vA); if (gl_FragColor.a < 0.01) discard; }`,
+      transparent: true, depthWrite: false,
+    });
+    this.points = new THREE.Points(geo, this.mat);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    this.points.renderOrder = 5;
+    scene.add(this.points);
+    this.p = Array.from({ length: N }, () => ({ life: 0, max: 1, size: 0, v: new THREE.Vector3() }));
+    this.maps = {};
+    this.kind = null; this.acc = 0; this.next = 0; this.burst = 0;
+    this._o = new THREE.Vector3();
+  }
+
+  set(skin) {
+    this.kind = skin.fx ? FX_KIND[skin.fx] : null;
+    this.name = skin.fx;
+    this.aura.visible = this.points.visible = !!this.kind;
+    if (!this.kind) return;
+    this.aura.material.color.set(skin.aura);
+    this.maps[skin.fx] ||= spriteCanvas(skin.fx);
+    this.mat.uniforms.map.value = this.maps[skin.fx];
+    this.mat.uniforms.uColor.value.set(skin.fx === 'feathers' ? 0xffffff : skin.aura).lerp(new THREE.Color(1, 1, 1), 0.45);
+    this.mat.blending = this.kind.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    this.mat.needsUpdate = true;
+    this.p.forEach((q) => { q.life = 0; });
+  }
+
+  celebrate() { this.burst = 1.2; }
+
+  _emit(o, yaw, speed) {
+    const i = this.next, q = this.p[i]; this.next = (i + 1) % this.p.length;
+    const k = this.kind, r = (a, b) => a + Math.random() * (b - a);
+    q.max = q.life = r(...k.life); q.size = r(...k.size);
+    const a = Math.random() * Math.PI * 2, rad = r(0.35, 0.6);
+    const x = Math.cos(a) * rad, y = Math.sin(a) * rad * 1.25;
+    // Autour du masque, dans son plan.
+    const lx = Math.cos(yaw) * x, lz = -Math.sin(yaw) * x;
+    this.pos.set([o.x + lx, o.y + y + 0.05, o.z + lz], i * 3);
+    // Les particules restent en arrière quand Kõra file : elles tracent une traînée.
+    const back = speed * 0.35;
+    q.v.set(Math.sin(yaw) * back + lx * 0.8, 0, Math.cos(yaw) * back + lz * 0.8);
+    if (this.name === 'feathers') q.v.y = r(-0.5, 0.1);
+    else if (this.name === 'frost') q.v.y = r(-0.1, 0.4);
+    else q.v.y = r(0.8, 1.8);
+    if (this.burst > 0) q.v.multiplyScalar(1.5).add(new THREE.Vector3(x, y, 0).multiplyScalar(2.5));
+  }
+
+  update(dt, time, speed, yaw) {
+    if (!this.kind) return;
+    const pulse = 0.75 + Math.sin(time * 2.4) * 0.15 + Math.sin(time * 6.1) * 0.05;
+    this.aura.material.opacity = pulse + this.burst * 0.5;
+    const o = this.body.getWorldPosition(this._o);
+    this.burst = Math.max(0, this.burst - dt);
+    this.acc += dt * this.kind.rate * (this.burst > 0 ? 6 : 1);
+    while (this.acc >= 1) { this.acc -= 1; this._emit(o, yaw, speed); }
+    this.p.forEach((q, i) => {
+      if (q.life <= 0) { this.data[i * 2 + 1] = 0; return; }
+      q.life -= dt;
+      const t = 1 - q.life / q.max;
+      if (this.name === 'feathers') { this.pos[i * 3] += Math.sin(time * 3 + i) * dt * 0.4; }
+      this.pos[i * 3] += q.v.x * dt; this.pos[i * 3 + 1] += q.v.y * dt; this.pos[i * 3 + 2] += q.v.z * dt;
+      const fade = Math.min(1, t * 6) * Math.min(1, (1 - t) * 3);
+      const tw = this.name === 'frost' ? 0.6 + 0.4 * Math.sin(time * 20 + i * 3) : 1;
+      this.data[i * 2] = q.size * (this.name === 'embers' ? 1 - t * 0.6 : 1);
+      this.data[i * 2 + 1] = fade * tw;
+    });
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.points.geometry.attributes.aData.needsUpdate = true;
   }
 }
