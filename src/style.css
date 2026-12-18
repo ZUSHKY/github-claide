@@ -40,6 +40,20 @@ button { font-family: inherit; cursor: pointer; }
 }
 .hidden { display: none !important; }
 
+/* Scène d'ouverture : « ! » de surprise, tracé au pinceau, au-dessus de la tête de Kõra */
+#intro-alert {
+  position: fixed; left: 0; top: 0; z-index: 4; pointer-events: none;
+  width: 60px; height: 80px; margin: -84px 0 0 -30px;
+  display: grid; place-items: center;
+  font: 800 68px/1 "Kora Mincho", serif; color: #fff7ec;
+  -webkit-text-stroke: 3px #b3262a; paint-order: stroke fill;
+  text-shadow: 0 0 14px rgba(255, 90, 60, .75), 0 3px 0 #6e1416;
+  transform-origin: 50% 100%;
+  animation: alert-pop .42s cubic-bezier(.2, 1.8, .4, 1) both, alert-shake .09s .42s linear 6 alternate;
+}
+@keyframes alert-pop { from { scale: 0.1; rotate: -18deg; opacity: 0; } to { scale: 1; rotate: 6deg; opacity: 1; } }
+@keyframes alert-shake { from { rotate: 6deg; } to { rotate: -6deg; } }
+
 /* ---------- Boutons ronds « verre dépoli » ---------- */
 .icon-btn {
   width: 44px; height: 44px; border-radius: 50%; padding: 0;
