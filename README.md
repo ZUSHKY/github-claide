@@ -104,10 +104,15 @@ Tant que `src/config.js` est vide, le jeu fonctionne sans classement. Pour teste
 ### Son
 
 Identité sonore japonaise faite de **vrais instruments enregistrés** (banques libres CC0, voir les crédits) :
-koto, shamisen, shakuhachi, taiko, gong et carillons. La musique est **composée en direct** par le jeu :
+koto, shamisen, shakuhachi, taiko, gong et carillons. La musique du menu est **composée en direct** par le jeu :
 - au menu, un koto lent et des phrases de shakuhachi ;
-- en partie, les couches s'ajoutent avec la vitesse (taiko, shamisen, bois), et le tempo accélère ;
 - chaque dimension a sa gamme et ses instruments.
+
+Pendant les parties, c'est un **morceau enregistré** qui joue (`assets/audio/music/partie.mp3`, voir les crédits).
+Il démarre quand Kõra s'élance et tourne en boucle : la copie suivante repart du début une mesure avant la fin,
+calée sur le tempo (128 BPM), pendant que la fin s'efface en fondu ; on n'entend ni blanc ni coupure.
+Sa couleur change avec la dimension (plus feutré sous l'océan, par exemple). Si le fichier n'a pas pu être chargé,
+le jeu revient à la musique composée en direct (couches qui s'ajoutent avec la vitesse).
 
 Bruitages pour les déplacements, sauts, glissades, atterrissages, chocs, pièces (une note de plus à chaque
 pièce enchaînée), enchaînements, records, boutons, fin de partie et boutique (achat, masque légendaire, équipement). La hauteur des sons répétitifs varie
@@ -157,7 +162,7 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/input.js` | Gestes de glissement et clavier |
 | `src/fauna.js` | Oiseaux, grues et dragon |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
-| `src/audio.js` | Moteur audio : musique composée en direct à partir d'échantillons, bruitages (Web Audio) |
+| `src/audio.js` | Moteur audio : musique du menu composée en direct, morceau des parties en boucle, bruitages (Web Audio) |
 | `assets/audio/` | Échantillons d'instruments et bruitages (MP3, CC0) |
 | `src/palette.js` | Couleurs du personnage |
 | `assets/` | Modèles glTF, textures WebP, polices, et `CREDITS.md` (licences) |

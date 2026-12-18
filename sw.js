@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v15';
+const VERSION = 'kora-v16';
 const FILES = [
   './',
   'index.html',
@@ -94,6 +94,7 @@ const FILES = [
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
   'icons/favicon-48.png',
+  'assets/audio/music/partie.mp3',
   'assets/audio/chime-c6.mp3',
   'assets/audio/chime-e5.mp3',
   'assets/audio/chime-gs5.mp3',
