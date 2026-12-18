@@ -17,15 +17,17 @@ import { Shop } from './shop.js';
 import { RankUI, ordinal } from './rankui.js';
 
 // ---------- Réglages du gameplay ----------
-const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
+// Vitesse : part de 11 m/s et monte en douceur vers 23 m/s sans jamais l'atteindre (courbe qui s'aplatit) :
+// ≈ 13 m/s à 1000 m, 15 m/s à 2000 m, 17,5 m/s à 4000 m, 20 m/s à 8000 m. Pas d'emballement soudain.
+const SPEED_START = 11, SPEED_MAX = 23, SPEED_RAMP = 5000;
+const speedAt = (d) => SPEED_START + (SPEED_MAX - SPEED_START) * (1 - Math.exp(-Math.max(0, d) / SPEED_RAMP));
 const HOVER = 0.9, SLIDE_Y = 0.4;           // hauteur de vol normale / en glissade
 const JUMP_V = 10.5, GRAVITY = 30;
 const SLIDE_TIME = 0.65;
 const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on peut tourner
 const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
 const STORM_FAR = 16, STORM_NEAR = 4.2;
-const SKY_MIN = 950, SKY_MAX = 1020;        // l'escalier vers les nuages apparaît entre ces distances
-const DIM_EVERY = [500, 600];               // puis une nouvelle dimension tous les 500 à 600 m
+const DIM_EVERY = [350, 800];               // un changement de dimension tous les 350 à 800 m (tiré à chaque fois)
 const DIM_COUNT = 7;
 // Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m ;
 // index.html?dim=3 démarre directement dans la dimension 3 (0 temples, 1 nuages, 2 océan,
@@ -127,23 +129,27 @@ let veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
 // Dimensions : on passe de dimFrom à dimTo (blend : 0 → 1). schedule : ordre tiré au sort pour la partie.
 let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
 
-// Chaque partie a son propre enchaînement : les nuages d'abord (par l'escalier, vers 1000 m),
-// puis toutes les 500 à 600 m une dimension tirée au sort. On puise dans un « sac » qui contient
-// toutes les autres dimensions : on les voit toutes avant d'en revoir une, jamais deux fois de suite.
+// Chaque partie a son propre enchaînement : on part toujours du monde des temples, puis on change
+// de dimension au bout d'une distance tirée entre 350 et 800 m, à chaque fois. On puise dans un « sac »
+// qui contient toutes les autres dimensions : on les voit toutes avant d'en revoir une, jamais deux fois
+// de suite. On rejoint les nuages par le grand escalier tant que la passerelle est encore au sol,
+// ensuite par un portail comme les autres.
 function makeSchedule() {
   const list = [];
-  let at = skyAt, cur = 1;
+  let at = 0, cur = 0, raised = false;
   if (START_DIM !== null && START_DIM !== 0) {
     list.push({ at: -1, dim: START_DIM, kind: START_DIM === 1 ? 'stairs' : 'portal' });
-    cur = START_DIM; at = PARAMS.has('essai') ? 0 : 400 + Math.random() * 100;
-  } else list.push({ at: skyAt, dim: 1, kind: 'stairs' });
+    cur = START_DIM; raised = START_DIM === 1;
+  }
   let bag = [];
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 80; i++) {
     at += DIM_EVERY[0] + Math.random() * (DIM_EVERY[1] - DIM_EVERY[0]);
     if (!bag.length) bag = [...Array(DIM_COUNT).keys()].filter((d) => d !== cur).sort(() => Math.random() - 0.5);
     let d = bag.shift();
     if (d === cur) { bag.push(d); d = bag.shift(); }
-    list.push({ at, dim: d, kind: 'portal' });
+    const kind = d === 1 && !raised ? 'stairs' : 'portal';
+    if (kind === 'stairs') raised = true;
+    list.push({ at, dim: d, kind });
     cur = d;
   }
   return list;
@@ -170,14 +176,14 @@ const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 function reset() {
   distance = START_DIST;
-  skyAt = SKY_MIN + Math.random() * (SKY_MAX - SKY_MIN);
   schedule = makeSchedule();
+  skyAt = schedule.find((c) => c.at >= 0)?.at ?? 0;   // premier changement de dimension
   track.reset(difficulty(), START_DIST, schedule);
   dimFrom = dimTo = track.startDim; blend = 1; veil = 0;
   baseY = track.baseY;
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
-  Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0 });
-  speed = SPEED_START; threads = 0; recordCheered = false; banked = false;
+  Object.assign(p, { seg: 0, s: 2, lx: 0, lane: 1, y: HOVER, vy: 0, air: false, slide: 0, stumble: 0, slow: 0, roll: 0, onIce: false, slipT: 0 });
+  speed = speedAt(START_DIST); threads = 0; recordCheered = false; banked = false;
   stormDist = STORM_FAR; runIn = 1; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   placeKora();
@@ -210,6 +216,7 @@ function act(a) {
   if (a === 'left' || a === 'right') {
     const sign = a === 'right' ? 1 : -1;
     if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(sign); }
+    else if (p.onIce) { sound.slip(); p.slipT = 0.35; }   // sur la glace, impossible de changer de voie
     else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(sign); }
   } else if (a === 'up') {
     if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
@@ -232,6 +239,16 @@ function turn() {
   // Lisse le "saut" visuel dû au recalage sur la nouvelle ligne droite.
   visualOffset.add(before.sub(worldPos(next, s, lx, tmp)));
   p.seg -= track.ensure(p.seg, difficulty());
+}
+
+// Éclats et bruitages propres à l'obstacle heurté.
+function hitFx(o) {
+  const at = tmp2.copy(kora.root.position);
+  if (o.type === 'shoji' || o.type === 'flylant') { sound.tear(); sparkles.puff(at.setY(at.y + 0.6), 0xfff1d8, 12); }
+  else if (o.type === 'fence' || o.type === 'barrel' || o.type === 'bamboo') { sound.crack(); sparkles.puff(at, 0xd8c070, 10); }
+  else if (o.type === 'pile') { sound.leaves(); sparkles.puff(at.setY(ground + 0.3), 0xf08a3a, 14); }
+  else if (o.type === 'fish') sparkles.puff(at, 0xffb070, 10);
+  else if (o.type === 'bolt') { sound.thunder(0.8); sparkles.burst(at); }
 }
 
 function stumble() {
@@ -258,14 +275,15 @@ function checkRecord() {
   if (Math.floor(distance) + threads * 10 > best) { recordCheered = true; sound.record(); }
 }
 
-const difficulty = () => Math.min(1, distance / 2500);
+// Densité et variété des obstacles : monte lentement (≈ 0,27 à 1000 m, 0,46 à 2000 m, 0,71 à 4000 m).
+const difficulty = () => 1 - Math.exp(-Math.max(0, distance) / 3200);
 
 // ---------- Mise à jour ----------
 function updatePlay(dt) {
   let a; while ((a = input.take())) act(a);
   let seg = track.segs[p.seg];
 
-  speed = Math.min(SPEED_MAX, SPEED_START + distance * SPEED_PER_M);
+  speed = speedAt(distance);
   p.slow = Math.max(0, p.slow - dt);
   const v = speed * (p.slow > 0 ? 0.7 : 1) * runIn;
   p.s += v * dt; distance += v * dt;
@@ -296,6 +314,7 @@ function updatePlay(dt) {
 
   // Vertical
   p.slide = Math.max(0, p.slide - dt);
+  p.slipT = Math.max(0, (p.slipT || 0) - dt);
   if (p.air) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
     if (p.y <= HOVER && !seg.onGap(p.s)) {
@@ -314,10 +333,17 @@ function updatePlay(dt) {
 
   // Obstacles
   const bottom = p.y - 0.6;
+  p.onIce = false;
   for (const o of seg.obstacles) {
-    if (o.hit || Math.abs(p.s - o.s) > o.half + 0.35) continue;
-    if (o.type === 'lantern' && Math.abs(p.lx - LANES[o.lane]) < 1.05 && bottom < 1.6) { o.hit = true; stumble(); }
-    else if (o.type === 'rope' && p.slide <= 0 && bottom < 1.7) { o.hit = true; return die('rope'); }
+    if (o.hit || o.off || o.type === 'gap' || Math.abs(p.s - o.s) > o.half + 0.35) continue;
+    if (o.lanes && !o.lanes.some((l) => Math.abs(p.lx - LANES[l]) < 1.05)) continue;
+    if (o.ice) { p.onIce = p.s > o.s - o.half && p.s < o.s + o.half; continue; }
+    if (o.slide && p.slide > 0) continue;   // on passe dessous en glissant
+    if (bottom >= o.top) continue;          // on passe par-dessus en sautant
+    o.hit = true;
+    if (o.kill) return die(o.kill);
+    hitFx(o);
+    if (!o.soft) stumble();
   }
 
   // Fils
@@ -427,8 +453,22 @@ function updateCamera(dt) {
   camera.rotateX(Math.sin(t * 61) * shake * 0.04);
 }
 
+const events = [];
 function updateWorld(dt, time) {
   for (const seg of track.segs) seg.coins?.update(time);
+  // Obstacles animés (tonneaux, éclairs, bambous, poissons, tourbillons) et leurs événements
+  const pathPos = track.segs[p.seg].at + p.s;
+  for (const seg of track.segs) seg.updateActors(dt, time, pathPos, events);
+  if (idle()) events.length = 0;
+  for (const e of events) {
+    const near = e.at.distanceTo(kora.root.position) < 60;
+    if (!near) continue;
+    if (e.kind === 'barrel') sound.barrel();
+    else if (e.kind === 'strike') { sound.lightning(); sparkles.burst(e.at); shake = Math.max(shake, 0.18); }
+    else if (e.kind === 'creak') sound.creak();
+    else if (e.kind === 'thud') { sound.crack(); sparkles.dust(e.at, 1.2); }
+  }
+  events.length = 0;
   storm.groundY = ground;
   storm.update(dt, time, kora.root.position, camYaw, stormDist);
   kitsune.update(dt, time, idle() ? 0 : Math.min(1, Math.max(0, (STORM_FAR - 1 - stormDist) / (STORM_FAR - 1 - STORM_NEAR))), state === 'play' || state === 'intro' ? Math.max(4, speed * runIn) : 4);
@@ -450,7 +490,7 @@ function updateWorld(dt, time) {
   }
   dragon.update(dt, time);
   sparkles.update(dt);
-  streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.max(0, (speed - 14) / 12) : 0, atmosphere.palette.streak);
+  streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.min(1, Math.max(0, (speed - 13) / 9)) : 0, atmosphere.palette.streak);
 
   // Voile pendant la montée de l'escalier ou la traversée d'un portail
   const cur = track.segs[p.seg], ss = THREE.MathUtils.smoothstep;
@@ -471,7 +511,7 @@ function updateWorld(dt, time) {
   const dying = state === 'dying' || state === 'over';
   const scared = state === 'intro' && introT > INTRO.alert && introT < INTRO.dash;   // il tremble en regardant derrière lui
   kora.update(dt, time, {
-    roll: p.roll + (scared ? Math.sin(time * 38) * 0.05 : 0),
+    roll: p.roll + (scared ? Math.sin(time * 38) * 0.05 : 0) + (p.onIce ? Math.sin(time * 6) * 0.08 : 0) + (p.slipT > 0 ? Math.sin(time * 40) * 0.12 : 0),
     pitch: p.slide > 0 ? -0.9 : (p.slow > 0 ? 0.35 * Math.sin(time * 30) : 0),
     squash: p.slide > 0 ? 0.7 : scared ? 0.93 + Math.sin(time * 45) * 0.04 : 1,
     faceCamera: dying && deathKind !== 'fall',
@@ -653,7 +693,7 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 1 / 20);
   last = now;
   const time = now / 1000;
-  if (state === 'play') updatePlay(dt);
+  if (state === 'play') { if (!window.__freeze) updatePlay(dt); }   // __freeze : figer Kõra (tests)
   else if (state === 'intro') updateIntro(dt);
   else if (state === 'dying') updateDying(dt);
   else input.clear();

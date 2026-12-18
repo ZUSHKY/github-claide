@@ -6,8 +6,12 @@ import { MAT } from './materials.js';
 import { image } from './pbr.js';
 import {
   Batch, T, G, COL, THEMES, DIM_THEME, rand, torii, stoneLantern, chochin, sacredRope, island, cloudPuff,
-  bambooStalk, kelp, mask,
+  bambooStalk, kelp, mask, stall,
 } from './scenery.js';
+import {
+  bambooFence, shojiDoor, komainu, overflowStall, flyingLanterns, icePatch, leafPile,
+  Barrel, Lightning, FallingBamboo, FishSchool, LeafSwirl,
+} from './obstacles.js';
 
 export const SKY_RISE = 26;   // hauteur gagnée par l'escalier vers le monde des nuages
 
@@ -21,6 +25,16 @@ export const rightOf = (d) => DIRS[(d + 1) % 4];
 export const yawOf = (d) => -d * Math.PI / 2;
 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
+
+// Obstacle propre à chaque dimension (le monde des temples n'a que les obstacles communs).
+const SPECIAL = { cloud: 'lightning', ocean: 'fish', autumn: 'leaves', market: 'market', snow: 'ice', bamboo: 'fallbamboo' };
+// Obstacles communs : [type, poids, difficulté à partir de laquelle il apparaît].
+// La difficulté monte lentement avec la distance (≈ 0,05 à 150 m, 0,1 à 330 m, 0,15 à 520 m).
+const COMMON = [
+  ['lantern', 0.24, 0], ['komainu', 0.16, 0], ['gap', 0.15, 0.03], ['rope', 0.1, 0.06],
+  ['fence', 0.13, 0.045], ['shoji', 0.11, 0.085], ['barrel', 0.1, 0.14],
+];
 
 // Pièces d'or (objets à ramasser) : une pièce percée d'un trou carré, une face au tourbillon de vent,
 // l'autre au torii. Les deux faces viennent de l'illustration (atlas : face avant à gauche, revers à droite).
@@ -110,7 +124,12 @@ class Segment {
     this.theme = theme;
     this.th = THEMES[theme];
     this.rise = kind === 'stairs' ? SKY_RISE : 0;
-    this.obstacles = [];        // { type, s, lane?, half, hit }
+    this.at = spec.at || 0;     // distance parcourue (le long du tracé) au début du segment
+    // Obstacles : { type, s, lanes (null : toute la largeur), half (demi-longueur), top (hauteur à franchir
+    // en sautant), slide (on passe dessous en glissant), kill (genre de chute fatale), ice, soft, hit }
+    this.obstacles = [];
+    this.holes = [];            // trous cachés sous les feuilles : { s0, s1, lane }
+    this.actors = [];           // obstacles animés
     this.items = [];            // { s, lx, y, taken }
     this.gaps = [];             // [s0, s1]
     this.group = new THREE.Group();
@@ -144,26 +163,128 @@ class Segment {
     let s = first ? 45 : 22;
     const stop = this.len - 16;
     const spacing = () => rand(13, 22) * (1.15 - diff * 0.35);
+    const special = SPECIAL[this.theme];
     while (s < stop) {
-      const r = Math.random();
-      if (r < 0.2 && diff > 0.03) {
-        const half = 1.6;
-        this.obstacles.push({ type: 'gap', s, half });
-        this.gaps.push([s - half, s + half]);
-        for (let i = -2; i <= 2; i++) this._spool(s + i * 1.4, LANES[1], 1.2 + (2 - Math.abs(i)) * 0.5);
-      } else if (r < 0.42 && diff > 0.06) {
-        this.obstacles.push({ type: 'rope', s, half: 0.35 });
-      } else {
-        const lanes = [0, 1, 2].sort(() => Math.random() - 0.5).slice(0, Math.random() < 0.45 + diff * 0.3 ? 2 : 1);
-        for (const l of lanes) this.obstacles.push({ type: 'lantern', s, lane: l, half: 0.45 });
-        const free = [0, 1, 2].find((l) => !lanes.includes(l));
-        if (Math.random() < 0.6) for (let i = 1; i <= 4; i++) this._spool(s - 10 + i * 2, LANES[free], 0.9);
+      let kind;
+      if (special && Math.random() < 0.32) kind = special;
+      else {
+        const list = COMMON.filter(([, , d]) => diff >= d), total = list.reduce((a, [, w]) => a + w, 0);
+        let r = Math.random() * total;
+        kind = list.find(([, w]) => (r -= w) < 0)?.[0] || 'lantern';
       }
+      s = this._place(kind, s, diff, stop);
       s += spacing();
     }
     if (Math.random() < 0.6) {
       const l = pick(LANES);
       for (let i = 0; i < 5; i++) this._spool(stop - 6 + i * 1.8, l, 0.9);
+    }
+  }
+
+  // Place un obstacle (ou un petit groupe) à la distance s ; renvoie la distance atteinte.
+  _place(kind, s, diff, stop) {
+    const O = (o) => { this.obstacles.push({ hit: false, lanes: null, ...o }); return o; };
+    const lanesBlock = (n2) => shuffle([0, 1, 2]).slice(0, Math.random() < n2 ? 2 : 1);
+    const freeOf = (lanes) => [0, 1, 2].filter((l) => !lanes.includes(l));
+    const coinLine = (s0, lane, y = 0.9, n = 4) => { for (let i = 1; i <= n; i++) this._spool(s0 - 10 + i * 2, LANES[lane], y); };
+    const coinArc = (s0, lane = 1) => { for (let i = -2; i <= 2; i++) this._spool(s0 + i * 1.4, LANES[lane], 1.2 + (2 - Math.abs(i)) * 0.5); };
+    switch (kind) {
+      case 'gap': {
+        const half = 1.6;
+        O({ type: 'gap', s, half });
+        this.gaps.push([s - half, s + half]);
+        coinArc(s);
+        return s;
+      }
+      case 'rope':
+        O({ type: 'rope', s, half: 0.35, top: 1.7, slide: true, kill: 'rope' });
+        return s;
+      case 'komainu': {
+        const lanes = lanesBlock(0.6);
+        O({ type: 'komainu', s, lanes, half: 0.55, top: 1.9 });
+        if (Math.random() < 0.6) coinLine(s, pick(freeOf(lanes)));
+        return s;
+      }
+      case 'fence': {
+        const all = Math.random() < 0.6, lanes = all ? [0, 1, 2] : lanesBlock(1);
+        O({ type: 'fence', s, lanes: all ? null : lanes, draw: lanes, half: 0.3, top: 0.85 });
+        if (all) coinArc(s, pick([0, 1, 2])); else coinLine(s, freeOf(lanes)[0]);
+        return s;
+      }
+      case 'shoji': {
+        const lanes = diff > 0.3 && Math.random() < 0.25 ? [0, 1, 2] : lanesBlock(0.5);
+        O({ type: 'shoji', s, lanes: lanes.length === 3 ? null : lanes, draw: lanes, half: 0.3, top: 9, slide: true });
+        for (let i = 0; i < 3; i++) this._spool(s - 2 + i * 2, LANES[lanes[0]], 0.5);
+        return s;
+      }
+      case 'barrel': {
+        if (s + 16 > stop) return this._place('lantern', s, diff, stop);
+        s += 16;   // le tonneau roule vers Kõra : on lui laisse de la place devant
+        const lanes = lanesBlock(diff > 0.35 ? 0.35 : 0);
+        lanes.forEach((l, i) => {
+          const o = O({ type: 'barrel', s: s + i * 5, lanes: [l], half: 0.6, top: 1.0, actor: 'barrel' });
+          o.s0 = o.s;
+        });
+        coinLine(s - 8, freeOf(lanes)[0]);
+        return s + (lanes.length - 1) * 5;
+      }
+      case 'lightning': {
+        const lanes = lanesBlock(0.45);
+        O({ type: 'bolt', s, lanes, half: 0.9, top: 9, actor: 'bolt' });
+        coinLine(s, pick(freeOf(lanes)));
+        return s;
+      }
+      case 'fish': {
+        const high = Math.random() < 0.5;
+        O(high ? { type: 'fish', s, half: 0.6, top: 9, slide: true, band: 1.7, actor: 'fish' }
+          : { type: 'fish', s, half: 0.6, top: 1.0, band: 0.55, actor: 'fish' });
+        if (high) for (let i = 0; i < 3; i++) this._spool(s - 2 + i * 2, LANES[1], 0.5);
+        else coinArc(s, pick([0, 1, 2]));
+        return s;
+      }
+      case 'leaves': {
+        // Un tas sur chaque voie ; un ou deux cachent un trou (tourbillon de feuilles au-dessus).
+        const holes = lanesBlock(0.4);
+        for (const l of [0, 1, 2]) {
+          if (holes.includes(l)) {
+            O({ type: 'hole', s, lanes: [l], half: 1.0, top: 0.5, kill: 'fall', actor: 'swirl' });
+            this.holes.push({ s0: s - 1.0, s1: s + 1.0, lane: l });
+          } else O({ type: 'pile', s, lanes: [l], half: 0.6, top: 0.6, soft: true });
+        }
+        coinLine(s, pick(freeOf(holes)), 0.9, 5);
+        return s;
+      }
+      case 'market': {
+        if (Math.random() < 0.5) {
+          O({ type: 'flylant', s, half: 0.45, top: 9, slide: true });
+          for (let i = 0; i < 3; i++) this._spool(s - 2 + i * 2, LANES[pick([0, 1, 2])], 0.5);
+        } else {
+          const lanes = Math.random() < 0.4 ? [0, 2] : [pick([0, 2])];
+          for (const l of lanes) O({ type: 'stall', s, lanes: [l], half: 0.6, top: 1.6 });
+          coinLine(s, 1);
+        }
+        return s;
+      }
+      case 'ice': {
+        const len = rand(9, 13);
+        if (s + len + 3 > stop) return this._place('lantern', s, diff, stop);
+        O({ type: 'ice', s: s + len / 2, half: len / 2, ice: true, len });
+        // À la sortie de la glace, deux voies bloquées : il faut avoir choisi la bonne avant d'y entrer.
+        const blocked = lanesBlock(1), free = freeOf(blocked)[0];
+        for (const l of blocked) O({ type: 'lantern', s: s + len + 1.4, lanes: [l], half: 0.45, top: 1.6 });
+        for (let i = 0; i < 5; i++) this._spool(s + 1 + i * (len / 5), LANES[free], 0.9);
+        return s + len + 1.4;
+      }
+      case 'fallbamboo':
+        O({ type: 'bamboo', s, half: 0.35, top: 0.5, actor: 'bamboo' });
+        coinArc(s, pick([0, 1, 2]));
+        return s;
+      default: {   // lanternes de pierre
+        const lanes = lanesBlock(0.45 + diff * 0.3);
+        for (const l of lanes) O({ type: 'lantern', s, lanes: [l], half: 0.45, top: 1.6 });
+        if (Math.random() < 0.6) coinLine(s, freeOf(lanes)[0]);
+        return s;
+      }
     }
   }
 
@@ -184,14 +305,31 @@ class Segment {
     for (const [ga, gb] of [...this.gaps].sort((x, y) => x[0] - y[0])) { pieces.push([a, ga]); a = gb; }
     pieces.push([a, s1]);
 
+    // Plancher : bandes en x, découpées là où un trou se cache sous les feuilles.
+    const floorStrip = (p0, p1, x0, x1) => {
+      const L = p1 - p0, w = x1 - x0, mid = -(p0 + p1) / 2;
+      if (L <= 0.01 || w <= 0.01) return;
+      const top = new THREE.PlaneGeometry(w, L);
+      const uv = top.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (x0 + W / 2 + uv.getX(i) * w) / 2.2, uv.getY(i) * L / 2.2);   // ~2,2 m de texture
+      b.add(th.floor, top, T((x0 + x1) / 2, 0, mid, 0, 1, 1, 1, -Math.PI / 2));
+      top.dispose();
+      b.add('wood', G.box, T((x0 + x1) / 2, -0.28, mid, 0, w - 0.1, 0.5, L), th.body);
+    };
+    const holes = [...this.holes].sort((x, y) => x.s0 - y.s0);
     for (const [p0, p1] of pieces) {
       const L = p1 - p0, mid = -(p0 + p1) / 2;
-      const top = new THREE.PlaneGeometry(W, L);
-      const uv = top.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * W / 2.2, uv.getY(i) * L / 2.2);   // ~2,2 m de texture
-      b.add(th.floor, top, T(0, 0, mid, 0, 1, 1, 1, -Math.PI / 2));
-      top.dispose();
-      b.add('wood', G.box, T(0, -0.28, mid, 0, W - 0.1, 0.5, L), th.body);
+      let c = p0;
+      for (const h of holes) {
+        if (h.s1 <= p0 || h.s0 >= p1) continue;
+        const a0 = Math.max(p0, h.s0), a1 = Math.min(p1, h.s1), hx = LANES[h.lane];
+        floorStrip(c, a0, -W / 2, W / 2);
+        floorStrip(a0, a1, -W / 2, hx - 0.85);
+        floorStrip(a0, a1, hx + 0.85, W / 2);
+        b.add('wood', G.box, T(hx, -0.9, -(a0 + a1) / 2, 0, 1.7, 0.1, a1 - a0), COL.ink);   // fond sombre du trou
+        c = a1;
+      }
+      floorStrip(c, p1, -W / 2, W / 2);
       for (const k of [-1, 1]) {
         b.add('wood', G.box, T(k * (W / 2 - 0.02), -0.18, mid, 0, 0.2, 0.42, L), th.edge);   // bord
         b.add('wood', G.box, T(k * (W / 2 - 0.7), -0.7, mid, 0, 0.4, 0.4, L), th.beam);      // poutres
@@ -237,10 +375,22 @@ class Segment {
     // Portique à l'entrée
     torii(b, T(0, 0, -(first ? 8 : W / 2 + 3)), W, th);
 
-    // Obstacles
+    // Obstacles fixes
     for (const o of this.obstacles) {
-      if (o.type === 'lantern') stoneLantern(b, T(LANES[o.lane], 0, -o.s), th);
-      else if (o.type === 'rope') sacredRope(b, T(0, 0, -o.s), W, th);
+      const P = T(0, 0, -o.s);
+      switch (o.type) {
+        case 'lantern': stoneLantern(b, T(LANES[o.lanes[0]], 0, -o.s), th); break;
+        case 'rope': sacredRope(b, P, W, th); break;
+        case 'komainu':
+          for (const l of o.lanes) komainu(b, T(LANES[l], 0, -o.s, 0, 1.15, 1.15, 1.15), o.lanes.length > 1 ? (l === Math.min(...o.lanes) ? 0.4 : -0.4) : rand(-0.2, 0.2), th);
+          break;
+        case 'fence': bambooFence(b, P, o.draw, W); break;
+        case 'shoji': shojiDoor(b, P, o.draw, W, th); break;
+        case 'stall': overflowStall(b, P, o.lanes[0], W, th, stall); break;
+        case 'flylant': flyingLanterns(b, P, W, th); break;
+        case 'ice': icePatch(b, T(0, 0, -(o.s - o.half)), o.len, W); break;
+        case 'hole': case 'pile': leafPile(b, P, LANES[o.lanes[0]]); break;
+      }
     }
 
     // Îles flottantes et nuages de part et d'autre
@@ -260,6 +410,19 @@ class Segment {
     b.far = false;
     this._finish(b);
     if (this.items.length) this.coins = new Coins(this.group, this.items);
+    // Obstacles animés
+    for (const o of this.obstacles) {
+      if (o.actor === 'barrel') this.actors.push(new Barrel(this.group, o));
+      else if (o.actor === 'bolt') this.actors.push(new Lightning(this.group, o));
+      else if (o.actor === 'bamboo') this.actors.push(new FallingBamboo(this.group, o, W));
+      else if (o.actor === 'fish') this.actors.push(new FishSchool(this.group, o, W));
+      else if (o.actor === 'swirl') this.actors.push(new LeafSwirl(this.group, o));
+    }
+  }
+
+  // pathPos : distance de Kõra le long du tracé ; events reçoit les sons et éclats à jouer.
+  updateActors(dt, time, pathPos, events) {
+    for (const a of this.actors) a.update(dt, time, this.at + a.o.s - pathPos, events, this);
   }
 
   // Décor qui borde la passerelle, propre à chaque dimension. Comme pour les îles, on écarte
@@ -390,6 +553,7 @@ class Segment {
   dispose() {
     this.group.removeFromParent();
     this.meshes.forEach((m) => m.geometry.dispose());
+    this.group.traverse((o) => { if (o.userData.own) o.geometry.dispose(); });
     this.coins?.dispose();
   }
 }
@@ -460,10 +624,11 @@ export class Track {
       len = Math.max(first ? 90 : 34, next.at - this.cum);
       turn = 0; this.transNext = this.schedule.shift();
     } else turn = this._nextTurn();
+    const at = this.cum;
     this.cum += len;
     const end = start.clone().addScaledVector(DIRS[dir], len);
     if (kind === 'stairs') end.y += SKY_RISE;
-    return (this.tail = { start, end, dir, len, turn, kind, theme, from, to, first });
+    return (this.tail = { start, end, dir, len, turn, kind, theme, from, to, first, at });
   }
 
   _build(diff) {

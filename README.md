@@ -10,13 +10,32 @@ et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 | Geste | Action |
 | --- | --- |
 | Glisser à gauche / à droite | Changer de voie, ou **tourner** à l'approche d'un virage |
-| Glisser vers le haut | Sauter (par-dessus les planches manquantes et les lanternes) |
-| Glisser vers le bas | Passer sous les cordes sacrées (et retomber vite pendant un saut) |
+| Glisser vers le haut | Sauter (planches manquantes, barrières de bambou, tonneaux, tas de feuilles…) |
+| Glisser vers le bas | Passer sous les cordes sacrées, les portes shōji, les lanternes volantes (et retomber vite pendant un saut) |
 
 - **Pièces d'or** (au tourbillon de vent et au torii) : à ramasser (+10 points chacune). Elles s'ajoutent à la bourse pour la boutique.
-- **Lanternes de pierre** : Kõra trébuche et les kitsune de l'orage se rapprochent. Deux chocs en 5 secondes et ils le rattrapent.
-- **Cordes sacrées**, **planches manquantes**, **virage raté** : fin de la partie.
-- La vitesse augmente avec la distance. Le record est gardé sur le téléphone.
+- **Obstacles** : en cas de choc, Kõra trébuche et les kitsune de l'orage se rapprochent. Deux chocs en 5 secondes et ils le rattrapent.
+- **Cordes sacrées**, **planches manquantes**, **trous cachés sous les feuilles**, **virage raté** : fin de la partie.
+- La vitesse augmente en douceur avec la distance (≈ 13 m/s à 1 000 m, 15 m/s à 2 000 m, 17,5 m/s à 4 000 m),
+  comme les obstacles : atteindre 2 000 m reste facile, et les très gros scores restent possibles. Le record est gardé sur le téléphone.
+
+### Les obstacles
+
+| Obstacle | Où | Comment passer |
+| --- | --- | --- |
+| Lanternes de pierre | partout | changer de voie (ou sauter) |
+| Lions-gardiens (komainu) | partout | changer de voie |
+| Barrière de bambou | partout, dès ~150 m | sauter (ou changer de voie quand elle ne barre pas tout) |
+| Corde sacrée | partout, dès ~190 m | glisser dessous |
+| Porte shōji suspendue | partout, dès ~280 m | glisser dessous, ou changer de voie |
+| Tonneaux de saké qui roulent vers Kõra | partout, dès ~480 m | changer de voie ou sauter |
+| Planches manquantes | partout | sauter |
+| Éclairs (la voie visée s'entoure d'un cercle violet) | nuages | changer de voie |
+| Bancs de poissons qui traversent | océan | bas : sauter ; haut : glisser |
+| Tas de feuilles : un tourbillon signale un trou caché | automne | sauter ou changer de voie |
+| Étals qui débordent, lanternes volantes | marché nocturne | changer de voie ; glisser |
+| Plaques de glace (impossible de changer de voie dessus), suivies de lanternes | neige | choisir sa voie avant la glace |
+| Bambous qui s'abattent en travers | bambouseraie | sauter |
 
 ### Direction artistique : « Estampe au crépuscule »
 
@@ -47,16 +66,17 @@ Toutes les ressources tierces et leurs licences sont listées dans [assets/CREDI
 ### Les sept dimensions
 
 1. **Le monde de base** : la passerelle vermillon au-dessus de la mer, sakuras et pagodes.
-2. **Le monde des nuages** : toujours en premier. À un moment tiré au hasard **entre 950 et 1 020 m**, Kõra gravit un grand escalier
-   sous un tunnel de portiques et arrive sur une passerelle de marbre et d'or posée sur les nuages.
+2. **Le monde des nuages** : Kõra y monte par un grand escalier sous un tunnel de portiques (ou par un portail s'il est déjà
+   passé par les nuages) et arrive sur une passerelle de marbre et d'or posée sur les nuages.
 3. **Le Palais du Dragon des mers** : monde sous-marin, coraux, algues, poissons koï et bulles.
 4. **Les Monts d'automne** : érables rouges, cascades et feuilles qui tombent.
 5. **Le Marché nocturne des esprits** : guirlandes de lanternes, échoppes et masques flottants.
 6. **Le Temple sous la neige** : cèdres enneigés, flocons et aurore dans le ciel.
 7. **La Bambouseraie au clair de lune** : bambous géants et lucioles.
 
-Après les nuages, **tous les 500 à 600 m**, Kõra traverse un tunnel de portiques (un *portail*) qui l'emmène
-dans une dimension tirée au sort, jamais la même deux fois de suite : chaque partie a son propre parcours.
+Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance tirée au hasard **entre 350 et 800 m**
+(à chaque fois), Kõra traverse un tunnel de portiques (un *portail*) qui l'emmène dans une dimension tirée au sort,
+nuages compris, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
 ### Boutique de masques
@@ -149,7 +169,8 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/render.js` | Rendu : post-traitement, ombres, reflets du ciel, étalonnage, qualité adaptative |
 | `src/assets.js` | Chargement des modèles glTF (compressés meshopt) |
 | `src/pbr.js` | Matériaux PBR texturés (projection triplanaire teintée par la palette) |
-| `src/world.js` | Passerelle générée à l'infini, obstacles, pièces d'or, lumières des lanternes, tempête |
+| `src/world.js` | Passerelle générée à l'infini, placement des obstacles, pièces d'or, lumières des lanternes, tempête |
+| `src/obstacles.js` | Obstacles : barrière de bambou, shōji, komainu, tonneaux, et ceux de chaque dimension (éclairs, poissons, feuilles, étals, glace, bambous) |
 | `src/atmosphere.js` | Palettes de couleurs, cycle jour/nuit, ciel peint (shader), soleil, brouillard |
 | `src/materials.js` | Matériaux et shaders : nuages, montagnes, mer de nuages, halos |
 | `src/scenery.js` | Décors (torii, lanternes de pierre, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
@@ -172,7 +193,7 @@ Les décors de chaque segment sont fusionnés par matériau, les pièces sont in
 ombres et post-traitement compris), et la qualité baisse toute seule si le téléphone n'arrive pas à suivre.
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
-directement dans le monde des nuages). `?depart=900` permet de voir l'escalier arriver très vite.
+dans la dimension où l'on serait à ce moment-là).
 `?dim=3` démarre directement dans une dimension (0 à 6, dans l'ordre de la liste ci-dessus), et `?essai=1`
 change de dimension tous les 150 m environ pour les parcourir rapidement.
 
