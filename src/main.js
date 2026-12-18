@@ -14,6 +14,7 @@ import { texturesLoaded } from './pbr.js';
 import { Kitsune } from './kitsune.js';
 import { wallet, skinById } from './skins.js';
 import { Shop } from './shop.js';
+import { RankUI, ordinal } from './rankui.js';
 
 // ---------- Réglages du gameplay ----------
 const SPEED_START = 11, SPEED_MAX = 26, SPEED_PER_M = 0.004;
@@ -113,7 +114,7 @@ const vibrate = (ms) => navigator.vibrate?.(ms);
 
 // ---------- État ----------
 let state = 'title';   // title | shop | play | pause | dying | over
-const idle = () => state === 'title' || state === 'shop';
+const idle = () => state === 'title' || state === 'shop' || state === 'rank';
 let banked = false;    // pièces de la partie déjà versées dans la bourse
 const p = {};
 let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind, camK;
@@ -363,7 +364,7 @@ function updateCamera(dt) {
     rotY(0, 0.2, -5.1, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.05, 0));
     camK = 3;
-  } else if (state === 'title') {
+  } else if (state === 'title' || state === 'rank') {
     const t = performance.now() / 1000;
     rotY(Math.sin(t * 0.4) * 1.5, 1.4, -4.6, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
@@ -495,8 +496,13 @@ function gameOver() {
   $('over-dist').textContent = d;
   $('over-threads').textContent = threads;
   $('over-score').textContent = score;
-  $('over-best').textContent = record ? 'Nouveau record !' : `Record : ${best}`;
+  const bestText = record ? 'Nouveau record !' : `Record : ${best}`;
+  $('over-best').textContent = bestText;
   $('over-best').classList.toggle('record', record);
+  // Rang dans le classement des amis, dès que le score est envoyé.
+  rankUI.afterGame().then((r) => {
+    if (r && state === 'over') $('over-best').textContent = `${bestText} · ${ordinal(r.rank)} sur ${r.total}`;
+  });
   $('title-best').textContent = best;
   show(ui.hud, false); show(ui.over, true); show(ui.purse, true);
   shop.updatePurse(threads > 0 ? 'gain' : null);
@@ -517,8 +523,24 @@ function toTitle() {
 // ---------- Boutique ----------
 const shop = new Shop({
   kora, sound,
-  onClose: () => { state = 'title'; show(ui.title, true); },
+  onClose: () => { state = 'title'; show(ui.title, true); rankUI.sync(); },
 });
+
+// ---------- Classement entre amis ----------
+const rankUI = new RankUI({
+  sound,
+  getBest: () => best,
+  getSkin: () => wallet.equipped,
+  onClose: () => { state = 'title'; show(ui.title, true); show(ui.purse, true); },
+});
+rankUI.sync();   // envoie un score resté en attente (hors connexion la dernière fois)
+$('btn-rank').onclick = () => {
+  if (state !== 'title') return;
+  sound.unlock();
+  state = 'rank';
+  show(ui.title, false); show(ui.purse, false);
+  rankUI.open();
+};
 function openShop() {
   if (state !== 'title') return;
   sound.unlock();
@@ -571,4 +593,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { kora, wallet, shop, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

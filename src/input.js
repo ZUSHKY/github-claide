@@ -9,7 +9,7 @@ export class Input {
     this.start = null;
 
     addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, input, form')) return;
       this.start = { x: e.clientX, y: e.clientY, fired: false };
     });
     addEventListener('pointermove', (e) => {
@@ -30,6 +30,7 @@ export class Input {
       ArrowUp: 'up', KeyW: 'up', Space: 'up', ArrowDown: 'down', KeyS: 'down',
     };
     addEventListener('keydown', (e) => {
+      if (e.target.closest?.('input, textarea')) return;   // saisie du nom : on laisse taper
       if (keys[e.code] && !e.repeat) { this.queue.push(keys[e.code]); e.preventDefault(); }
     });
   }

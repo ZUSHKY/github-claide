@@ -80,6 +80,27 @@ Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, p
 - Purement cosmétique : aucun avantage de jeu. La bourse, les masques achetés et le masque porté sont sauvegardés
   sur le téléphone (ils restent après fermeture du jeu).
 
+### Classement entre amis
+
+À la première ouverture, le jeu demande de choisir un **nom d'esprit** (3 à 16 caractères, unique, définitif).
+Ensuite, le meilleur score de chacun est envoyé automatiquement après chaque partie, avec le masque porté.
+
+- Bouton **Classement** au menu : tous les joueurs, du meilleur score au plus petit, avec leur masque ; ta ligne est mise en évidence.
+- En fin de partie, le parchemin indique ton rang (« 3ᵉ sur 12 »).
+- Hors connexion, on joue normalement : le score part dès le retour du réseau.
+- Le nom est lié au téléphone (navigateur) : effacer les données du site fait perdre le nom.
+
+Le classement utilise [Firebase](https://firebase.google.com) (formule gratuite) : connexion anonyme et base Firestore,
+appelées directement depuis le jeu. Pour l'activer :
+1. Créer un projet Firebase, y ajouter une application Web, activer la connexion **Anonyme** (Authentication)
+   et créer une base **Firestore** en mode production.
+2. Coller le contenu de [`firestore.rules`](firestore.rules) dans l'onglet « Règles » de Firestore et publier.
+   Ces règles empêchent de prendre un nom déjà pris, de modifier la fiche d'un autre joueur ou de faire baisser un score.
+3. Renseigner `apiKey` et `projectId` dans [`src/config.js`](src/config.js) (ces valeurs ne sont pas secrètes).
+
+Tant que `src/config.js` est vide, le jeu fonctionne sans classement. Pour tester avec les émulateurs Firebase :
+`index.html?emu=1` (authentification sur le port 9099, Firestore sur le port 8080).
+
 ### Son
 
 Identité sonore japonaise faite de **vrais instruments enregistrés** (banques libres CC0, voir les crédits) :
@@ -130,6 +151,7 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés, effets des masques légendaires |
 | `src/skins.js` | Catalogue des masques, textures peintes de chaque masque, sauvegarde de la bourse et des achats |
 | `src/shop.js` | La boutique : catalogue, filtres, achat, équipement, animations |
+| `src/leaderboard.js`, `src/rankui.js`, `src/config.js`, `firestore.rules` | Classement en ligne : nom, envoi des scores, écrans, réglages Firebase et règles de sécurité |
 | `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
