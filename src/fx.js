@@ -40,6 +40,15 @@ export class Sparkles {
     }
   }
 
+  // Éclats colorés (papier déchiré, feuilles, échardes de bambou)
+  puff(at, hex, n = 10) {
+    const c = new THREE.Color(hex);
+    for (let i = 0; i < n; i++) {
+      const v = new THREE.Vector3(rand(-1, 1), rand(0, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(2, 4.5));
+      this._emit(at, v, rand(0.35, 0.65), rand(0.4, 0.8), c);
+    }
+  }
+
   // Bouffée d'air et de poussière dorée quand Kõra se pose ou glisse
   dust(at, strength = 1) {
     const c = new THREE.Color(0xffe2b8).multiplyScalar(0.45);

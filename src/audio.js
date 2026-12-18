@@ -522,6 +522,44 @@ export class Sound {
     this._play('woosh3', { vol: 0.4, rate: 0.35, verb: 0.6, max: 2 });
   }
 
+  // ---------- Obstacles ----------
+  // Tonneau de saké qui se met à rouler : grondement sourd et coup de bois.
+  barrel() {
+    this._play('taiko-roll', { vol: 0.45, rate: 0.55, vary: 40, max: 2 });
+    this._play('wood-lo', { vol: 0.4, rate: 0.7, max: 2 });
+  }
+  // Foudre qui frappe une voie : craquement sec puis tonnerre.
+  lightning() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('hit-wood2', { vol: 0.7, rate: 1.6, max: 2 });
+    this._play('woosh2', { vol: 0.5, rate: 1.8, max: 2 });
+    this.thunder(0.75);
+  }
+  // Bambou qui commence à tomber : grincement, puis souffle.
+  creak() {
+    this._play('wood-lo', { vol: 0.5, rate: 0.55, vary: 60, max: 2 });
+    this._play('woosh3', { vol: 0.4, rate: 0.6, max: 2 });
+  }
+  // Bambou qui touche le sol, barrière ou tonneau heurtés.
+  crack() {
+    this._play(pick(['hit-wood', 'hit-wood2']), { vol: 0.7, rate: 0.8, vary: 100, max: 3 });
+  }
+  // Papier du shōji ou d'une lanterne déchiré.
+  tear() {
+    this._play('cloth4', { vol: 0.6, rate: 1.3, vary: 80, max: 2 });
+    this._play('slide1', { vol: 0.35, rate: 1.6, max: 2 });
+  }
+  // Traversée d'un tas de feuilles.
+  leaves() {
+    this._play('slide1', { vol: 0.4, rate: 1.2, vary: 120, max: 2 });
+    this._play('cloth2', { vol: 0.3, rate: 0.8, max: 2 });
+  }
+  // Sur la glace, Kõra glisse sans pouvoir changer de voie.
+  slip() {
+    this._play('slide1', { vol: 0.35, rate: 1.8, vary: 120, max: 2 });
+    this._note('chime', this._deg(13, DIM_MUSIC[5], 62), { vol: 0.12, max: 2 });
+  }
+
   // ---------- Scène d'ouverture ----------
   // Les kitsune sortent de la tempête : grondement et souffle qui monte.
   introApproach() {
