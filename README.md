@@ -16,8 +16,8 @@ et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 - **Pièces d'or** (au tourbillon de vent et au torii) : à ramasser (+10 points chacune). Elles s'ajoutent à la bourse pour la boutique.
 - **Obstacles** : en cas de choc, Kõra trébuche et les kitsune de l'orage se rapprochent. Deux chocs en 5 secondes et ils le rattrapent.
 - **Cordes sacrées**, **planches manquantes**, **trous cachés sous les feuilles**, **virage raté** : fin de la partie.
-- La vitesse augmente en douceur avec la distance (≈ 13 m/s à 1 000 m, 15 m/s à 2 000 m, 17,5 m/s à 4 000 m),
-  comme les obstacles : atteindre 2 000 m reste facile, et les très gros scores restent possibles. Le record est gardé sur le téléphone.
+- La vitesse augmente en douceur avec la distance (≈ 15 m/s dès 1 000 m, 17,5 m/s à 2 000 m, 20,5 m/s à 4 000 m),
+  comme les obstacles : le jeu devient vite intéressant, et les très gros scores restent possibles. Le record est gardé sur le téléphone.
 
 ### Les obstacles
 
@@ -25,10 +25,10 @@ et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 | --- | --- | --- |
 | Lanternes de pierre | partout | changer de voie (ou sauter) |
 | Lions-gardiens (komainu) | partout | changer de voie |
-| Barrière de bambou | partout, dès ~150 m | sauter (ou changer de voie quand elle ne barre pas tout) |
-| Corde sacrée | partout, dès ~190 m | glisser dessous |
-| Porte shōji suspendue | partout, dès ~280 m | glisser dessous, ou changer de voie |
-| Tonneaux de saké qui roulent vers Kõra | partout, dès ~480 m | changer de voie ou sauter |
+| Barrière de bambou | partout, dès ~80 m | sauter (ou changer de voie quand elle ne barre pas tout) |
+| Corde sacrée | partout, dès ~110 m | glisser dessous |
+| Porte shōji suspendue | partout, dès ~160 m | glisser dessous, ou changer de voie |
+| Tonneaux de saké qui roulent vers Kõra | partout, dès ~270 m | changer de voie ou sauter |
 | Planches manquantes | partout | sauter |
 | Éclairs (la voie visée s'entoure d'un cercle violet) | nuages | changer de voie |
 | Bancs de poissons qui traversent | océan | bas : sauter ; haut : glisser |
@@ -43,8 +43,10 @@ Papier chaud, encre, laque vermillon. Le temps passe avec la distance parcourue 
 **heure dorée → crépuscule → nuit étoilée → aube**, puis ça recommence. Ciel peint, montagnes à facettes
 éclairées par le soleil et coiffées de neige, mer de nuages, îles flottantes avec pins et pagodes,
 cerfs-volants au loin, pétales dans le vent. Les lanternes de pierre et de papier s'allument quand la nuit tombe.
-Un arbre sur trois est un cerisier en fleurs. Des vols d'oiseaux et de grues traversent le ciel, et de temps en temps
-**un grand dragon coloré** passe devant le joueur… de quoi le distraire.
+Un arbre sur trois est un cerisier en fleurs. Des hirondelles et des grues du Japon en V (ailes articulées qui battent et planent) traversent le ciel,
+des carpes koï nagent dans le monde sous-marin, et de temps en temps **un grand dragon (ryū)** passe devant le joueur :
+tête sculptée, bois de cerf dorés, moustaches, crinière de flammes, écailles, griffes, corps vert de jade
+qui devient multicolore à partir du milieu, et sa perle sacrée qui file devant lui… de quoi le distraire.
 
 ### Rendu « cinéma »
 
@@ -74,7 +76,7 @@ Toutes les ressources tierces et leurs licences sont listées dans [assets/CREDI
 6. **Le Temple sous la neige** : cèdres enneigés, flocons et aurore dans le ciel.
 7. **La Bambouseraie au clair de lune** : bambous géants et lucioles.
 
-Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance tirée au hasard **entre 350 et 800 m**
+Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance tirée au hasard **entre 400 et 600 m**
 (à chaque fois), Kõra traverse un tunnel de portiques (un *portail*) qui l'emmène dans une dimension tirée au sort,
 nuages compris, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
@@ -181,7 +183,7 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
-| `src/fauna.js` | Oiseaux, grues et dragon |
+| `src/fauna.js` | Hirondelles, grues, carpes koï et dragon, sculptés en 3D |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
 | `src/audio.js` | Moteur audio : musique du menu composée en direct, morceau des parties en boucle, bruitages (Web Audio) |
 | `assets/audio/` | Échantillons d'instruments et bruitages (MP3, CC0) |

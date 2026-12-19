@@ -19,7 +19,7 @@ import { RankUI, ordinal } from './rankui.js';
 // ---------- Réglages du gameplay ----------
 // Vitesse : part de 11 m/s et monte en douceur vers 23 m/s sans jamais l'atteindre (courbe qui s'aplatit) :
 // ≈ 13 m/s à 1000 m, 15 m/s à 2000 m, 17,5 m/s à 4000 m, 20 m/s à 8000 m. Pas d'emballement soudain.
-const SPEED_START = 11, SPEED_MAX = 23, SPEED_RAMP = 5000;
+const SPEED_START = 11, SPEED_MAX = 23, SPEED_RAMP = 2470;
 const speedAt = (d) => SPEED_START + (SPEED_MAX - SPEED_START) * (1 - Math.exp(-Math.max(0, d) / SPEED_RAMP));
 const HOVER = 0.9, SLIDE_Y = 0.4;           // hauteur de vol normale / en glissade
 const JUMP_V = 10.5, GRAVITY = 30;
@@ -27,7 +27,7 @@ const SLIDE_TIME = 0.65;
 const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on peut tourner
 const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
 const STORM_FAR = 16, STORM_NEAR = 4.2;
-const DIM_EVERY = [350, 800];               // un changement de dimension tous les 350 à 800 m (tiré à chaque fois)
+const DIM_EVERY = [400, 600];               // un changement de dimension tous les 400 à 600 m (tiré à chaque fois)
 const DIM_COUNT = 7;
 // Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m ;
 // index.html?dim=3 démarre directement dans la dimension 3 (0 temples, 1 nuages, 2 océan,
@@ -276,7 +276,7 @@ function checkRecord() {
 }
 
 // Densité et variété des obstacles : monte lentement (≈ 0,27 à 1000 m, 0,46 à 2000 m, 0,71 à 4000 m).
-const difficulty = () => 1 - Math.exp(-Math.max(0, distance) / 3200);
+const difficulty = () => 1 - Math.exp(-Math.max(0, distance) / 1800);
 
 // ---------- Mise à jour ----------
 function updatePlay(dt) {
