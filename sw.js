@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v21';
+const VERSION = 'kora-v22';
 const FILES = [
   './',
   'index.html',
@@ -32,6 +32,7 @@ const FILES = [
   'assets/logo.webp',
   'assets/ui-play.webp',
   'assets/ui-over.webp',
+  'assets/ui-pause.webp',
   'assets/ui-shop.webp',
   'assets/ui-rank.webp',
   'assets/ui-coin.webp',

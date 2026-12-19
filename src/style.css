@@ -206,6 +206,10 @@ button { font-family: inherit; cursor: pointer; }
 .s-hit:active { background: rgba(255,240,200,.22); }
 .s-retry { left: 14.1%; width: 72.3%; top: 59%; height: 8.7%; }
 .s-menu { left: 17.6%; width: 64.6%; top: 69.3%; height: 8.7%; }
+/* Menu pause : cadre de bambou (image), zones tactiles posées sur les deux boutons dessinés */
+.scroll.pause-panel { width: min(92vw, 460px); }
+.p-resume { left: 11%; width: 78%; top: 41%; height: 21%; }
+.p-menu { left: 11.5%; width: 74%; top: 68%; height: 15.5%; }
 
 /* ---------- Bourse ---------- */
 .purse {
