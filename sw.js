@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v20';
+const VERSION = 'kora-v21';
 const FILES = [
   './',
   'index.html',

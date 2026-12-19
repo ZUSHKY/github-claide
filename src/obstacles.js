@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { Batch, T, G, COL, rand } from './scenery.js';
 import { MAT } from './materials.js';
+import { koiModel } from './fauna.js';
 
 const mul = (P, M) => P.clone().multiply(M);
 const at = (P, x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(P);
@@ -271,47 +272,43 @@ export class FallingBamboo {
 }
 
 // Banc de poissons (koï et poissons-lanternes) qui traverse la piste : bas → sauter, haut → glisser.
-let fishGeo = null;
-function fishGeometry() {
-  if (fishGeo) return fishGeo;
-  const b = new Batch(), g = new THREE.Group();
-  b.add('decor', G.blob, T(0, 0, 0, 0, 0.32, 0.16, 0.12), 0xffffff);
-  b.add('decor', G.cone4, T(-0.36, 0, 0, 0, 0.14, 0.22, 0.03, 0, Math.PI / 2), 0xffffff);
-  b.add('decor', G.cone4, T(0.02, 0.14, 0, 0, 0.12, 0.14, 0.02), 0xffffff);
-  b.build(g);
-  fishGeo = g.children[0].geometry;
-  return fishGeo;
-}
-const FISH_COL = [0xff7a3a, 0xfff2e8, 0xffb040, 0xe84a2a, 0xffd8a0];
+// Banc de carpes koï sculptées (même modèle que les koï du décor) : corps + queue qui balaie l'eau.
+const FISH_TINT = [0xffffff, 0xffffff, 0xffe2a8, 0xfff0e0, 0xffc870];
 export class FishSchool {
   constructor(parent, o, W) {
     this.o = o; this.W = W;
-    const n = 16;
-    this.mesh = new THREE.InstancedMesh(fishGeometry(), MAT.decor, n);
-    this.mesh.frustumCulled = false;
-    this.fish = Array.from({ length: n }, (_, i) => ({
-      x: rand(-W / 2 - 2.5, W / 2 + 2.5), y: rand(-0.16, 0.16), z: rand(-0.45, 0.45), v: rand(3.2, 4.2), ph: rand(0, 6), s: rand(1.2, 1.7),
+    const n = 16, koi = koiModel();
+    this.body = new THREE.InstancedMesh(koi.body, koi.mat, n);
+    this.tail = new THREE.InstancedMesh(koi.tail, koi.mat, n);
+    this.group = new THREE.Group();
+    for (const m of [this.body, this.tail]) { m.frustumCulled = false; this.group.add(m); }
+    this.fish = Array.from({ length: n }, () => ({
+      x: rand(-W / 2 - 2.5, W / 2 + 2.5), y: rand(-0.16, 0.16), z: rand(-0.45, 0.45), v: rand(3.2, 4.2), ph: rand(0, 6), s: rand(0.75, 1.0),
     }));
     const c = new THREE.Color();
-    this.fish.forEach((f, i) => this.mesh.setColorAt(i, c.set(FISH_COL[i % FISH_COL.length])));
+    this.fish.forEach((f, i) => { c.set(FISH_TINT[i % FISH_TINT.length]); this.body.setColorAt(i, c); this.tail.setColorAt(i, c); });
     this.dir = Math.random() < 0.5 ? -1 : 1;
-    this.mesh.position.set(0, o.band, -o.s);
-    parent.add(this.mesh);
-    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
+    this.group.position.set(0, o.band, -o.s);
+    parent.add(this.group);
+    this._m = new THREE.Matrix4(); this._w = new THREE.Matrix4(); this._t = new THREE.Matrix4().makeTranslation(0, 0, -0.55);
+    this._r = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(); this._e = new THREE.Euler();
   }
   update(dt, time, ahead) {
-    if (ahead > 90 || ahead < -8) { this.mesh.visible = false; return; }
-    this.mesh.visible = true;
+    if (ahead > 90 || ahead < -8) { this.group.visible = false; return; }
+    this.group.visible = true;
     const span = this.W + 5;
     this.fish.forEach((f, i) => {
       f.x += this.dir * f.v * dt;
       if (f.x * this.dir > span / 2) f.x -= this.dir * span;
-      const wig = Math.sin(time * 9 + f.ph) * 0.25;
-      this._q.setFromEuler(this._e.set(0, (this.dir > 0 ? 0 : Math.PI) + wig, 0));
+      // Le modèle regarde vers +z : un quart de tour pour nager le long de x.
+      const wig = Math.sin(time * 7 + f.ph) * 0.14;
+      this._q.setFromEuler(this._e.set(0, this.dir * Math.PI / 2 + wig, 0));
       this._p.set(f.x, f.y + Math.sin(time * 2 + f.ph) * 0.08, f.z);
-      this.mesh.setMatrixAt(i, this._m.compose(this._p, this._q, this._s.setScalar(f.s)));
+      this.body.setMatrixAt(i, this._m.compose(this._p, this._q, this._s.setScalar(f.s)));
+      this._r.makeRotationY(Math.sin(time * 9 + f.ph) * 0.6);
+      this.tail.setMatrixAt(i, this._w.multiplyMatrices(this._m, this._t).multiply(this._r));
     });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.body.instanceMatrix.needsUpdate = this.tail.instanceMatrix.needsUpdate = true;
   }
 }
 

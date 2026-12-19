@@ -175,6 +175,16 @@ function koiParts() {
   return { body: merge(b), tail };
 }
 
+// Carpes koï partagées (bancs de poissons-obstacles du monde sous-marin) : même modèle que les koï du décor.
+let koiShared = null;
+export function koiModel() {
+  if (!koiShared) {
+    const k = koiParts();
+    koiShared = { ...k, mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05, emissive: 0x2a1408 }) };
+  }
+  return koiShared;
+}
+
 // ---------- Oiseaux ----------
 // Trois espèces, chacune en maillages instanciés (corps, bras et mains des ailes) : un appel de dessin par pièce.
 const SPECIES = {
@@ -188,16 +198,15 @@ export class Birds {
     const n = flocks * perFlock;
     this.n = n;
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 });
-    const koiMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 });
     const mk = (geo, m = mat) => { const im = new THREE.InstancedMesh(geo, m, n); im.frustumCulled = false; scene.add(im); return im; };
     const winged = (p) => ({
       ...p, body: mk(p.body), inR: mk(p.inner), outR: mk(p.outer), inL: mk(mirrorX(p.inner)), outL: mk(mirrorX(p.outer)),
     });
-    const crane = craneParts(), swallow = swallowParts(), koi = koiParts();
+    const crane = craneParts(), swallow = swallowParts(), koi = koiModel();
     this.kinds = {
       crane: winged(crane),
       swallow: winged(swallow),
-      koi: { body: mk(koi.body, koiMat), tail: mk(koi.tail, koiMat) },
+      koi: { body: mk(koi.body, koi.mat), tail: mk(koi.tail, koi.mat) },
     };
     this.meshes = [];
     for (const k of Object.values(this.kinds)) for (const v of Object.values(k)) if (v && v.isInstancedMesh) this.meshes.push(v);
