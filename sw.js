@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v18';
+const VERSION = 'kora-v19';
 const FILES = [
   './',
   'index.html',
@@ -148,7 +148,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // « reload » : les fichiers sont pris sur le serveur, jamais dans le cache du navigateur.
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -160,11 +161,13 @@ self.addEventListener('activate', (e) => {
 });
 
 // Réseau d'abord (pour recevoir les mises à jour), cache si hors ligne.
+// « no-cache » : le navigateur redemande toujours au serveur si le fichier a changé
+// (sinon GitHub Pages laisse jusqu'à 10 minutes d'ancienne version).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (new URL(e.request.url).origin !== location.origin) return;   // classement en ligne : jamais mis en cache
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(e.request, copy));
