@@ -16,8 +16,8 @@ import { wallet, skinById } from './skins.js';
 import { Shop } from './shop.js';
 import { RankUI, ordinal } from './rankui.js';
 import { POWER, PowerFx } from './pickups.js';
-import { Guardians } from './guardians.js';
-import { KITES, LEGENDS, FOX_LORE, GUARDIANS, ENDING, DIM_NAMES } from './story.js';
+import { Trail } from './trails.js';
+import { KITES, LEGENDS, FOX_LORE, ENDING } from './story.js';
 import {
   progress, saveProgress, kitesFound, secretUnlocked, missionText, missionList, missionsStartRun, missionEvent,
   missionsEndRun, missionsTryLevelUp, today, dailyBest, dailyRecord, seededRandom,
@@ -104,8 +104,9 @@ const kora = new Kora(scene);
 kora.setSkin(skinById(wallet.equipped));
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
-const guardians = new Guardians(scene);
 const powerFx = new PowerFx(scene);
+const trail = new Trail(scene);
+trail.set(wallet.trail);
 const sparkles = new Sparkles(scene);
 scene.add(camera);
 const streaks = new WindStreaks(camera);
@@ -118,6 +119,7 @@ const ui = {
   hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
   title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
   vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'), purse: $('purse'), alert: $('intro-alert'),
+  revive: $('screen-revive'), reviveRing: $('revive-ring'), reviveCount: $('revive-count'),
   mult: $('hud-mult'), power: $('hud-power'), toasts: $('toasts'), legends: $('screen-legends'), ending: $('screen-ending'),
 };
 const show = (el, on) => el.classList.toggle('hidden', !on);
@@ -126,7 +128,7 @@ $('title-best').textContent = best;
 const vibrate = (ms) => navigator.vibrate?.(ms);
 
 // ---------- État ----------
-let state = 'title';   // title | shop | rank | legends | intro | play | pause | dying | over
+let state = 'title';   // title | shop | rank | legends | intro | play | pause | dying | revive | over
 const idle = () => state === 'title' || state === 'shop' || state === 'rank' || state === 'legends';
 let banked = false;    // pièces de la partie déjà versées dans la bourse
 // Scène d'ouverture : les kitsune surgissent de la tempête dans le dos de Kõra, il sursaute,
@@ -142,7 +144,9 @@ let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
 // Bonus en cours : éventail (secondes), omamori (bouclier), envol (secondes), grace : invincible après un envol ou un bouclier brisé.
 const pw = { fan: 0, shield: false, fly: 0, grace: 0 };
 let daily = false;          // partie du défi du jour (parcours identique pour tout le monde)
-let runDims = 0, cleanFrom = 0, missionAt = 0, greetT = -1, foundThisRun = 0, scrollThisRun = false, endingPending = false;
+const REVIVE_COST = 150;   // seconde chance : prix en pièces (une fois par partie)
+let reviveUsed = false, reviveOffered = false, reviveT = 0, nextMile = 1000, fearCd = 0;
+let runDims = 0, cleanFrom = 0, missionAt = 0, foundThisRun = 0, scrollThisRun = false, endingPending = false;
 
 // Chaque partie a son propre enchaînement : on part toujours du monde des temples, puis on change
 // de dimension au bout d'une distance tirée entre 350 et 800 m, à chaque fois. On puise dans un « sac »
@@ -207,8 +211,11 @@ function reset() {
   stormDist = STORM_FAR; runIn = 1; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   Object.assign(pw, { fan: 0, shield: false, fly: 0, grace: 0 });
-  runDims = 0; cleanFrom = START_DIST; missionAt = 0; greetT = -1; foundThisRun = 0; scrollThisRun = false;
+  runDims = 0; cleanFrom = START_DIST; missionAt = 0; foundThisRun = 0; scrollThisRun = false;
   missionsStartRun();
+  reviveUsed = reviveOffered = false; fearCd = 0;
+  nextMile = (Math.floor(START_DIST / 1000) + 1) * 1000;
+  kora.calm();
   placeKora();
   kora.reset();
 }
@@ -239,7 +246,7 @@ function act(a) {
   if (a === 'left' || a === 'right') {
     const sign = a === 'right' ? 1 : -1;
     if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(sign); }
-    else if (p.onIce) { sound.slip(); p.slipT = 0.35; }   // sur la glace, impossible de changer de voie
+    else if (p.onIce || !seg.canSwitch(p.s, p.lane, p.lane + sign)) { sound.slip(); p.slipT = 0.35; }   // glace, bifurcation : impossible de changer de voie
     else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(sign); }
   } else if (pw.fly > 0) {
     // En vol : ni saut ni glissade
@@ -282,6 +289,7 @@ function stumble() {
   sound.stumble();
   shake = 0.5;
   cleanFrom = distance;
+  kora.express('dizzy', 1.4);
   if (p.stumble > 0) return die('storm');
   p.stumble = STUMBLE_TIME; p.slow = 0.6;
 }
@@ -290,6 +298,7 @@ function die(kind) {
   if (state !== 'play' && state !== 'intro') return;
   show(ui.alert, false); runIn = 1;
   state = 'dying'; deathKind = kind; deathTimer = 0;
+  kora.express(kind === 'storm' ? 'fear' : 'dizzy', 3);
   vibrate([80, 40, 120]);
   sound.death();
   if (kind === 'rope') p.vy = 5;
@@ -317,6 +326,7 @@ function updatePlay(dt) {
   const v = speed * (p.slow > 0 ? 0.7 : 1) * runIn;
   p.s += v * dt; distance += v * dt;
   checkRecord();
+  if (distance >= nextMile) { milestone(nextMile); nextMile += 1000; }
 
   // Segment qui continue tout droit : on passe au suivant sans virage.
   if (seg.turn === 0 && p.s >= seg.len) {
@@ -326,7 +336,7 @@ function updatePlay(dt) {
     if (seg.transition) {
       sound.setDimension(seg.spec.to); input.clear();
       ui.veil.style.background = VEILS[seg.spec.to];
-      runDims++; greetT = 3.5;   // le gardien du nouveau monde salue Kõra peu après son arrivée
+      runDims++;
       announce(missionEvent('dims', runDims, 'set'));
     }
   }
@@ -342,7 +352,7 @@ function updatePlay(dt) {
 
   // Latéral
   const prevLx = p.lx;
-  p.lx += (LANES[p.lane] - p.lx) * damp(14, dt);
+  p.lx += (seg.laneX(p.lane, p.s) - p.lx) * damp(14, dt);   // les voies bougent sur les ponts suspendus
   p.roll = Math.max(-0.5, Math.min(0.5, -(p.lx - prevLx) / dt * 0.05));
 
   // Vertical
@@ -354,11 +364,11 @@ function updatePlay(dt) {
     p.y += (FLY_Y + Math.sin(performance.now() / 300) * 0.12 - p.y) * damp(3.5, dt);
     pw.fly -= dt;
     // On ne lâche pas le cerf-volant au-dessus d'un trou.
-    if (pw.fly <= 0 && [0, 4, 8, 12].some((k) => seg.onGap(p.s + k))) pw.fly = 0.05;
+    if (pw.fly <= 0 && [0, 4, 8, 12].some((k) => seg.onGap(p.s + k, seg.laneX(p.lane, p.s + k)))) pw.fly = 0.05;
     if (pw.fly <= 0) { pw.fly = 0; pw.grace = 1.2; sound.powerEnd(); }
   } else if (p.air) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
-    if (p.y <= HOVER && !seg.onGap(p.s)) {
+    if (p.y <= HOVER && !seg.onGap(p.s, p.lx)) {
       p.y = HOVER; p.vy = 0; p.air = false;
       sound.land();
       sparkles.dust(tmp2.copy(kora.root.position).setY(ground + 0.15));
@@ -368,7 +378,7 @@ function updatePlay(dt) {
   }
 
   // Chutes
-  if (!p.air && seg.onGap(p.s)) return die('fall');
+  if (!p.air && seg.onGap(p.s, p.lx)) return die('fall');
   if (p.air && p.y < -0.5) return die('fall');
   if (seg.turn !== 0 && p.s > seg.len + W / 2 - 0.3) return die('fall');
 
@@ -417,6 +427,7 @@ function updatePlay(dt) {
       const now = performance.now() / 1000;
       combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
       sound.coin(combo);
+      if (combo === 4 || combo === 10) kora.express('joy');
       checkRecord();
       sparkles.burst(seg.worldOf(it.lx, it.y, it.s));
       announce(missionEvent('coins', threads, 'set'));
@@ -430,6 +441,15 @@ function updatePlay(dt) {
       it.taken = true;
       takePickup(it, seg);
     }
+  }
+
+  // Kõra a peur quand un obstacle arrive droit sur lui (ou quand les renards sont sur ses talons).
+  fearCd -= dt;
+  if (fearCd <= 0 && !kora.feeling && !p.air && p.slide <= 0 && !ghost) {
+    const near = (d) => d > 0 && d < speed * 0.42;
+    const threat = p.stumble > 0 || seg.gaps.some(([a]) => near(a - p.s))
+      || seg.obstacles.some((o) => !o.hit && !o.off && !o.ice && !o.soft && o.type !== 'gap' && near(o.s - o.half - p.s) && (!o.lanes || o.lanes.includes(p.lane)));
+    if (threat) { kora.express('fear', 0.75); fearCd = 2.2; }
   }
 
   // Missions de distance (tous les 10 m)
@@ -450,6 +470,7 @@ function takePickup(it, seg) {
   if (it.kind === 'fan' || it.kind === 'omamori' || it.kind === 'kite') {
     sparkles.burst(at);
     announce(missionEvent('power'));
+    kora.express('joy');
     if (it.kind === 'fan') { pw.fan = POWER.fan.time; sound.powerUp(); }
     else if (it.kind === 'omamori') { pw.shield = true; sound.powerUp(); }
     else { pw.fly = POWER.kite.time; p.air = true; p.slide = 0; sound.fly(); }
@@ -458,12 +479,12 @@ function takePickup(it, seg) {
     progress.kites[it.dim] = true; saveProgress(); foundThisRun++;
     sparkles.burst(at); sparkles.burst(at); shake = 0.25; vibrate([30, 30, 60]);
     sound.sacred();
-    guardians.greet();
+    kora.express('wow', 1.8);
     const k = KITES[it.dim], n = kitesFound();
     toast(`<b style="color:#${k.color.toString(16).padStart(6, '0')}">${k.jp}</b> ${k.name}<small>Cerfs-volants sacrés : ${n} / 7</small>`, 'big');
     if (n === 7 && !progress.ending) { endingPending = true; setTimeout(() => toast('Les sept cerfs-volants sont réunis…', 'big'), 2600); }
   } else if (it.kind === 'scroll') {
-    sparkles.burst(at); sound.scroll();
+    sparkles.burst(at); sound.scroll(); kora.express('wow');
     if (progress.scrolls < LEGENDS.length) {
       const l = LEGENDS[progress.scrolls++]; saveProgress(); scrollThisRun = true;
       toast(`<b>巻</b> Fragment de légende : « ${l.title} »<small>À lire dans le livre des légendes</small>`, 'big');
@@ -523,7 +544,63 @@ function updateDying(dt) {
     p.vy -= GRAVITY * dt; p.y = Math.max(HOVER, p.y + p.vy * dt);
   }
   if (deathKind !== 'fall') stormDist += (1.5 - stormDist) * damp(2.5, dt);
+  if (deathTimer > 0.9 && !reviveOffered && !reviveUsed && wallet.coins + threads >= REVIVE_COST) return offerRevive();
   if (deathTimer > 1.4) gameOver();
+}
+
+// ---------- Seconde chance ----------
+// Une fois par partie, contre des pièces (prises dans la bourse, puis dans celles de la partie) :
+// un cerf-volant tire Kõra de là et l'emporte quelques secondes, au-dessus de tout.
+function offerRevive() {
+  reviveOffered = true;
+  state = 'revive'; reviveT = 5;
+  $('revive-yes').innerHTML = `Continuer <span class="price"><img src="assets/ui-coin.webp" alt="">${REVIVE_COST}</span>`;
+  show(ui.revive, true);
+}
+function updateRevive(dt) {
+  reviveT -= dt;
+  ui.reviveRing.style.setProperty('--k', Math.max(0, reviveT / 5).toFixed(3));
+  const n = String(Math.max(1, Math.ceil(reviveT)));
+  if (ui.reviveCount.textContent !== n) ui.reviveCount.textContent = n;
+  if (reviveT <= 0) declineRevive();
+}
+function declineRevive() {
+  if (state !== 'revive') return;
+  show(ui.revive, false);
+  gameOver();
+}
+function revive() {
+  if (state !== 'revive') return;
+  const fromPurse = Math.min(wallet.coins, REVIVE_COST);
+  wallet.spend(fromPurse); threads -= REVIVE_COST - fromPurse;
+  reviveUsed = true;
+  show(ui.revive, false);
+  state = 'play'; deathKind = null; deathTimer = 0;
+  Object.assign(p, { y: Math.max(p.y, HOVER), vy: 0, air: true, slide: 0, stumble: 0, slow: 0, roll: 0 });
+  pw.fly = 2.6; pw.grace = 0;
+  stormDist = STORM_FAR;
+  input.clear();
+  sound.unlock(); sound.revive(); sound.setMode('play'); sound.setDimension(curDim(), false);
+  toast('<b>凧</b> Seconde chance !', 'big');
+  kora.express('joy', 1.5);
+}
+$('revive-yes').onclick = revive;
+$('revive-no').onclick = () => { sound.click(); declineRevive(); };
+
+// ---------- Paliers (1 000 m, 2 000 m…) : gong, pluie de pétales ----------
+const KAN = ['', '', '二', '三', '四', '五', '六', '七', '八', '九'];
+let petalTimer = 0;
+function milestone(m) {
+  const n = m / 1000;
+  const jp = n < 10 ? `${KAN[n]}千` : n % 10 === 0 && n < 100 ? `${KAN[n / 10]}万` : '万';
+  toast(`<b>${jp}</b> ${m.toLocaleString('fr-FR')} m`, 'milestone');
+  sound.milestone();
+  kora.express('wow', 1.6);
+  sparkles.burst(tmp2.copy(kora.root.position).setY(kora.root.position.y + 1));
+  const el = $('petal-rain');
+  el.innerHTML = Array.from({ length: 48 }, () => `<i style="left:${(Math.random() * 100).toFixed(1)}%;--d:${(2.4 + Math.random() * 1.8).toFixed(2)}s;--w:${(Math.random() * 1.2).toFixed(2)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg"></i>`).join('');
+  clearTimeout(petalTimer);
+  petalTimer = setTimeout(() => { el.innerHTML = ''; }, 5500);
 }
 
 let viewShift = 0;
@@ -637,11 +714,9 @@ function updateWorld(dt, time) {
     dragonTimer = 40 + Math.random() * 35;
   }
   dragon.update(dt, time);
-  // Gardien de la dimension : un grand esprit au loin, qui salue Kõra à son arrivée.
-  if (greetT > 0 && (greetT -= dt) <= 0 && state === 'play') { guardians.greet(); sound.guardian(); }
-  guardians.update(dt, time, idle() ? -1 : dim, camera.position, camYaw, baseY);
   powerFx.update(time, kora.root.position, koraYaw, state === 'play' || state === 'pause' ? { fan: pw.fan, shield: pw.shield, fly: pw.fly } : {});
   if (state === 'play') updatePowerHud();
+  trail.update(dt, time, kora.root.position, koraYaw, state === 'play' || state === 'intro' ? speed * runIn : 0);
   sparkles.update(dt);
   streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.min(1, Math.max(0, (speed - 13) / 9)) : 0, atmosphere.palette.streak);
 
@@ -659,9 +734,9 @@ function updateWorld(dt, time) {
   lanternLights.update(track, rotY(0, 1, -6, camYaw, tmp2).add(kora.root.position));
 
   const seg = track.segs[p.seg];
-  const overGap = seg.onGap(p.s) || (seg.turn !== 0 && p.s > seg.len + W / 2);
+  const overGap = seg.onGap(p.s, p.lx) || (seg.turn !== 0 && p.s > seg.len + W / 2);
   kora.setShadow(kora.root.position.x, kora.root.position.z, !overGap && p.y > 0, p.y - HOVER, ground);
-  const dying = state === 'dying' || state === 'over';
+  const dying = state === 'dying' || state === 'revive' || state === 'over';
   const scared = state === 'intro' && introT > INTRO.alert && introT < INTRO.dash;   // il tremble en regardant derrière lui
   kora.update(dt, time, {
     roll: p.roll + (scared ? Math.sin(time * 38) * 0.05 : 0) + (p.onIce ? Math.sin(time * 6) * 0.08 : 0) + (p.slipT > 0 ? Math.sin(time * 40) * 0.12 : 0),
@@ -842,7 +917,7 @@ function toTitle() {
 
 // ---------- Boutique ----------
 const shop = new Shop({
-  kora, sound,
+  kora, sound, onTrail: (id) => trail.set(id),
   onClose: () => { state = 'title'; show(ui.title, true); rankUI.sync(); },
 });
 
@@ -912,14 +987,12 @@ function openLegends() {
     ? `<article class="leg"><h4><small>${i + 1}</small>${l.title}</h4><p>${l.text}</p></article>`
     : `<article class="leg lost"><h4><small>${i + 1}</small>Fragment perdu</h4><p>Un rouleau de légende t'attend quelque part sur la passerelle.</p></article>`).join('');
   const lore = FOX_LORE.map((t, i) => (i < progress.lore ? `<li>${t}</li>` : '<li class="lost">Les kitsune de l\'orage gardent encore ce secret…</li>')).join('');
-  const guards = GUARDIANS.map((g, i) => `<li><b>${DIM_NAMES[i]}</b> · ${i === 7 && !progress.ending ? '???' : g}</li>`).join('');
   $('legends-body').innerHTML = `
     <h3>凧 Cerfs-volants sacrés <span>${kitesFound()} / 7</span></h3>
     <div class="kite-grid">${kites}</div>
     ${progress.ending ? '<button class="shop-btn" id="ending-again">Revoir la fin de l\'histoire</button>' : ''}
     <h3>巻 La légende de Kõra <span>${progress.scrolls} / ${LEGENDS.length}</span></h3>${legends}
-    <h3>狐 Secrets des renards <span>${progress.lore} / ${FOX_LORE.length}</span></h3><ul class="lore">${lore}</ul>
-    <h3>守 Gardiens des mondes</h3><ul class="lore guards">${guards}</ul>`;
+    <h3>狐 Secrets des renards <span>${progress.lore} / ${FOX_LORE.length}</span></h3><ul class="lore">${lore}</ul>`;
   $('legends-body').scrollTop = 0;
   const again = $('ending-again');
   if (again) again.onclick = () => { sound.click(); showEnding(); };
@@ -956,6 +1029,7 @@ function frame(now) {
   if (state === 'play') { if (!window.__freeze) updatePlay(dt); }   // __freeze : figer Kõra (tests)
   else if (state === 'intro') updateIntro(dt);
   else if (state === 'dying') updateDying(dt);
+  else if (state === 'revive') { input.clear(); updateRevive(dt); }
   else input.clear();
   if (state !== 'pause') {
     updateCamera(dt);
@@ -968,4 +1042,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { guardians, pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

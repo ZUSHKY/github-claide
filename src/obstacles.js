@@ -330,3 +330,74 @@ export class LeafSwirl {
     this.g.position.y = Math.sin(time * 2.4) * 0.08;
   }
 }
+
+// ---------- Pont suspendu ----------
+// Trois passerelles de cordes, une par voie, sans plancher dessous. Celles des côtés se balancent
+// vers l'intérieur puis vers l'extérieur : elles ne touchent celle du milieu que par moments, et c'est
+// là qu'on peut changer de voie sans tomber. Une des trois a perdu quelques planches (on saute ou on change de voie).
+// sp : { s0, s1, amp (balancement actuel, mis à jour ici), A, w, ph, broken: { lane, a, b } }
+export class SwingBridge {
+  constructor(parent, sp) {
+    this.o = sp;
+    const L = sp.s1 - sp.s0;
+    const sag = (s) => Math.sin(Math.PI * (s - sp.s0) / L);
+    this.moving = [];
+    for (const lane of [0, 1, 2]) {
+      const x = LANE_X[lane];
+      const g = buildGroup((b) => {
+        for (let s = sp.s0 + 0.25; s < sp.s1; s += 0.5) {
+          if (sp.broken.lane === lane && s > sp.broken.a && s < sp.broken.b) continue;
+          b.add('wood', G.box, T(x + rand(-0.03, 0.03), -0.05 - 0.28 * sag(s), -s, rand(-0.05, 0.05), 1.18, 0.07, 0.36), pick([0x8a6038, 0x7a5232, 0x9a6c40]));
+        }
+        // Planches cassées qui pendent au bord du trou
+        if (sp.broken.lane === lane) {
+          for (const [s, k] of [[sp.broken.a, 1], [sp.broken.b, -1]]) {
+            b.add('wood', G.box, T(x + 0.2, -0.32 - 0.28 * sag(s), -(s + k * 0.12), 0.2, 0.5, 0.06, 0.32, k * 0.9, 0.3), 0x6a4428);
+          }
+        }
+        // Mains courantes en corde (qui s'affaissent au milieu) et suspentes
+        for (const k of [-1, 1]) {
+          const rx = x + k * 0.62, ry = (s) => 0.85 - 0.5 * sag(s);
+          for (let s = sp.s0; s < sp.s1 - 0.01; s += 1) {
+            const y0 = ry(s), y1 = ry(s + 1);
+            b.add('wood', G.box, T(rx, (y0 + y1) / 2, -(s + 0.5), 0, 0.05, 0.05, 1.03, Math.atan2(y1 - y0, 1)), COL.rope);
+          }
+          for (let s = sp.s0 + 1.5; s < sp.s1 - 1; s += 1.5) {
+            const top = ry(s), bot = -0.05 - 0.28 * sag(s);
+            b.add('wood', G.box, T(rx, (top + bot) / 2, -s, 0, 0.03, top - bot, 0.03), COL.rope);
+          }
+          // Poteaux d'ancrage aux deux bouts, coiffés d'or
+          for (const s of [sp.s0, sp.s1]) {
+            b.add('wood', G.box, T(rx, 0.45, -s, 0, 0.16, 1.1, 0.16), COL.lacquer);
+            b.add('metal', G.ball, T(rx, 1.04, -s, 0, 0.18, 0.18, 0.18), COL.gold);
+          }
+        }
+      });
+      g.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
+      parent.add(g);
+      // Les passerelles des côtés se déforment : chaque sommet se décale selon sa place le long du pont.
+      if (lane !== 1) {
+        const meshes = [];
+        g.traverse((m) => {
+          if (!m.isMesh) return;
+          const pos = m.geometry.attributes.position, n = pos.count;
+          const x0 = new Float32Array(n), w = new Float32Array(n);
+          for (let i = 0; i < n; i++) { x0[i] = pos.getX(i); w[i] = Math.max(0, sag(-pos.getZ(i))); }
+          meshes.push({ pos, x0, w });
+        });
+        this.moving.push({ dir: lane === 0 ? 1 : -1, meshes });
+      }
+    }
+  }
+  update(dt, time) {
+    const sp = this.o;
+    sp.amp = sp.A * Math.sin(time * sp.w + sp.ph);
+    for (const { dir, meshes } of this.moving) {
+      const a = sp.amp * dir;
+      for (const { pos, x0, w } of meshes) {
+        for (let i = 0; i < pos.count; i++) pos.setX(i, x0[i] + a * w[i]);
+        pos.needsUpdate = true;
+      }
+    }
+  }
+}

@@ -90,6 +90,42 @@ function lacquerCanvas() {
   return c;
 }
 
+// ---------- Petites bulles d'émotion (au-dessus de la tête, visibles de dos comme de face) ----------
+// joy : yeux plissés et grand sourire ; fear : yeux ronds et goutte de sueur ; dizzy : yeux en spirale ;
+// wow : yeux en étoile et bouche ronde.
+function emoteCanvas(kind) {
+  const [c, g] = canvas(128, 128);
+  g.fillStyle = '#fbf6ec'; g.strokeStyle = '#1d1a17'; g.lineWidth = 5; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.arc(64, 62, 52, 0, 7); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(52, 112); g.lineTo(64, 126); g.lineTo(72, 111); g.fill();   // pointe de la bulle
+  g.lineWidth = 5.5;
+  const cheeks = (a) => { g.fillStyle = `rgba(214,70,50,${a})`; for (const x of [34, 94]) { g.beginPath(); g.ellipse(x, 72, 10, 6, 0, 0, 7); g.fill(); } };
+  if (kind === 'joy') {
+    for (const x of [44, 84]) { g.beginPath(); g.arc(x, 56, 10, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    g.fillStyle = '#c8301f'; g.beginPath(); g.arc(64, 70, 18, 0.1, Math.PI - 0.1); g.closePath(); g.fill(); g.stroke();
+    cheeks(0.5);
+  } else if (kind === 'fear') {
+    for (const x of [44, 84]) { g.beginPath(); g.arc(x, 52, 11, 0, 7); g.fillStyle = '#fff'; g.fill(); g.stroke(); g.fillStyle = '#1d1a17'; g.beginPath(); g.arc(x, 54, 4, 0, 7); g.fill(); }
+    g.beginPath(); g.moveTo(46, 84); for (let i = 1; i <= 6; i++) g.lineTo(46 + i * 6, 84 + (i % 2 ? -5 : 0)); g.stroke();
+    g.fillStyle = '#6ab4ff'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(104, 20); g.quadraticCurveTo(118, 40, 104, 46); g.quadraticCurveTo(92, 40, 104, 20); g.fill(); g.stroke();
+  } else if (kind === 'dizzy') {
+    g.lineWidth = 4;
+    for (const x of [44, 84]) { g.beginPath(); for (let a = 0; a < 14; a += 0.3) g.lineTo(x + Math.cos(a) * a * 0.85, 54 + Math.sin(a) * a * 0.85); g.stroke(); }
+    g.lineWidth = 5; g.beginPath(); g.moveTo(48, 88); g.quadraticCurveTo(56, 80, 64, 88); g.quadraticCurveTo(72, 96, 80, 88); g.stroke();
+  } else {   // wow
+    g.fillStyle = '#e8b030';
+    for (const x of [44, 84]) {
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 13, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(x + Math.cos(a) * r, 54 + Math.sin(a) * r); }
+      g.closePath(); g.fill(); g.lineWidth = 3; g.stroke();
+    }
+    g.lineWidth = 5; g.fillStyle = '#c8301f'; g.beginPath(); g.ellipse(64, 84, 9, 11, 0, 0, 7); g.fill(); g.stroke();
+    cheeks(0.4);
+  }
+  return c;
+}
+
 // ---------- Géométrie du masque ----------
 // Grille polaire sur une ellipse : surface bombée, nez, arcades, pommettes, orbites.
 const MA = 0.5, MB = 0.68;
@@ -301,8 +337,26 @@ export class Kora {
     this.fx = new SkinFX(scene, this.body);
     this.skinCache = new Map();
     this.skin = null;
+    // Émotions : bulle au-dessus de la tête + petit mouvement (saut de joie, tremblement de peur)
+    this.emote = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    this.emote.renderOrder = 10;
+    this.emote.scale.setScalar(0.001);
+    this.root.add(this.emote);
+    this.emoteTex = {};
+    this.mood = null; this.moodT = 0; this.moodDur = 0;
     this.reset();
   }
+
+  // kind : 'joy' | 'fear' | 'dizzy' | 'wow' ; dur : durée en secondes
+  express(kind, dur = 1.2) {
+    if (this.mood === kind && this.moodT < this.moodDur * 0.5) return;
+    if (!this.emoteTex[kind]) { const t = new THREE.CanvasTexture(emoteCanvas(kind)); t.colorSpace = THREE.SRGBColorSpace; this.emoteTex[kind] = t; }
+    this.emote.material.map = this.emoteTex[kind];
+    this.emote.material.needsUpdate = true;
+    this.mood = kind; this.moodT = 0; this.moodDur = dur;
+  }
+  get feeling() { return this.moodT < this.moodDur ? this.mood : null; }
+  calm() { this.moodT = this.moodDur = 0; this.emote.scale.setScalar(0.001); }
 
   // Change de masque : textures, couleur des rubans, lueur du cœur et effet légendaire.
   setSkin(skin) {
@@ -379,6 +433,16 @@ export class Kora {
     b.scale.y += (sq - b.scale.y) * Math.min(1, dt * 14);
     b.scale.x = b.scale.z = 1 + (1 - b.scale.y) * 0.5;
     b.position.y = Math.sin(time * 5) * 0.06;
+    // Émotion en cours
+    this.moodT += dt;
+    const mood = this.feeling, mt = this.moodT, md = this.moodDur;
+    b.position.x = mood === 'fear' ? Math.sin(time * 70) * 0.025 : 0;
+    if (mood === 'joy' || mood === 'wow') b.position.y += Math.abs(Math.sin(mt * 13)) * 0.13 * Math.max(0, 1 - mt / md);
+    if (mood) {
+      const pop = mt < 0.18 ? Math.sin(mt / 0.18 * Math.PI * 0.75) / Math.sin(Math.PI * 0.75) : mt > md - 0.22 ? Math.max(0.001, (md - mt) / 0.22) : 1;
+      this.emote.scale.setScalar(0.62 * Math.min(1.25, pop));
+      this.emote.position.set(0.32, 0.78 + Math.sin(time * 4) * 0.03, 0);
+    } else this.emote.scale.setScalar(0.001);
     // La flamme intérieure respire
     const flick = 1 + Math.sin(time * 9) * 0.08 + Math.sin(time * 23) * 0.05;
     this.core.scale.setScalar(flick);

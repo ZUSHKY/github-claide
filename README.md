@@ -30,6 +30,8 @@ et ses **kitsune**, des renards-esprits qui surgissent dès le premier faux pas.
 | Porte shōji suspendue | partout, dès ~160 m | glisser dessous, ou changer de voie |
 | Tonneaux de saké qui roulent vers Kõra | partout, dès ~270 m | changer de voie ou sauter |
 | Planches manquantes | partout | sauter |
+| Pont suspendu : trois passerelles de cordes ; celles des côtés se balancent et ne touchent celle du milieu que par moments ; l'une a perdu des planches | partout, dès ~150 m | changer de voie au bon moment (quand les passerelles se touchent), ou sauter le trou |
+| Bifurcation : une voie s'écarte sur une passerelle étroite (panneau rouge), pleine de pièces mais avec des planches manquantes ; les deux autres restent sur le chemin sûr | partout, dès ~70 m | choisir son chemin avant l'embranchement (on ne peut plus passer de l'un à l'autre ensuite) |
 | Éclairs (la voie visée s'entoure d'un cercle violet) | nuages | changer de voie |
 | Bancs de poissons qui traversent | océan | bas : sauter ; haut : glisser |
 | Tas de feuilles : un tourbillon signale un trou caché | automne | sauter ou changer de voie |
@@ -81,7 +83,7 @@ Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance ti
 nuages compris, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
-Une **huitième dimension secrète**, le **Cœur de la Tempête** (ciel violet et or, éclairs, gardée par la Grande Tempête),
+Une **huitième dimension secrète**, le **Cœur de la Tempête** (ciel violet et or, éclairs),
 rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
 
 ### L'histoire : cerfs-volants sacrés, légendes et renards
@@ -91,11 +93,9 @@ rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
   ouvre le Cœur de la Tempête.
 - **Rouleaux de légende** : rares, posés sur la passerelle. Chacun révèle un des 12 fragments de la légende de Kõra.
 - **Livre des légendes** (bouton *Légendes* du menu) : les cerfs-volants trouvés, les fragments de la légende,
-  les secrets des renards et les gardiens des mondes.
+  et les secrets des renards.
 - **Les renards** : chaque fois que les kitsune rattrapent Kõra, l'écran de fin révèle un de leurs 8 secrets
   (pourquoi ils le poursuivent).
-- **Gardiens** : un grand esprit veille au loin sur chaque dimension (renard blanc, tengu, tortue-île, cerf d'automne,
-  lanterne, chouette des neiges, lièvre de la lune, Grande Tempête). Il s'élève des nuages à l'arrivée de Kõra et le salue.
 
 ### Bonus, missions, défi du jour
 
@@ -107,8 +107,14 @@ rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
   et une nouvelle série, plus difficile, commence. Le score vaut (mètres + 10 par pièce) × multiplicateur.
 - **Défi du jour** (bouton au menu) : le même parcours pour tout le monde pendant une journée (dimensions, obstacles et
   bonus tirés avec une graine commune), avec son record du jour et son propre onglet dans le classement.
+- **Seconde chance** : une fois par partie, après une chute ou un choc fatal, on peut repartir pour 150 pièces
+  (prises dans la bourse, puis dans les pièces de la partie) : un cerf-volant tire Kõra de là quelques secondes.
+- **Paliers** : à chaque millier de mètres, grand gong, pluie de pétales et bannière (千 1 000 m, 二千 2 000 m…).
+- **Kõra expressif** : une bulle au-dessus de sa tête montre ce qu'il ressent (joie quand il enchaîne les pièces ou
+  attrape un bonus, peur quand un obstacle arrive droit sur lui, tournis quand il trébuche, émerveillement aux paliers),
+  avec un petit bond de joie ou un tremblement.
 
-### Boutique de masques
+### Boutique de masques et de traînées
 
 Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, payés avec les pièces ramassées en course
 (jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer le masque choisi.
@@ -126,6 +132,8 @@ Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, p
 - Changer de masque parmi ceux que l'on possède est gratuit. Le masque porté se voit au menu, dans la boutique et en course.
 - Les masques légendaires ont leurs effets en course aussi : aura violette et plumes (Yatagarasu), aura glaciale et
   cristaux (Byakko), fissures incandescentes et braises (Kagutsuchi). Leur achat déclenche une animation spéciale.
+- **Traînées** (onglet *Traînées*) : pétales de sakura 800, lucioles 1 200, flammes 1 800. Elles suivent Kõra en course
+  et tournent autour de lui au menu ; « Sans traînée » est gratuit.
 - Purement cosmétique : aucun avantage de jeu. La bourse, les masques achetés et le masque porté sont sauvegardés
   sur le téléphone (ils restent après fermeture du jeu).
 
@@ -206,16 +214,16 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/materials.js` | Matériaux et shaders : nuages, montagnes, mer de nuages, halos |
 | `src/scenery.js` | Décors (torii, lanternes de pierre, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
 | `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés, effets des masques légendaires |
-| `src/skins.js` | Catalogue des masques, textures peintes de chaque masque, sauvegarde de la bourse et des achats |
+| `src/trails.js` | Traînées de particules (pétales, lucioles, flammes) |
+| `src/skins.js` | Catalogue des masques et des traînées, textures peintes de chaque masque, sauvegarde de la bourse et des achats |
 | `src/shop.js` | La boutique : catalogue, filtres, achat, équipement, animations |
 | `src/leaderboard.js`, `src/rankui.js`, `src/config.js`, `firestore.rules` | Classement en ligne : nom, envoi des scores, écrans, réglages Firebase et règles de sécurité |
 | `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
-| `src/story.js` | Textes de l'histoire : cerfs-volants sacrés, légende, secrets des renards, gardiens, fin |
+| `src/story.js` | Textes de l'histoire : cerfs-volants sacrés, légende, secrets des renards, fin |
 | `src/progress.js` | Progression sauvegardée : cerfs-volants, rouleaux, missions et multiplicateur, défi du jour (graine) |
 | `src/pickups.js` | Bonus (éventail, omamori, envol), cerfs-volants sacrés et rouleaux sculptés en 3D, effets sur Kõra |
-| `src/guardians.js` | Les huit gardiens des dimensions, sculptés en 3D, qui saluent Kõra |
 | `src/fauna.js` | Hirondelles, grues, carpes koï et dragon, sculptés en 3D |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
 | `src/audio.js` | Moteur audio : musique du menu composée en direct, morceau des parties en boucle, bruitages (Web Audio) |
