@@ -157,7 +157,21 @@
   <script type="module" src="src/main.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
-      addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+      addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+          // En revenant dans l'appli, on vérifie s'il y a une nouvelle version.
+          document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+        });
+        // Nouvelle version installée : on recharge, mais jamais au milieu d'une partie.
+        const hadController = !!navigator.serviceWorker.controller;
+        let pending = false;
+        const reloadWhenIdle = () => {
+          const st = window.__kora && window.__kora.state;
+          if (st === 'play' || st === 'intro' || st === 'dying') { pending = true; setTimeout(reloadWhenIdle, 1000); return; }
+          location.reload();
+        };
+        navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !pending) reloadWhenIdle(); });
+      });
     }
   </script>
 </body>
