@@ -221,12 +221,12 @@ export class Birds {
   _spawn(f, cam, fwd) {
     const right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
     const side = Math.random() < 0.5 ? -1 : 1;
-    const dist = rand(45, 110);
+    const dist = rand(30, 75);
     f.kind = this.fish ? 'koi' : Math.random() < 0.35 ? 'crane' : 'swallow';
     f.fish = !!this.fish;
     const sp = SPECIES[f.kind];
-    f.pos.copy(cam).addScaledVector(fwd, dist).addScaledVector(right, -side * rand(70, 110));
-    f.pos.y = cam.y + (this.fish ? rand(-6, 14) : rand(6, 30));
+    f.pos.copy(cam).addScaledVector(fwd, dist).addScaledVector(right, -side * rand(38, 65));   // assez près pour voir les détails
+    f.pos.y = cam.y + (this.fish ? rand(-4, 10) : rand(4, 16));
     f.vel.copy(right).multiplyScalar(side * sp.speed).addScaledVector(fwd, rand(-3, 3));
     const kind = this.kinds[f.kind];
     const tint = new THREE.Color();
@@ -254,7 +254,7 @@ export class Birds {
         else continue;
       }
       f.pos.addScaledVector(f.vel, dt);
-      if (f.pos.distanceTo(cam) > 170) { f.alive = false; f.wait = rand(2, 9); f.birds.forEach((b) => this._hide(b.idx)); continue; }
+      if (f.pos.distanceTo(cam) > 130) { f.alive = false; f.wait = rand(2, 9); f.birds.forEach((b) => this._hide(b.idx)); continue; }
       const sp = SPECIES[f.kind], kind = this.kinds[f.kind];
       // Les animaux regardent dans le sens de leur déplacement (l'avant du corps est +z).
       this._q.setFromAxisAngle(UP, Math.atan2(f.vel.x, f.vel.z));

@@ -136,7 +136,7 @@ let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
 // ensuite par un portail comme les autres.
 function makeSchedule() {
   const list = [];
-  let at = 0, cur = 0, raised = false;
+  let at = -36, cur = 0, raised = false;   // -36 m : longueur du portail, pour arriver dans la nouvelle dimension entre 400 et 600 m
   if (START_DIM !== null && START_DIM !== 0) {
     list.push({ at: -1, dim: START_DIM, kind: START_DIM === 1 ? 'stairs' : 'portal' });
     cur = START_DIM; raised = START_DIM === 1;
@@ -708,4 +708,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
