@@ -15,6 +15,13 @@ import { Kitsune } from './kitsune.js';
 import { wallet, skinById } from './skins.js';
 import { Shop } from './shop.js';
 import { RankUI, ordinal } from './rankui.js';
+import { POWER, PowerFx } from './pickups.js';
+import { Guardians } from './guardians.js';
+import { KITES, LEGENDS, FOX_LORE, GUARDIANS, ENDING, DIM_NAMES } from './story.js';
+import {
+  progress, saveProgress, kitesFound, secretUnlocked, missionText, missionList, missionsStartRun, missionEvent,
+  missionsEndRun, missionsTryLevelUp, today, dailyBest, dailyRecord, seededRandom,
+} from './progress.js';
 
 // ---------- Réglages du gameplay ----------
 // Vitesse : part de 11 m/s et monte en douceur vers 23 m/s sans jamais l'atteindre (courbe qui s'aplatit) :
@@ -28,13 +35,14 @@ const TURN_ZONE = W / 2 + 4.5;              // distance avant le virage où l'on
 const STUMBLE_TIME = 5;                     // deux chocs dans ce délai = rattrapé par la tempête
 const STORM_FAR = 16, STORM_NEAR = 4.2;
 const DIM_EVERY = [400, 600];               // un changement de dimension tous les 400 à 600 m (tiré à chaque fois)
-const DIM_COUNT = 7;
+const DIM_COUNT = 7;                        // + le Cœur de la Tempête (8e), une fois les 7 cerfs-volants réunis
+const FLY_Y = 3.6;                          // hauteur de vol avec le cerf-volant
 // Pour tester : index.html?depart=600 démarre la course comme si on avait déjà parcouru 600 m ;
 // index.html?dim=3 démarre directement dans la dimension 3 (0 temples, 1 nuages, 2 océan,
-// 3 automne, 4 marché nocturne, 5 neige, 6 bambouseraie).
+// 3 automne, 4 marché nocturne, 5 neige, 6 bambouseraie, 7 Cœur de la Tempête).
 const PARAMS = new URLSearchParams(location.search);
 const START_DIST = +(PARAMS.get('depart') || 0);
-const START_DIM = PARAMS.has('dim') ? Math.max(0, Math.min(DIM_COUNT - 1, +PARAMS.get('dim'))) : null;
+const START_DIM = PARAMS.has('dim') ? Math.max(0, Math.min(DIM_COUNT, +PARAMS.get('dim'))) : null;
 // index.html?essai=1 : changements de dimension très rapprochés (tous les 150 m), pour tester.
 if (PARAMS.has('essai')) DIM_EVERY.splice(0, 2, 140, 160);
 
@@ -96,6 +104,8 @@ const kora = new Kora(scene);
 kora.setSkin(skinById(wallet.equipped));
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
+const guardians = new Guardians(scene);
+const powerFx = new PowerFx(scene);
 const sparkles = new Sparkles(scene);
 scene.add(camera);
 const streaks = new WindStreaks(camera);
@@ -108,6 +118,7 @@ const ui = {
   hud: $('hud'), dist: $('hud-dist'), threads: $('hud-threads'),
   title: $('screen-title'), pause: $('screen-pause'), over: $('screen-over'),
   vignette: $('storm-vignette'), veil: $('veil'), soundBtn: $('btn-sound'), purse: $('purse'), alert: $('intro-alert'),
+  mult: $('hud-mult'), power: $('hud-power'), toasts: $('toasts'), legends: $('screen-legends'), ending: $('screen-ending'),
 };
 const show = (el, on) => el.classList.toggle('hidden', !on);
 let best = +(localStorage.getItem('kora.best') || 0);
@@ -115,8 +126,8 @@ $('title-best').textContent = best;
 const vibrate = (ms) => navigator.vibrate?.(ms);
 
 // ---------- État ----------
-let state = 'title';   // title | shop | rank | intro | play | pause | dying | over
-const idle = () => state === 'title' || state === 'shop' || state === 'rank';
+let state = 'title';   // title | shop | rank | legends | intro | play | pause | dying | over
+const idle = () => state === 'title' || state === 'shop' || state === 'rank' || state === 'legends';
 let banked = false;    // pièces de la partie déjà versées dans la bourse
 // Scène d'ouverture : les kitsune surgissent de la tempête dans le dos de Kõra, il sursaute,
 // regarde derrière lui, puis détale ; la caméra passe de face à derrière lui et la partie commence.
@@ -128,6 +139,10 @@ let speed, distance, threads, stormDist, camYaw, koraYaw, deathTimer, deathKind,
 let veil = 0, skyAt = 0, combo = 0, lastCoin = -9, dragonTimer = 0, ground = 0;
 // Dimensions : on passe de dimFrom à dimTo (blend : 0 → 1). schedule : ordre tiré au sort pour la partie.
 let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
+// Bonus en cours : éventail (secondes), omamori (bouclier), envol (secondes), grace : invincible après un envol ou un bouclier brisé.
+const pw = { fan: 0, shield: false, fly: 0, grace: 0 };
+let daily = false;          // partie du défi du jour (parcours identique pour tout le monde)
+let runDims = 0, cleanFrom = 0, missionAt = 0, greetT = -1, foundThisRun = 0, scrollThisRun = false, endingPending = false;
 
 // Chaque partie a son propre enchaînement : on part toujours du monde des temples, puis on change
 // de dimension au bout d'une distance tirée entre 350 et 800 m, à chaque fois. On puise dans un « sac »
@@ -144,7 +159,7 @@ function makeSchedule() {
   let bag = [];
   for (let i = 0; i < 80; i++) {
     at += DIM_EVERY[0] + Math.random() * (DIM_EVERY[1] - DIM_EVERY[0]);
-    if (!bag.length) bag = [...Array(DIM_COUNT).keys()].filter((d) => d !== cur).sort(() => Math.random() - 0.5);
+    if (!bag.length) bag = [...Array(daily || !secretUnlocked() ? DIM_COUNT : DIM_COUNT + 1).keys()].filter((d) => d !== cur).sort(() => Math.random() - 0.5);
     let d = bag.shift();
     if (d === cur) { bag.push(d); d = bag.shift(); }
     const kind = d === 1 && !raised ? 'stairs' : 'portal';
@@ -170,15 +185,20 @@ const VEILS = [
   'radial-gradient(ellipse at center, #ffb080 0%, #b83a3a 55%, #2a1230 100%)',
   'radial-gradient(ellipse at center, #ffffff 0%, #eef4fb 60%, #d8e4f2 100%)',
   'radial-gradient(ellipse at center, #e8f4ff 0%, #3a6a78 55%, #0c1c38 100%)',
+  'radial-gradient(ellipse at center, #fff0c0 0%, #7a4ab8 50%, #160c2a 100%)',
 ];
 const visualOffset = new THREE.Vector3();
 const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 function reset() {
   distance = START_DIST;
-  schedule = makeSchedule();
+  // Défi du jour : tout le hasard du parcours (dimensions, obstacles, bonus) suit une graine commune.
+  const rng = daily ? seededRandom(`kora-${today()}`) : null;
+  const saved = Math.random;
+  if (rng) Math.random = rng;
+  try { schedule = makeSchedule(); } finally { Math.random = saved; }
   skyAt = schedule.find((c) => c.at >= 0)?.at ?? 0;   // premier changement de dimension
-  track.reset(difficulty(), START_DIST, schedule);
+  track.reset(difficulty(), START_DIST, schedule, { kites: progress.kites, scrolls: Math.min(2, LEGENDS.length - progress.scrolls) }, rng);
   dimFrom = dimTo = track.startDim; blend = 1; veil = 0;
   baseY = track.baseY;
   dragon.hide(); dragonTimer = 25 + Math.random() * 20;
@@ -186,6 +206,9 @@ function reset() {
   speed = speedAt(START_DIST); threads = 0; recordCheered = false; banked = false;
   stormDist = STORM_FAR; runIn = 1; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
+  Object.assign(pw, { fan: 0, shield: false, fly: 0, grace: 0 });
+  runDims = 0; cleanFrom = START_DIST; missionAt = 0; greetT = -1; foundThisRun = 0; scrollThisRun = false;
+  missionsStartRun();
   placeKora();
   kora.reset();
 }
@@ -218,6 +241,8 @@ function act(a) {
     if (seg.turn !== 0 && p.s > seg.len - TURN_ZONE && sign === seg.turn) { turn(); sound.turn(sign); }
     else if (p.onIce) { sound.slip(); p.slipT = 0.35; }   // sur la glace, impossible de changer de voie
     else if (p.lane + sign >= 0 && p.lane + sign <= 2) { p.lane += sign; sound.lane(sign); }
+  } else if (pw.fly > 0) {
+    // En vol : ni saut ni glissade
   } else if (a === 'up') {
     if (!p.air) { p.air = true; p.vy = JUMP_V; p.slide = 0; sound.jump(); }
   } else if (a === 'down') {
@@ -239,6 +264,7 @@ function turn() {
   // Lisse le "saut" visuel dû au recalage sur la nouvelle ligne droite.
   visualOffset.add(before.sub(worldPos(next, s, lx, tmp)));
   p.seg -= track.ensure(p.seg, difficulty());
+  announce(missionEvent('turns'));
 }
 
 // Éclats et bruitages propres à l'obstacle heurté.
@@ -255,6 +281,7 @@ function stumble() {
   vibrate(60);
   sound.stumble();
   shake = 0.5;
+  cleanFrom = distance;
   if (p.stumble > 0) return die('storm');
   p.stumble = STUMBLE_TIME; p.slow = 0.6;
 }
@@ -272,8 +299,10 @@ function die(kind) {
 let recordCheered = false;
 function checkRecord() {
   if (recordCheered || best <= 0) return;
-  if (Math.floor(distance) + threads * 10 > best) { recordCheered = true; sound.record(); }
+  if (!daily && score() > best) { recordCheered = true; sound.record(); }
 }
+// Score : (mètres + 10 par pièce) × multiplicateur des missions.
+const score = () => Math.floor((Math.floor(distance) + threads * 10) * progress.mult);
 
 // Densité et variété des obstacles : monte lentement (≈ 0,27 à 1000 m, 0,46 à 2000 m, 0,71 à 4000 m).
 const difficulty = () => 1 - Math.exp(-Math.max(0, distance) / 1800);
@@ -297,8 +326,12 @@ function updatePlay(dt) {
     if (seg.transition) {
       sound.setDimension(seg.spec.to); input.clear();
       ui.veil.style.background = VEILS[seg.spec.to];
+      runDims++; greetT = 3.5;   // le gardien du nouveau monde salue Kõra peu après son arrivée
+      announce(missionEvent('dims', runDims, 'set'));
     }
   }
+  // Envol : Kõra prend automatiquement les virages, porté par son cerf-volant.
+  if (pw.fly > 0 && seg.turn !== 0 && p.s > seg.len - 1.2 && !seg.transition) { turn(); seg = track.segs[p.seg]; }
 
   // Escalier ou portail : Kõra se recentre, un voile couvre l'écran et le monde change dessous.
   if (seg.transition) {
@@ -315,7 +348,15 @@ function updatePlay(dt) {
   // Vertical
   p.slide = Math.max(0, p.slide - dt);
   p.slipT = Math.max(0, (p.slipT || 0) - dt);
-  if (p.air) {
+  if (pw.fly > 0) {
+    // Porté par le cerf-volant : on reste en l'air, au-dessus des obstacles et des trous.
+    p.air = true; p.vy = 0; p.slide = 0;
+    p.y += (FLY_Y + Math.sin(performance.now() / 300) * 0.12 - p.y) * damp(3.5, dt);
+    pw.fly -= dt;
+    // On ne lâche pas le cerf-volant au-dessus d'un trou.
+    if (pw.fly <= 0 && [0, 4, 8, 12].some((k) => seg.onGap(p.s + k))) pw.fly = 0.05;
+    if (pw.fly <= 0) { pw.fly = 0; pw.grace = 1.2; sound.powerEnd(); }
+  } else if (p.air) {
     p.vy -= GRAVITY * dt; p.y += p.vy * dt;
     if (p.y <= HOVER && !seg.onGap(p.s)) {
       p.y = HOVER; p.vy = 0; p.air = false;
@@ -333,35 +374,142 @@ function updatePlay(dt) {
 
   // Obstacles
   const bottom = p.y - 0.6;
+  const flying = pw.fly > 0, ghost = flying || pw.grace > 0;
+  pw.grace = Math.max(0, pw.grace - dt);
+  pw.fan = Math.max(0, pw.fan - dt);
   p.onIce = false;
   for (const o of seg.obstacles) {
-    if (o.hit || o.off || o.type === 'gap' || Math.abs(p.s - o.s) > o.half + 0.35) continue;
+    if (o.hit || o.off || o.type === 'gap') continue;
+    // Obstacle franchi : il compte pour les missions (saut, glissade, barrières).
+    if (!o.passed && p.s > o.s + o.half + 0.35) {
+      o.passed = true;
+      if (o.how === 'jump') { announce(missionEvent('jump')); if (o.type === 'fence') announce(missionEvent('fence')); }
+      else if (o.how === 'slide') announce(missionEvent('slide'));
+    }
+    if (Math.abs(p.s - o.s) > o.half + 0.35) continue;
     if (o.lanes && !o.lanes.some((l) => Math.abs(p.lx - LANES[l]) < 1.05)) continue;
-    if (o.ice) { p.onIce = p.s > o.s - o.half && p.s < o.s + o.half; continue; }
-    if (o.slide && p.slide > 0) continue;   // on passe dessous en glissant
-    if (bottom >= o.top) continue;          // on passe par-dessus en sautant
+    if (o.ice) { if (!flying) p.onIce = p.s > o.s - o.half && p.s < o.s + o.half; continue; }
+    if (ghost) { o.how = null; continue; }    // en vol ou juste après : on passe au travers
+    if (o.slide && p.slide > 0) { o.how ??= 'slide'; continue; }   // on passe dessous en glissant
+    if (bottom >= o.top) { o.how ??= 'jump'; continue; }          // on passe par-dessus en sautant
     o.hit = true;
+    if (pw.shield) {
+      // L'omamori absorbe le choc (même un choc fatal) puis se brise.
+      pw.shield = false; pw.grace = 1;
+      sound.shieldBreak(); vibrate(40); shake = 0.3;
+      sparkles.puff(tmp2.copy(kora.root.position), 0xff8a5a, 18);
+      continue;
+    }
     if (o.kill) return die(o.kill);
     hitFx(o);
     if (!o.soft) stumble();
   }
 
-  // Fils
+  // Pièces (l'éventail les attire vers Kõra ; en vol, on les attrape à n'importe quelle hauteur)
   for (const it of seg.items) {
-    if (!it.taken && Math.abs(p.s - it.s) < 0.9 && Math.abs(p.lx - it.lx) < 0.95 && Math.abs(p.y - it.y) < 1.0) {
+    if (it.taken) continue;
+    if (pw.fan > 0 && it.s > p.s - 1 && it.s < p.s + 15) {
+      const k = damp(7, dt);
+      it.s += (p.s + 0.2 - it.s) * k; it.lx += (p.lx - it.lx) * k; it.y += (p.y - it.y) * k;
+    }
+    if (Math.abs(p.s - it.s) < 0.9 && Math.abs(p.lx - it.lx) < 0.95 && (flying || Math.abs(p.y - it.y) < 1.0)) {
       it.taken = true; threads++;
       const now = performance.now() / 1000;
       combo = now - lastCoin < 1.2 ? combo + 1 : 0; lastCoin = now;
       sound.coin(combo);
       checkRecord();
       sparkles.burst(seg.worldOf(it.lx, it.y, it.s));
+      announce(missionEvent('coins', threads, 'set'));
+      announce(missionEvent('coinsTotal'));
     }
+  }
+
+  // Bonus, cerfs-volants sacrés et rouleaux de légende
+  for (const it of seg.pickups) {
+    if (!it.taken && Math.abs(p.s - it.s) < 1.1 && Math.abs(p.lx - it.lx) < 1.0 && (flying || Math.abs(p.y - it.y) < 1.15)) {
+      it.taken = true;
+      takePickup(it, seg);
+    }
+  }
+
+  // Missions de distance (tous les 10 m)
+  if (distance - missionAt >= 10) {
+    missionAt = distance;
+    announce(missionEvent('run', Math.floor(distance - START_DIST), 'set'));
+    announce(missionEvent('clean', Math.floor(distance - cleanFrom), 'set'));
   }
 
   // Tempête
   p.stumble = Math.max(0, p.stumble - dt);
   const target = p.stumble > 0 ? STORM_NEAR : STORM_FAR;
   stormDist += (target - stormDist) * damp(p.stumble > 0 ? 4 : 0.8, dt);
+}
+
+function takePickup(it, seg) {
+  const at = seg.worldOf(it.lx, it.y, it.s);
+  if (it.kind === 'fan' || it.kind === 'omamori' || it.kind === 'kite') {
+    sparkles.burst(at);
+    announce(missionEvent('power'));
+    if (it.kind === 'fan') { pw.fan = POWER.fan.time; sound.powerUp(); }
+    else if (it.kind === 'omamori') { pw.shield = true; sound.powerUp(); }
+    else { pw.fly = POWER.kite.time; p.air = true; p.slide = 0; sound.fly(); }
+    toast(`<b>${POWER[it.kind].jp}</b> ${POWER[it.kind].name}`, 'power');
+  } else if (it.kind === 'sacred') {
+    progress.kites[it.dim] = true; saveProgress(); foundThisRun++;
+    sparkles.burst(at); sparkles.burst(at); shake = 0.25; vibrate([30, 30, 60]);
+    sound.sacred();
+    guardians.greet();
+    const k = KITES[it.dim], n = kitesFound();
+    toast(`<b style="color:#${k.color.toString(16).padStart(6, '0')}">${k.jp}</b> ${k.name}<small>Cerfs-volants sacrés : ${n} / 7</small>`, 'big');
+    if (n === 7 && !progress.ending) { endingPending = true; setTimeout(() => toast('Les sept cerfs-volants sont réunis…', 'big'), 2600); }
+  } else if (it.kind === 'scroll') {
+    sparkles.burst(at); sound.scroll();
+    if (progress.scrolls < LEGENDS.length) {
+      const l = LEGENDS[progress.scrolls++]; saveProgress(); scrollThisRun = true;
+      toast(`<b>巻</b> Fragment de légende : « ${l.title} »<small>À lire dans le livre des légendes</small>`, 'big');
+    }
+  }
+}
+
+// ---------- Messages en jeu, missions ----------
+function toast(html, kind = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.innerHTML = html;
+  ui.toasts.append(el);
+  while (ui.toasts.children.length > 3) ui.toasts.firstChild.remove();
+  setTimeout(() => el.classList.add('out'), kind === 'big' ? 3200 : 2200);
+  setTimeout(() => el.remove(), kind === 'big' ? 3700 : 2700);
+}
+// Missions réussies : on les annonce ; si toute la série est faite, le multiplicateur monte.
+function announce(done) {
+  if (!done.length) return;
+  for (const m of done) toast(`<b>任</b> Mission réussie<small>${missionText(m)}</small>`, 'mission');
+  sound.mission(false);
+  const mult = missionsTryLevelUp();
+  if (mult) {
+    setTimeout(() => { toast(`Multiplicateur <b>×${mult}</b>`, 'big'); sound.mission(true); }, 900);
+    refreshMult();
+  }
+}
+function refreshMult() {
+  ui.mult.textContent = `×${progress.mult}`;
+  show(ui.mult, progress.mult > 1);
+}
+
+// Pastilles des bonus en cours (avec le temps restant)
+let powerKey = '';
+function updatePowerHud() {
+  const list = [];
+  if (pw.fan > 0) list.push(['fan', pw.fan / POWER.fan.time]);
+  if (pw.shield) list.push(['omamori', 1]);
+  if (pw.fly > 0) list.push(['kite', pw.fly / POWER.kite.time]);
+  const key = list.map((l) => l[0]).join();
+  if (key !== powerKey) {
+    powerKey = key;
+    ui.power.innerHTML = list.map(([k]) => `<div class="chip ${k}"><b>${POWER[k].jp}</b><i><u></u></i></div>`).join('');
+  }
+  list.forEach(([, f], i) => { ui.power.children[i].querySelector('u').style.transform = `scaleX(${f.toFixed(3)})`; });
 }
 
 function updateDying(dt) {
@@ -396,7 +544,7 @@ function updateCamera(dt) {
     rotY(0, 0.2, -5.1, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.05, 0));
     camK = 3;
-  } else if (state === 'title' || state === 'rank') {
+  } else if (state === 'title' || state === 'rank' || state === 'legends') {
     const t = performance.now() / 1000;
     rotY(Math.sin(t * 0.4) * 1.5, 1.4, -4.6, camYaw, eye).add(k);
     look.copy(k).add(new THREE.Vector3(0, 0.6, 0));
@@ -455,7 +603,7 @@ function updateCamera(dt) {
 
 const events = [];
 function updateWorld(dt, time) {
-  for (const seg of track.segs) seg.coins?.update(time);
+  for (const seg of track.segs) { seg.coins?.update(time); seg.pickupView?.update(time); }
   // Obstacles animés (tonneaux, éclairs, bambous, poissons, tourbillons) et leurs événements
   const pathPos = track.segs[p.seg].at + p.s;
   for (const seg of track.segs) seg.updateActors(dt, time, pathPos, events);
@@ -489,6 +637,11 @@ function updateWorld(dt, time) {
     dragonTimer = 40 + Math.random() * 35;
   }
   dragon.update(dt, time);
+  // Gardien de la dimension : un grand esprit au loin, qui salue Kõra à son arrivée.
+  if (greetT > 0 && (greetT -= dt) <= 0 && state === 'play') { guardians.greet(); sound.guardian(); }
+  guardians.update(dt, time, idle() ? -1 : dim, camera.position, camYaw, baseY);
+  powerFx.update(time, kora.root.position, koraYaw, state === 'play' || state === 'pause' ? { fan: pw.fan, shield: pw.shield, fly: pw.fly } : {});
+  if (state === 'play') updatePowerHud();
   sparkles.update(dt);
   streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.min(1, Math.max(0, (speed - 13) / 9)) : 0, atmosphere.palette.streak);
 
@@ -532,17 +685,20 @@ function updateWorld(dt, time) {
 }
 
 // ---------- Écrans ----------
-function startGame() {
+function startGame(mode) {
   sound.unlock(); sound.click();
   const fromTitle = state === 'title';
-  if (!fromTitle) reset();
+  if (fromTitle) daily = mode === 'daily';
+  if (!fromTitle || daily) reset();
+  ui.hud.classList.toggle('daily', daily);
+  refreshMult();
   sound.setDimension(curDim(), false);
   input.clear();
   show(ui.title, false); show(ui.over, false); show(ui.pause, false); show(ui.purse, false);
   if (INTRO_OFF) return beginPlay();
   state = 'intro'; introT = 0; introCue = 0; runIn = 0; skipIntro = false;
   introSide = Math.sin(performance.now() / 1000 * 0.4) >= 0 ? 1 : -1;   // du côté où se trouvait la caméra du titre
-  introSnap = !fromTitle;
+  introSnap = !fromTitle || daily;
   show(ui.hud, false);
 }
 
@@ -601,33 +757,83 @@ function bankRun() {
 function gameOver() {
   state = 'over';
   bankRun();
-  const d = Math.floor(distance), score = d + threads * 10;
-  const record = score > best;
-  if (record) { best = score; localStorage.setItem('kora.best', best); }
+  missionsEndRun();
+  const d = Math.floor(distance), sc = score();
+  let record, bestText;
+  if (daily) {
+    // Défi du jour : record du jour, classement du jour ; le record général n'est pas touché.
+    record = dailyRecord(sc);
+    bestText = record ? 'Record du jour !' : `Record du jour : ${dailyBest()}`;
+    rankUI.afterDaily(dailyBest()).then((r) => {
+      if (r && state === 'over') $('over-best').textContent = `${bestText} · ${ordinal(r.rank)} sur ${r.total}`;
+    });
+  } else {
+    record = sc > best;
+    if (record) { best = sc; localStorage.setItem('kora.best', best); }
+    bestText = record ? 'Nouveau record !' : `Record : ${best}`;
+    // Rang dans le classement des amis, dès que le score est envoyé.
+    rankUI.afterGame().then((r) => {
+      if (r && state === 'over') $('over-best').textContent = `${bestText} · ${ordinal(r.rank)} sur ${r.total}`;
+    });
+  }
   $('over-title').textContent = {
     storm: "Les kitsune de l'orage t'ont rattrapé", fall: 'Emporté dans les nuages', rope: 'Pris dans la corde sacrée',
   }[deathKind];
   $('over-dist').textContent = d;
   $('over-threads').textContent = threads;
-  $('over-score').textContent = score;
-  const bestText = record ? 'Nouveau record !' : `Record : ${best}`;
+  $('over-score').textContent = sc;
   $('over-best').textContent = bestText;
   $('over-best').classList.toggle('record', record);
-  // Rang dans le classement des amis, dès que le score est envoyé.
-  rankUI.afterGame().then((r) => {
-    if (r && state === 'over') $('over-best').textContent = `${bestText} · ${ordinal(r.rank)} sur ${r.total}`;
-  });
   $('title-best').textContent = best;
+  overLore();
   show(ui.hud, false); show(ui.over, true); show(ui.purse, true);
   shop.updatePurse(threads > 0 ? 'gain' : null);
   sound.gameOver(record);
+  // Les sept cerfs-volants réunis : la fin de l'histoire, puis le monde secret s'ouvre.
+  if (endingPending) { endingPending = false; setTimeout(showEnding, 900); }
 }
+
+// Sous le parchemin de fin : un secret des renards (rattrapé par eux), sinon les cerfs-volants trouvés.
+function overLore() {
+  const el = $('over-lore');
+  let html;
+  if (deathKind === 'storm' && progress.lore < FOX_LORE.length) {
+    html = `<b>狐 Secret des renards ${progress.lore + 1} / ${FOX_LORE.length}</b>${FOX_LORE[progress.lore]}`;
+    progress.lore++; saveProgress();
+  } else if (foundThisRun) {
+    html = `<b>凧 Cerf-volant sacré trouvé !</b>${kitesFound()} / 7 cerfs-volants réunis.`;
+  } else if (scrollThisRun) {
+    html = `<b>巻 Nouveau fragment de légende</b>À lire dans le livre des légendes, depuis le menu.`;
+  } else if (kitesFound() < 7) {
+    const k = KITES[progress.kites.indexOf(false)];
+    html = `<b>凧 Cerfs-volants sacrés : ${kitesFound()} / 7</b>L'un d'eux flotte quelque part dans ${k.place}, en hauteur : saute pour l'attraper.`;
+  } else {
+    const m = missionList().find((x) => !x.done);
+    html = m ? `<b>任 Mission</b>${missionText(m)} (${m.have} / ${m.n})` : '';
+  }
+  el.innerHTML = html;
+  show(el, !!html);
+}
+
+function showEnding() {
+  progress.ending = true; saveProgress();
+  $('ending-kicker').textContent = ENDING.kicker;
+  $('ending-title').textContent = ENDING.title;
+  $('ending-text').innerHTML = ENDING.text.map((t) => `<p>${t}</p>`).join('');
+  $('ending-unlock').textContent = ENDING.unlock;
+  $('ending-kites').innerHTML = KITES.map((k, i) => `<span style="--c:#${k.color.toString(16).padStart(6, '0')};--i:${i}">${k.jp}</span>`).join('');
+  sound.sacred();
+  show(ui.ending, true);
+}
+$('ending-ok').onclick = () => { sound.click(); show(ui.ending, false); };
 
 function toTitle() {
   sound.click();
-  if (state === 'pause') bankRun();
+  if (state === 'pause') { bankRun(); missionsEndRun(); }
+  daily = false;
   reset();
   state = 'title';
+  refreshTitle();
   sound.setDimension(0, false);
   sound.setMode('menu');
   show(ui.over, false); show(ui.pause, false); show(ui.hud, false); show(ui.title, true); show(ui.purse, true);
@@ -645,6 +851,7 @@ const rankUI = new RankUI({
   sound,
   getBest: () => best,
   getSkin: () => wallet.equipped,
+  getDailyBest: () => dailyBest(),
   onClose: () => { state = 'title'; show(ui.title, true); show(ui.purse, true); },
 });
 rankUI.sync();   // envoie un score resté en attente (hors connexion la dernière fois)
@@ -669,8 +876,61 @@ function pause(on) {
   else if (!on && state === 'pause') { state = 'play'; input.clear(); show(ui.pause, false); sound.unlock(); sound.pause(false); }
 }
 
-$('btn-play').onclick = startGame;
-$('btn-retry').onclick = startGame;
+$('btn-play').onclick = () => startGame();
+$('btn-retry').onclick = () => startGame();
+$('btn-daily').onclick = () => { if (state === 'title') startGame('daily'); };
+
+// ---------- Écran titre : missions, défi du jour ----------
+function refreshTitle() {
+  const box = $('missions');
+  if (best > 0 || progress.level > 0) {
+    box.innerHTML = `<p class="m-head"><b>任務 · Missions</b><span>Multiplicateur <b>×${progress.mult}</b></span></p>`
+      + missionList().map((m) => `<div class="m-row${m.done ? ' done' : ''}"><span>${missionText(m)}</span>`
+        + `<i><u style="transform:scaleX(${(m.have / m.n).toFixed(3)})"></u></i><small>${m.done ? '✓' : `${m.have} / ${m.n}`}</small></div>`).join('');
+    show(box, true); show($('help'), false);
+  } else { show(box, false); show($('help'), true); }
+  const db = dailyBest();
+  $('daily-best').textContent = db ? `Record du jour : ${db}` : 'Le même parcours pour tous';
+  $('legends-count').textContent = `${kitesFound()} / 7`;
+}
+refreshTitle();
+
+// ---------- Livre des légendes ----------
+function openLegends() {
+  if (state !== 'title') return;
+  sound.unlock(); sound.shopOpen();
+  state = 'legends';
+  show(ui.title, false); show(ui.purse, false);
+  const hex = (c) => `#${c.toString(16).padStart(6, '0')}`;
+  const kites = KITES.map((k, i) => progress.kites[i]
+    ? `<div class="kite-tile found" style="--c:${hex(k.color)}"><b>${k.jp}</b><span>${k.name.replace('Cerf-volant ', '')}</span></div>`
+    : `<div class="kite-tile"><b>?</b><span>Caché dans ${k.place}</span></div>`).join('')
+    + (progress.ending
+      ? '<div class="kite-tile found secret" style="--c:#b080ff"><b>嵐</b><span>Cœur de la Tempête : ouvert</span></div>'
+      : '<div class="kite-tile secret"><b>嵐</b><span>Monde secret : réunis les sept</span></div>');
+  const legends = LEGENDS.map((l, i) => i < progress.scrolls
+    ? `<article class="leg"><h4><small>${i + 1}</small>${l.title}</h4><p>${l.text}</p></article>`
+    : `<article class="leg lost"><h4><small>${i + 1}</small>Fragment perdu</h4><p>Un rouleau de légende t'attend quelque part sur la passerelle.</p></article>`).join('');
+  const lore = FOX_LORE.map((t, i) => (i < progress.lore ? `<li>${t}</li>` : '<li class="lost">Les kitsune de l\'orage gardent encore ce secret…</li>')).join('');
+  const guards = GUARDIANS.map((g, i) => `<li><b>${DIM_NAMES[i]}</b> · ${i === 7 && !progress.ending ? '???' : g}</li>`).join('');
+  $('legends-body').innerHTML = `
+    <h3>凧 Cerfs-volants sacrés <span>${kitesFound()} / 7</span></h3>
+    <div class="kite-grid">${kites}</div>
+    ${progress.ending ? '<button class="shop-btn" id="ending-again">Revoir la fin de l\'histoire</button>' : ''}
+    <h3>巻 La légende de Kõra <span>${progress.scrolls} / ${LEGENDS.length}</span></h3>${legends}
+    <h3>狐 Secrets des renards <span>${progress.lore} / ${FOX_LORE.length}</span></h3><ul class="lore">${lore}</ul>
+    <h3>守 Gardiens des mondes</h3><ul class="lore guards">${guards}</ul>`;
+  $('legends-body').scrollTop = 0;
+  const again = $('ending-again');
+  if (again) again.onclick = () => { sound.click(); showEnding(); };
+  show(ui.legends, true);
+}
+$('btn-legends').onclick = openLegends;
+$('legends-back').onclick = () => {
+  sound.click();
+  show(ui.legends, false);
+  state = 'title'; show(ui.title, true); show(ui.purse, true);
+};
 $('btn-menu').onclick = toTitle;
 $('btn-quit').onclick = toTitle;
 $('btn-pause').onclick = () => { sound.click(); pause(true); };
@@ -708,4 +968,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { guardians, pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

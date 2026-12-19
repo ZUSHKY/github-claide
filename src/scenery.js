@@ -182,8 +182,18 @@ THEMES.bamboo = {
   stone: 0x8a9088, stoneDark: 0x5a6058, fire: 0xffd08a, fireGlow: 0xffc070, chochin: 0xfff2dc, chochinGlow: 0xffe0a0, chochinPool: 0xffd890,
   pillar: 0x3a4a24, pillarBeam: 0x4a5a2c, moss: 0x3a5a34, tree: 'bamboo', island: 'bamboo', side: 'bamboo', sakura: 0,
 };
-// Thème de chaque dimension (0 : temples, 1 : nuages, 2 : océan, 3 : automne, 4 : marché, 5 : neige, 6 : bambous)
-export const DIM_THEME = ['temple', 'cloud', 'ocean', 'autumn', 'market', 'snow', 'bamboo'];
+// Dimension secrète (débloquée avec les 7 cerfs-volants sacrés) : le Cœur de la Tempête.
+// Laque violet nuit, or terni, lanternes aux flammes électriques.
+THEMES.tempest = {
+  ...THEMES.temple, floor: 'floorMarket', body: 0x221a30, edge: 0xb89a4a, beam: 0x0e0a16, rail: 0x4a2a6a, post: 0x120c1c, cap: 0xd8c070,
+  toriiMain: 0x5a2a8a, toriiTop: 0x120c1c, stone: 0x5a5470, stoneDark: 0x2a2640, fire: 0xd8c8ff,
+  fireGlow: 0x9a7aff, pool: 0x8a6aff, chochin: 0xc8b0ff, chochinGlow: 0xa080ff, chochinPool: 0x8060ff,
+  rope: 0xb89a4a, ropePost: 0x120c1c, pillar: 0x1a1426, pillarBeam: 0x2a2040, moss: 0x3a3450,
+  wall: 0x2a2236, band: 0x5a2a8a, roof: 0x120c1c, windowC: 0xc8b0ff, tree: 'none', island: 'temple', side: 'none', sakura: 0,
+};
+// Thème de chaque dimension (0 : temples, 1 : nuages, 2 : océan, 3 : automne, 4 : marché, 5 : neige, 6 : bambous,
+// 7 : Cœur de la Tempête, secret)
+export const DIM_THEME = ['temple', 'cloud', 'ocean', 'autumn', 'market', 'snow', 'bamboo', 'tempest'];
 
 // ---------- Éléments ----------
 // ---------- Formes sculptées (profils tournés, poutres cintrées) ----------
@@ -609,8 +619,9 @@ const MODES = {
   bubbles: { tints: [0xd8fbff, 0xb8f0ff, 0xffffff, 0xa8e8f8], size: 0.8, wind: 0.2, fall: 1.3, spin: 0, glow: true, round: true },
   fireflies: { tints: [0xffe08a, 0xfff0a0, 0xffc860, 0xe8ff90], size: 0.55, wind: 0.3, fall: 0, spin: 0, glow: true, round: true },
   embers: { tints: [0xffb060, 0xff8040, 0xffd080, 0xff6a3a], size: 0.5, wind: 0.6, fall: 0.5, spin: 0, glow: true, round: true },
+  sparks: { tints: [0xb8a0ff, 0x8fd8ff, 0xe0d0ff, 0x7a5aff], size: 0.5, wind: 2.4, fall: -0.2, spin: 0, glow: true, round: true },
 };
-export const DIM_PARTICLES = ['petals', 'petals', 'bubbles', 'leaves', 'embers', 'snow', 'fireflies'];
+export const DIM_PARTICLES = ['petals', 'petals', 'bubbles', 'leaves', 'embers', 'snow', 'fireflies', 'sparks'];
 
 export class Petals {
   constructor(scene, n = 140) {

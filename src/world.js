@@ -12,6 +12,12 @@ import {
   bambooFence, shojiDoor, komainu, overflowStall, flyingLanterns, icePatch, leafPile,
   Barrel, Lightning, FallingBamboo, FishSchool, LeafSwirl,
 } from './obstacles.js';
+import { SegmentPickups } from './pickups.js';
+import { seededRandom } from './progress.js';
+
+// Hasard « vrai » : utilisé pour ce qui dépend du joueur (cerfs-volants sacrés, rouleaux), même pendant
+// le défi du jour où le reste du parcours suit une graine commune.
+const realRandom = Math.random;
 
 export const SKY_RISE = 26;   // hauteur gagnée par l'escalier vers le monde des nuages
 
@@ -28,7 +34,7 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const shuffle = (arr) => arr.sort(() => Math.random() - 0.5);
 
 // Obstacle propre à chaque dimension (le monde des temples n'a que les obstacles communs).
-const SPECIAL = { cloud: 'lightning', ocean: 'fish', autumn: 'leaves', market: 'market', snow: 'ice', bamboo: 'fallbamboo' };
+const SPECIAL = { cloud: 'lightning', ocean: 'fish', autumn: 'leaves', market: 'market', snow: 'ice', bamboo: 'fallbamboo', tempest: 'lightning' };
 // Obstacles communs : [type, poids, difficulté à partir de laquelle il apparaît].
 // La difficulté monte lentement avec la distance (≈ 0,05 à 150 m, 0,1 à 330 m, 0,15 à 520 m).
 const COMMON = [
@@ -131,6 +137,7 @@ class Segment {
     this.holes = [];            // trous cachés sous les feuilles : { s0, s1, lane }
     this.actors = [];           // obstacles animés
     this.items = [];            // { s, lx, y, taken }
+    this.pickups = [];          // bonus, cerf-volant sacré, rouleau : { kind, s, lx, y, dim, taken }
     this.gaps = [];             // [s0, s1]
     this.group = new THREE.Group();
     this.group.position.copy(start);
@@ -179,6 +186,36 @@ class Segment {
       const l = pick(LANES);
       for (let i = 0; i < 5; i++) this._spool(stop - 6 + i * 1.8, l, 0.9);
     }
+    // Bonus : environ un tous les 250 m (le tirage suit la graine du défi du jour).
+    if (!first && Math.random() < 0.27) {
+      const r = Math.random(), kind = r < 0.4 ? 'fan' : r < 0.75 ? 'omamori' : 'kite';
+      const at = this._freeSpot(Math.random);
+      if (at) this.pickups.push({ kind, s: at.s, lx: LANES[at.lane], y: 0.95, taken: false });
+    }
+    // Cerf-volant sacré (caché en hauteur : il faut sauter pour l'attraper) et rouleau de légende.
+    const ex = this.spec.extra || {};
+    if (ex.sacred != null) {
+      const at = this._freeSpot(realRandom);
+      if (at) this.pickups.push({ kind: 'sacred', dim: ex.sacred, s: at.s, lx: LANES[at.lane], y: 2.35, taken: false });
+    }
+    if (ex.scroll) {
+      const at = this._freeSpot(realRandom);
+      if (at) this.pickups.push({ kind: 'scroll', s: at.s, lx: LANES[at.lane], y: 0.95, taken: false });
+    }
+  }
+
+  // Un endroit libre pour un objet : loin des obstacles, des trous et des autres objets.
+  _freeSpot(rnd) {
+    const stop = this.len - 14;
+    for (let tries = 0; tries < 30; tries++) {
+      const s = 20 + rnd() * Math.max(1, stop - 20), lane = Math.floor(rnd() * 3);
+      if (this._inGap(s, 2.5)) continue;
+      if (this.obstacles.some((o) => Math.abs(o.s - s) < o.half + 3)) continue;
+      if (this.pickups.some((q) => Math.abs(q.s - s) < 6)) continue;
+      if (this.items.some((it) => Math.abs(it.s - s) < 1.6 && Math.abs(it.lx - LANES[lane]) < 0.5)) continue;
+      return { s, lane };
+    }
+    return null;
   }
 
   // Place un obstacle (ou un petit groupe) à la distance s ; renvoie la distance atteinte.
@@ -410,6 +447,7 @@ class Segment {
     b.far = false;
     this._finish(b);
     if (this.items.length) this.coins = new Coins(this.group, this.items);
+    if (this.pickups.length) this.pickupView = new SegmentPickups(this.group, this.pickups);
     // Obstacles animés
     for (const o of this.obstacles) {
       if (o.actor === 'barrel') this.actors.push(new Barrel(this.group, o));
@@ -582,7 +620,18 @@ export class Track {
 
   // startDist : distance au départ.
   // schedule : changements de dimension prévus [{ at, dim, kind: 'stairs' | 'portal' }], triés.
-  reset(diff = 0, startDist = 0, schedule = []) {
+  // extras : { kites: [7 booléens déjà trouvés], scrolls: nombre de rouleaux encore à trouver }
+  // rng : générateur à graine (défi du jour) ou null.
+  reset(diff = 0, startDist = 0, schedule = [], extras = {}, rng = null) {
+    // Défi du jour : chaque segment a sa propre graine (tirée de la graine du jour) : ce qui ne dépend que du joueur
+    // (cerf-volant sacré, rouleau) ne décale jamais le tirage des segments suivants.
+    this.rng = rng;
+    this.seedBase = rng ? Math.floor(rng() * 1e9) : 0;
+    this.buildCount = 0;
+    this.kitesFound = extras.kites || [];
+    this.scrollsLeft = extras.scrolls || 0;
+    this.kitePlaced = {};
+    this.dimSegs = 0;
     this.segs.forEach((s) => s.dispose());
     this.segs = [];
     this.history = [];
@@ -628,13 +677,36 @@ export class Track {
     this.cum += len;
     const end = start.clone().addScaledVector(DIRS[dir], len);
     if (kind === 'stairs') end.y += SKY_RISE;
-    return (this.tail = { start, end, dir, len, turn, kind, theme, from, to, first, at });
+    // Cerf-volant sacré de la dimension (s'il n'a pas encore été trouvé) : caché dans le 2e, 3e ou 4e segment.
+    const extra = {};
+    if (kind !== 'normal') this.dimSegs = 0;
+    else if (!first) {
+      this.dimSegs++;
+      const d = this.dim;
+      if (d < 7 && this.kitesFound[d] === false && !this.kitePlaced[d] && this.dimSegs >= 2 && (realRandom() < 0.45 || this.dimSegs >= 4)) {
+        this.kitePlaced[d] = true; extra.sacred = d;
+      } else if (this.scrollsLeft > 0 && at > 300 && realRandom() < 0.05) {
+        this.scrollsLeft--; extra.scroll = true;   // un rouleau de légende de temps en temps
+      }
+    }
+    return (this.tail = { start, end, dir, len, turn, kind, theme, from, to, first, at, extra });
   }
 
   _build(diff) {
+    // Défi du jour : tout le hasard de la construction suit la graine commune.
+    if (!this.rng) return this._build1(diff);
+    const saved = Math.random;
+    Math.random = seededRandom(`${this.seedBase}:${this.buildCount++}`);
+    try { return this._build1(diff); } finally { Math.random = saved; }
+  }
+
+  _build1(diff) {
     while (this.plan.length < 5) this.plan.push(this._spec(this.tail));
     const spec = this.plan.shift();
     this.plan.push(this._spec(this.tail));
+    // Défi du jour : la difficulté dépend de la position du segment (et non du moment où il est construit),
+    // pour que tout le monde ait exactement le même parcours.
+    if (this.rng) diff = 1 - Math.exp(-Math.max(0, spec.at) / 1800);
     const corridors = [...this.segs.slice(-3).map((s) => s.spec), spec, ...this.plan];
     const clear = (p, r) => !corridors.some((c) => nearCorridor(c, p, r));
     const seg = new Segment(spec, diff, clear);
