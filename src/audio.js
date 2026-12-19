@@ -54,6 +54,7 @@ export const DIM_MUSIC = [
   { scale: 'yo', root: 53, tempo: 1.08, melody: 'shamisen', shami: 1.4, shaku: 0.3, chime: 0.2, drums: 1.2, wood: 1.6, verb: 0.35, lp: 9000 },
   { scale: 'kumoi', root: 51, tempo: 0.92, melody: 'shaku', shami: 0.4, shaku: 1, chime: 0.9, drums: 0.7, wood: 0.3, verb: 0.6, lp: 7000 },
   { scale: 'in', root: 49, tempo: 0.95, melody: 'shaku', shami: 0.7, shaku: 1, chime: 0.1, drums: 0.9, wood: 1.3, verb: 0.45, lp: 6000 },
+  { scale: 'in', root: 47, tempo: 1.1, melody: 'koto', shami: 1.2, shaku: 0.6, chime: 0.4, drums: 1.4, wood: 0.8, verb: 0.55, lp: 7000 },   // 7 : Cœur de la Tempête
 ];
 
 // Basse sur 8 mesures (degrés de la gamme) et rythmes de mélodie (positions en doubles croches).
@@ -637,6 +638,43 @@ export class Sound {
     this._note('koto', this._deg(2, DIM_MUSIC[0], 50), { t, vol: 0.4, max: 2 });
     this._note('koto', this._deg(1, DIM_MUSIC[0], 50), { t: t + 0.14, vol: 0.4, max: 2 });
   }
+
+  // ---------- Bonus, trouvailles, missions ----------
+  // Bonus ramassé : petit glissando et carillon.
+  powerUp() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('koto-gliss-up', { vol: 0.45, rate: 1.3, verb: 0.3, max: 2 });
+    [0, 4, 7].forEach((d, i) => this._note('chime', this._deg(12 + d, this.cfg, this.cfg.root), { t: t + 0.05 + i * 0.06, vol: 0.28, verb: 0.4, max: 6 }));
+  }
+  // L'omamori encaisse un choc.
+  shieldBreak() {
+    this._play('hit-wood2', { vol: 0.5, rate: 1.3, max: 2 });
+    this._play('chime-c6', { vol: 0.35, rate: 0.8, verb: 0.6, max: 2 });
+  }
+  // Envol en cerf-volant : souffle qui monte.
+  fly() {
+    this._play('woosh5', { vol: 0.6, rate: 0.7, max: 2 });
+    this._play('koto-gliss-up', { vol: 0.35, rate: 0.9, verb: 0.5, max: 1 });
+  }
+  // Fin d'un bonus.
+  powerEnd() { this._play('woosh2', { vol: 0.35, rate: 1.4, max: 2 }); }
+  // Cerf-volant sacré retrouvé.
+  sacred() { this.legendary(); }
+  // Rouleau de légende.
+  scroll() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('cloth4', { vol: 0.5, max: 2 });
+    [0, 2, 4, 7].forEach((d, i) => this._note('shaku', this._deg(7 + d, this.cfg, this.cfg.root), { t: t + 0.1 + i * 0.12, vol: 0.3, verb: 0.6, max: 4 }));
+  }
+  // Mission accomplie / multiplicateur qui monte.
+  mission(big = false) {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('taiko-shime', { vol: 0.6, max: 2 });
+    [0, 4, 7, 12].forEach((d, i) => this._note('chime', this._deg(10 + d, this.cfg, this.cfg.root), { t: t + 0.08 + i * 0.07, vol: 0.28, verb: 0.4, max: 6 }));
+    if (big) this._play('taiko-o-ff', { t: t + 0.4, vol: 0.8, rate: 0.85, max: 2 });
+  }
+  // Un gardien salue Kõra : gong lointain.
+  guardian() { this._play('gong', { vol: 0.3, rate: 0.75, verb: 0.9, max: 1 }); }
 
   click() {
     this._play('wood-hi', { vol: 0.55, vary: 60, max: 3 });

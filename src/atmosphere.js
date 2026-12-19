@@ -139,6 +139,18 @@ const BAMBOO = cycle({ // Bambouseraie au clair de lune : grande lune bleue
   mLit: 0x1e4656, mShade: 0x0a1828, mSnow: 0x6a90a8, cLit: 0x2a5464, cShade: 0x0c1e2e, glow: 2.3, night: 1,
 });
 
+const TEMPEST = cycle({ // Cœur de la Tempête : ciel d'orage violet, éclairs lointains
+  top: 0x1a1030, mid: 0x3a2a5a, horizon: 0x7a5a9a, fog: 0x3a2a52,
+  sun: 0xd8c8ff, sunGlow: 0x9a7aff, streak: 0x6a5aa0, sunSize: 0.9975, sunElev: 0.3,
+  light: 0xb8a8ff, lightI: 1.2, hemiSky: 0x6a5a9a, hemiGround: 0x1a1426, hemiI: 1.2,
+  mLit: 0x5a4a8a, mShade: 0x1a1430, mSnow: 0xb8b0e0, cLit: 0x6a5a8a, cShade: 0x241a3a, glow: 2.4, night: 0.7,
+}, {
+  top: 0x0a0618, mid: 0x1e1438, horizon: 0x4a3a70, fog: 0x241a3a,
+  sun: 0xe8e0ff, sunGlow: 0x8060ff, streak: 0x3a2a60, sunSize: 0.9985, sunElev: 0.4,
+  light: 0x9a8ae0, lightI: 0.85, hemiSky: 0x4a3a7a, hemiGround: 0x0e0a18, hemiI: 1.0,
+  mLit: 0x3a2e60, mShade: 0x0e0a1e, mSnow: 0x8a80c0, cLit: 0x4a3e6a, cShade: 0x16102a, glow: 2.8, night: 1,
+});
+
 // Réglages propres à chaque dimension, communs à toute la journée :
 // brouillard, ligne de neige des montagnes, aurore, effet sous-marin, arc-en-ciel,
 // hauteur de la mer (par rapport à la passerelle) et des montagnes, étalonnage, décor lointain.
@@ -150,6 +162,7 @@ const EXTRA = [
   { fogNear: 30, fogFar: 210, snowLine: 999, aurora: 0, under: 0, rainbow: 0, seaOff: -40, hOff: 0, sat: 1.15, tintR: 0.03, tintB: 0, cumulus: 0, kites: 0 },
   { fogNear: 30, fogFar: 200, snowLine: -90, aurora: 1, under: 0, rainbow: 0, seaOff: -22, hOff: 0, sat: 0.96, tintR: -0.02, tintB: 0.04, cumulus: 1, kites: 0.6 },
   { fogNear: 25, fogFar: 190, snowLine: 999, aurora: 0, under: 0, rainbow: 0, seaOff: -30, hOff: 0, sat: 1.0, tintR: -0.02, tintB: 0.02, cumulus: 0, kites: 0 },
+  { fogNear: 30, fogFar: 210, snowLine: 40, aurora: 0.6, under: 0, rainbow: 0, seaOff: -38, hOff: 0, sat: 1.08, tintR: 0.01, tintB: 0.05, cumulus: 1, kites: 0 },
 ];
 
 // Les valeurs écrites en hexadécimal sont des couleurs ; les autres (intensités, tailles…) des nombres.
@@ -163,7 +176,7 @@ function parse(k) {
 }
 
 // Palettes de chaque dimension (0 : temples, 1 : nuages, 2 : océan, 3 : automne, 4 : marché, 5 : neige, 6 : bambous)
-const DIM_KEYS = [KEYS, CLOUD_KEYS, OCEAN, AUTUMN, MARKET, SNOW, BAMBOO];
+const DIM_KEYS = [KEYS, CLOUD_KEYS, OCEAN, AUTUMN, MARKET, SNOW, BAMBOO, TEMPEST];
 
 const PHASE_M = 650;   // mètres par phase de la journée
 

@@ -29,5 +29,27 @@ service cloud.firestore {
         && request.resource.data.skin is string && request.resource.data.skin.size() < 20;
       allow delete: if false;
     }
+    // Défi du jour : une fiche par joueur et par jour (identifiant « AAAA-MM-JJ_uid »), le score ne peut que monter
+    match /daily/{id} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && id == request.resource.data.date + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['date', 'uid', 'name', 'score', 'skin', 'updated'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.name == get(/databases/$(db)/documents/players/$(request.auth.uid)).data.name
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0 && request.resource.data.score < 1000000
+        && request.resource.data.skin is string && request.resource.data.skin.size() < 20;
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['date', 'uid', 'name', 'score', 'skin', 'updated'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.score is int
+        && request.resource.data.score >= resource.data.score && request.resource.data.score < 1000000
+        && request.resource.data.skin is string && request.resource.data.skin.size() < 20;
+      allow delete: if false;
+    }
   }
 }

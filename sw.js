@@ -1,6 +1,6 @@
 // Service worker : met le jeu en cache pour qu'il fonctionne hors ligne.
 // Changez VERSION à chaque mise à jour pour forcer le rafraîchissement chez les joueurs.
-const VERSION = 'kora-v22';
+const VERSION = 'kora-v23';
 const FILES = [
   './',
   'index.html',
@@ -27,6 +27,10 @@ const FILES = [
   'src/config.js',
   'src/leaderboard.js',
   'src/rankui.js',
+  'src/story.js',
+  'src/progress.js',
+  'src/pickups.js',
+  'src/guardians.js',
   'vendor/three.module.min.js',
   'vendor/extras.module.min.js',
   'assets/logo.webp',

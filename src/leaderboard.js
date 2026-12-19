@@ -159,6 +159,50 @@ class Leaderboard {
     } catch { return null; }
   }
 
+  // ---------- Défi du jour ----------
+  // Une fiche par joueur et par jour (daily/AAAA-MM-JJ_uid) ; le score du jour ne peut que monter.
+  async submitDaily(date, score, skin) {
+    if (!this.enabled || !this.hasName) return false;
+    score = Math.floor(score);
+    this.s.daily = this.s.daily?.date === date ? this.s.daily : { date, sent: -1 };
+    if (score <= this.s.daily.sent) return true;
+    try {
+      const token = await this._token();
+      const r = await this._fetch(`${DB}/daily/${date}_${this.s.uid}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ fields: {
+          date: { stringValue: date }, uid: { stringValue: this.s.uid }, name: { stringValue: this.s.name },
+          score: { integerValue: String(score) }, skin: { stringValue: skin }, updated: { timestampValue: new Date().toISOString() },
+        } }),
+      });
+      if (!r.ok) return false;
+      this.s.daily.sent = score; this._save();
+      return true;
+    } catch { return false; }
+  }
+
+  // Classement du jour (meilleurs scores d'abord). null hors connexion ; 'off' si les règles ne sont pas encore publiées.
+  async fetchDaily(date) {
+    if (!this.enabled) return null;
+    try {
+      const r = await this._fetch(`${DB}:runQuery`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ structuredQuery: {
+          from: [{ collectionId: 'daily' }],
+          where: { fieldFilter: { field: { fieldPath: 'date' }, op: 'EQUAL', value: { stringValue: date } } },
+          limit: 300,
+        } }),
+      });
+      if (r.status === 403) return 'off';
+      if (!r.ok) return null;
+      const rows = await r.json();
+      return rows.filter((x) => x.document).map((x) => {
+        const f = x.document.fields;
+        return { uid: f.uid?.stringValue || '', name: f.name?.stringValue || '?', best: +(f.score?.integerValue || 0), skin: f.skin?.stringValue || 'kora' };
+      }).sort((a, b) => b.best - a.best);
+    } catch { return null; }
+  }
+
   // Rang du joueur dans la dernière liste lue : { rank, total } ou null.
   myRank(list = this.list) {
     if (!list || !this.s.uid) return null;

@@ -605,3 +605,6 @@ export class Dragon {
 
   hide() { this.active = false; this.group.visible = false; }
 }
+
+// Outils de sculpture partagés (objets à ramasser, gardiens des dimensions).
+export { paint, mix, M, along, part, merge, taper, flat, mirrorX, bend, BALL, BALL_LO };

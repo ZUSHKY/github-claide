@@ -81,6 +81,33 @@ Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance ti
 nuages compris, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
+Une **huitième dimension secrète**, le **Cœur de la Tempête** (ciel violet et or, éclairs, gardée par la Grande Tempête),
+rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
+
+### L'histoire : cerfs-volants sacrés, légendes et renards
+
+- **Sept cerfs-volants sacrés**, un caché dans chaque dimension, flottent en hauteur dans une colonne de lumière :
+  il faut sauter pour les attraper. Une fois les sept réunis, une scène de fin raconte la suite de l'histoire et
+  ouvre le Cœur de la Tempête.
+- **Rouleaux de légende** : rares, posés sur la passerelle. Chacun révèle un des 12 fragments de la légende de Kõra.
+- **Livre des légendes** (bouton *Légendes* du menu) : les cerfs-volants trouvés, les fragments de la légende,
+  les secrets des renards et les gardiens des mondes.
+- **Les renards** : chaque fois que les kitsune rattrapent Kõra, l'écran de fin révèle un de leurs 8 secrets
+  (pourquoi ils le poursuivent).
+- **Gardiens** : un grand esprit veille au loin sur chaque dimension (renard blanc, tengu, tortue-île, cerf d'automne,
+  lanterne, chouette des neiges, lièvre de la lune, Grande Tempête). Il s'élève des nuages à l'arrivée de Kõra et le salue.
+
+### Bonus, missions, défi du jour
+
+- **Bonus** à ramasser (environ un tous les 250 m) :
+  **éventail** 扇 (attire les pièces pendant 10 s), **omamori** 守 (protège d'un choc, même fatal),
+  **envol** 凧 (Kõra s'envole 6 s accroché à un cerf-volant, au-dessus des obstacles et des trous, et prend les virages tout seul).
+- **Missions** : trois à la fois (par exemple « Ramasse 60 pièces en une partie », « Saute 8 barrières de bambou »,
+  « Traverse 3 dimensions en une partie »). Les trois réussies, le **multiplicateur de score** monte de 1 (jusqu'à ×30)
+  et une nouvelle série, plus difficile, commence. Le score vaut (mètres + 10 par pièce) × multiplicateur.
+- **Défi du jour** (bouton au menu) : le même parcours pour tout le monde pendant une journée (dimensions, obstacles et
+  bonus tirés avec une graine commune), avec son record du jour et son propre onglet dans le classement.
+
 ### Boutique de masques
 
 Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, payés avec les pièces ramassées en course
@@ -108,6 +135,7 @@ Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, p
 Ensuite, le meilleur score de chacun est envoyé automatiquement après chaque partie, avec le masque porté.
 
 - Bouton **Classement** au menu : tous les joueurs, du meilleur score au plus petit, avec leur masque ; ta ligne est mise en évidence.
+- Onglet **Défi du jour** : le classement du jour (une fiche par joueur et par jour, dans la collection `daily`).
 - En fin de partie, le parchemin indique ton rang (« 3ᵉ sur 12 »).
 - Hors connexion, on joue normalement : le score part dès le retour du réseau.
 - Le nom est lié au téléphone (navigateur) : effacer les données du site fait perdre le nom.
@@ -118,6 +146,7 @@ appelées directement depuis le jeu. Pour l'activer :
    et créer une base **Firestore** en mode production.
 2. Coller le contenu de [`firestore.rules`](firestore.rules) dans l'onglet « Règles » de Firestore et publier.
    Ces règles empêchent de prendre un nom déjà pris, de modifier la fiche d'un autre joueur ou de faire baisser un score.
+   (À refaire quand le fichier change : le défi du jour a ajouté la règle `daily`.)
 3. Renseigner `apiKey` et `projectId` dans [`src/config.js`](src/config.js) (ces valeurs ne sont pas secrètes).
 
 Tant que `src/config.js` est vide, le jeu fonctionne sans classement. Pour tester avec les émulateurs Firebase :
@@ -183,6 +212,10 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
+| `src/story.js` | Textes de l'histoire : cerfs-volants sacrés, légende, secrets des renards, gardiens, fin |
+| `src/progress.js` | Progression sauvegardée : cerfs-volants, rouleaux, missions et multiplicateur, défi du jour (graine) |
+| `src/pickups.js` | Bonus (éventail, omamori, envol), cerfs-volants sacrés et rouleaux sculptés en 3D, effets sur Kõra |
+| `src/guardians.js` | Les huit gardiens des dimensions, sculptés en 3D, qui saluent Kõra |
 | `src/fauna.js` | Hirondelles, grues, carpes koï et dragon, sculptés en 3D |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
 | `src/audio.js` | Moteur audio : musique du menu composée en direct, morceau des parties en boucle, bruitages (Web Audio) |
@@ -196,7 +229,7 @@ ombres et post-traitement compris), et la qualité baisse toute seule si le tél
 
 Astuce de test : `index.html?depart=1500` démarre la course comme si on avait déjà parcouru 1500 m (plus rapide, plus d'obstacles,
 dans la dimension où l'on serait à ce moment-là).
-`?dim=3` démarre directement dans une dimension (0 à 6, dans l'ordre de la liste ci-dessus), et `?essai=1`
+`?dim=3` démarre directement dans une dimension (0 à 6 dans l'ordre de la liste ci-dessus, 7 pour le Cœur de la Tempête), et `?essai=1`
 change de dimension tous les 150 m environ pour les parcourir rapidement.
 
 Scène d'ouverture : à chaque partie (Jouer ou Rejouer), les kitsune sortent de la tempête dans le dos de Kõra ;

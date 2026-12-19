@@ -28,12 +28,16 @@
   <div id="storm-vignette"></div>
   <div id="intro-alert" class="hidden" aria-hidden="true">!</div>
   <div id="veil"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
   <button id="btn-sound" class="icon-btn" aria-label="Son"><svg class="on" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
 
   <!-- Pendant la partie -->
   <div id="hud" class="hidden">
     <div class="hud-score"><span id="hud-dist">0</span><small>m</small></div>
     <div class="hud-threads"><img class="coin-ico" src="assets/ui-coin.webp" alt=""><span id="hud-threads">0</span></div>
+    <div id="hud-mult" class="hud-mult hidden">×1</div>
+    <div class="hud-daily">今日 · Défi du jour</div>
+    <div id="hud-power" class="hud-power"></div>
     <button id="btn-pause" class="icon-btn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
   </div>
 
@@ -46,9 +50,14 @@
       <button id="btn-shop" aria-label="Boutique"></button>
       <button id="btn-rank" class="hidden" aria-label="Classement"></button>
     </div>
+    <div class="title-row2">
+      <button id="btn-daily" class="pill"><b>今日</b><span>Défi du jour<small id="daily-best"></small></span></button>
+      <button id="btn-legends" class="pill"><b>巻</b><span>Légendes<small id="legends-count"></small></span></button>
+    </div>
     <p id="load-label" class="loading">Chargement…</p>
-    <p id="version" class="version">version 22</p>
-    <ul class="help">
+    <p id="version" class="version">version 23</p>
+    <div id="missions" class="missions hidden"></div>
+    <ul id="help" class="help">
       <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
       <li>Glisse <b>vers le haut</b> : sauter · <b>vers le bas</b> : passer sous les cordes</li>
     </ul>
@@ -126,10 +135,39 @@
     </header>
     <section class="rank-sheet">
       <div class="bamboo"></div>
+      <nav class="shop-filters rank-tabs" id="rank-tabs">
+        <button data-t="friends" class="on">Amis</button>
+        <button data-t="daily">Défi du jour</button>
+      </nav>
       <p class="rank-sub" id="rank-sub">Meilleur score de chaque esprit</p>
       <ol class="rank-list" id="rank-list"></ol>
       <div class="rank-me" id="rank-me"></div>
     </section>
+  </div>
+
+  <!-- Livre des légendes -->
+  <div id="screen-legends" class="hidden">
+    <header class="legends-top">
+      <button id="legends-back" class="icon-btn" aria-label="Retour au menu"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2><small>伝説の書</small>Livre des légendes</h2>
+    </header>
+    <section class="legends-sheet">
+      <div class="bamboo"></div>
+      <div id="legends-body" class="legends-body"></div>
+    </section>
+  </div>
+
+  <!-- Fin de l'histoire : les sept cerfs-volants réunis -->
+  <div id="screen-ending" class="hidden">
+    <div class="rays"></div>
+    <div class="ending-card">
+      <div id="ending-kites" class="ending-kites"></div>
+      <p id="ending-kicker" class="unlock-kicker"></p>
+      <h2 id="ending-title"></h2>
+      <div id="ending-text" class="ending-text"></div>
+      <p id="ending-unlock" class="ending-unlock"></p>
+      <button id="ending-ok" class="shop-btn">Continuer</button>
+    </div>
   </div>
 
   <!-- Pause -->
@@ -153,6 +191,7 @@
       <button id="btn-retry" class="s-hit s-retry" aria-label="Rejouer"></button>
       <button id="btn-menu" class="s-hit s-menu" aria-label="Menu"></button>
     </div>
+    <p id="over-lore" class="over-lore hidden"></p>
   </div>
 
   <script type="module" src="src/main.js"></script>
