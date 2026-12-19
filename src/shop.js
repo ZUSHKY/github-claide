@@ -14,12 +14,18 @@ export class Shop {
     this.el = $('screen-shop');
     this.grid = $('shop-grid');
     this.btn = $('shop-buy');
-    this.filter = 'all';
+    this.cat = 'mask';     // rayon : 'mask' (masques) ou 'trail' (traînées)
+    this.filter = 'all';   // rareté affichée dans le rayon
     this.selected = wallet.equipped;
     this.confirmTimer = 0;
     this.spinFrom = 0;   // instant où l'aperçu a commencé à tourner (de face)
 
     $('shop-back').onclick = () => { this.sound.click(); this.close(); };
+    $('shop-cats').onclick = (e) => {
+      const b = e.target.closest('button'); if (!b || b.dataset.c === this.cat) return;
+      this.sound.click();
+      this.setCat(b.dataset.c);
+    };
     $('shop-filters').onclick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
       this.sound.click();
@@ -40,11 +46,9 @@ export class Shop {
 
   open() {
     this.sound.shopOpen();
-    this.selected = wallet.equipped;
     document.body.classList.add('shop-open');
     this.el.classList.remove('hidden');
-    this.renderGrid();
-    this.renderInfo();
+    this.setCat('mask');
     this.grid.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -66,10 +70,31 @@ export class Shop {
     if (fx === 'spend') p.classList.add('spend');
   }
 
+  // Change de rayon : on revient à « Tous » et on sélectionne l'objet porté de ce rayon.
+  setCat(cat) {
+    this.cat = cat; this.filter = 'all';
+    this.cancelConfirm();
+    for (const x of $('shop-cats').children) x.classList.toggle('on', x.dataset.c === cat);
+    // Seules les raretés présentes dans ce rayon sont proposées.
+    const items = this.items();
+    for (const x of $('shop-filters').children) {
+      const f = x.dataset.f;
+      x.classList.toggle('on', f === 'all');
+      x.classList.toggle('hidden', f !== 'all' && !items.some((s) => this.matches(s, f)));
+    }
+    this.selected = cat === 'trail' ? wallet.trail : wallet.equipped;
+    this.renderGrid();
+    this.renderInfo();
+    this.grid.scrollTop = 0;
+  }
+
+  items() { return this.cat === 'trail' ? TRAILS : SKINS; }
+  matches(s, f) { return f === 'all' || s.rarity === f || (f === 'common' && s.rarity === 'origin'); }
+
   // still : met à jour les cartes sans rejouer leur animation d'entrée.
   renderGrid(still = false) {
     this.grid.classList.toggle('still', still);
-    const list = [...SKINS, ...TRAILS].filter((s) => this.filter === 'all' || s.rarity === this.filter || (this.filter === 'common' && s.rarity === 'origin'));
+    const list = this.items().filter((s) => this.matches(s, this.filter));
     this.grid.innerHTML = list.map((s, i) => {
       const own = wallet.owned.has(s.id), eq = this.isEquipped(s);
       const price = own ? `<span class="pr own">${eq ? 'Équipé' : 'Possédé'}</span>`
@@ -156,7 +181,7 @@ export class Shop {
     wallet.equip(s.id);   // un masque (ou une traînée) tout juste acheté est porté aussitôt
     this.updatePurse('spend');
     this.renderGrid(true); this.renderButton();
-    if (s.rarity === 'legendary') this.showUnlock(s);
+    if (s.rarity === 'legendary' && !s.trail) this.showUnlock(s);
     else {
       this.sound.buy();
       const st = $('stamp'); st.classList.remove('go'); void st.offsetWidth; st.classList.add('go');

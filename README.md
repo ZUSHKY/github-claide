@@ -116,8 +116,10 @@ rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
 
 ### Boutique de masques et de traînées
 
-Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, payés avec les pièces ramassées en course
-(jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer le masque choisi.
+Depuis le menu, le bouton **Boutique** ouvre un magasin pour Kõra, payé avec les pièces ramassées en course
+(jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer l'objet choisi.
+La boutique a deux parties, **Masques** (面) et **Traînées** (風) ; dans chacune, des filtres trient par rareté
+(Tous, Communs, Rares, Légendaires, et Bonus pour les masques).
 
 | Rareté | Masques (prix en pièces) |
 |---|---|
@@ -132,8 +134,8 @@ Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, p
 - Changer de masque parmi ceux que l'on possède est gratuit. Le masque porté se voit au menu, dans la boutique et en course.
 - Les masques légendaires ont leurs effets en course aussi : aura violette et plumes (Yatagarasu), aura glaciale et
   cristaux (Byakko), fissures incandescentes et braises (Kagutsuchi). Leur achat déclenche une animation spéciale.
-- **Traînées** (onglet *Traînées*) : pétales de sakura 800, lucioles 1 200, flammes 1 800. Elles suivent Kõra en course
-  et tournent autour de lui au menu ; « Sans traînée » est gratuit.
+- **Traînées** (partie *Traînées*) : « Sans traînée » (origine, gratuit), pétales de sakura 800 (commun),
+  lucioles 1 200 (rare), flammes 1 800 (légendaire). Elles suivent Kõra en course et tournent autour de lui au menu.
 - Purement cosmétique : aucun avantage de jeu. La bourse, les masques achetés et le masque porté sont sauvegardés
   sur le téléphone (ils restent après fermeture du jeu).
 

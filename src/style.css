@@ -644,14 +644,12 @@ button { font-family: inherit; cursor: pointer; }
 .ending-unlock { margin: 6px 0 16px; font-family: var(--serif); font-weight: 800; font-size: 15px; color: #d8b8ff; animation: fade-in .8s 2.4s ease both; }
 
 /* ---------- Traînées (boutique) ---------- */
-.skin-card.r-trail { --frame: linear-gradient(145deg, #c9b6ff, #6a4ab8 40%, #b39cf0 65%, #43307a); }
 .skin-card .trail-thumb b {
   position: relative; width: 62%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%;
   font-family: var(--serif); font-size: 26px; color: #fff;
   background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--c);
   box-shadow: 0 0 16px var(--c), inset 0 -4px 8px rgba(0,0,0,.2); text-shadow: 0 1px 3px rgba(0,0,0,.45);
 }
-.rarity-tag.r-trail { color: #fff; background: linear-gradient(180deg, #8f6ad8, #4a2f8a); }
 
 /* ---------- Paliers : pluie de pétales ---------- */
 .petal-rain { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
@@ -686,3 +684,16 @@ button { font-family: inherit; cursor: pointer; }
 .revive-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fbf4e6; }
 .revive-ring span { position: relative; }
 #revive-no { margin-top: 8px; padding: 6px 12px; border: 0; background: none; font-size: 14px; color: rgba(59,36,20,.65); text-decoration: underline; }
+
+/* Rayons de la boutique : Masques / Traînées */
+.shop-cats { flex: none; display: flex; gap: 6px; padding: 2px 12px 8px; justify-content: center; }
+.shop-cats button {
+  flex: 1 1 0; max-width: 200px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 10px; border-radius: 14px; border: 2px solid rgba(120,80,40,.35);
+  font-family: var(--serif); font-weight: 800; font-size: 16px; color: #4a3020;
+  background: linear-gradient(180deg, #fffaf0, #e9d9b8); box-shadow: 0 2px 6px rgba(60,30,10,.2);
+  transition: transform .15s, background .2s, color .2s;
+}
+.shop-cats button b { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-size: 14px; color: #3b2414; background: linear-gradient(180deg, #ffe7a6, #d9a441); }
+.shop-cats button:active { transform: scale(.96); }
+.shop-cats button.on { color: #fff3dc; border-color: #e2b55a; background: linear-gradient(180deg, #4a2a1a, #2b1810); box-shadow: 0 4px 10px rgba(40,16,6,.45), inset 0 1px 0 rgba(255,255,255,.2); }
