@@ -105,7 +105,7 @@ kora.setSkin(skinById(wallet.equipped));
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
 const powerFx = new PowerFx(scene);
-const trail = new Trail(scene);
+const trail = new Trail(scene, camera, () => view.tier);
 trail.set(wallet.trail);
 const sparkles = new Sparkles(scene);
 scene.add(camera);
@@ -716,7 +716,10 @@ function updateWorld(dt, time) {
   dragon.update(dt, time);
   powerFx.update(time, kora.root.position, koraYaw, state === 'play' || state === 'pause' ? { fan: pw.fan, shield: pw.shield, fly: pw.fly } : {});
   if (state === 'play') updatePowerHud();
-  trail.update(dt, time, kora.root.position, koraYaw, state === 'play' || state === 'intro' ? speed * runIn : 0);
+  // Traînée : suit Kõra en course, tourne autour de lui dans les menus, se fige en pause, s'efface à la chute.
+  const trailMode = state === 'play' || state === 'intro' ? 'run' : state === 'pause' ? 'frozen'
+    : state === 'dying' || state === 'revive' || state === 'over' ? 'stop' : 'idle';
+  trail.update(dt, time, kora.root.position, koraYaw, trailMode === 'run' ? speed * runIn : 0, trailMode);
   sparkles.update(dt);
   streaks.update(dt, state === 'play' ? speed : 0, state === 'play' ? 0.25 + 0.75 * Math.min(1, Math.max(0, (speed - 13) / 9)) : 0, atmosphere.palette.streak);
 
@@ -1042,4 +1045,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { trail, pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

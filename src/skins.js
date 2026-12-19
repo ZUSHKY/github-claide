@@ -36,11 +36,25 @@ export const SKINS = [
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
 // Traînées qui suivent Kõra en course (et dans la boutique). Purement cosmétiques elles aussi.
+// k : idéogramme de la vignette ; c1 / c2 : couleurs de la vignette animée. Les effets 3D sont dans trails.js.
+const T = (id, name, jp, rarity, price, c1, c2, desc, k = jp) => ({ id, trail: true, name, jp, k, rarity, price, c1, c2, desc });
 export const TRAILS = [
-  { id: 'notrail', trail: true, name: 'Sans traînée', jp: '無', rarity: 'origin', price: 0, color: '#c8c0b4', desc: 'Le vent seul, sans rien derrière lui.' },
-  { id: 'sakura', trail: true, name: 'Pétales de sakura', jp: '花', rarity: 'common', price: 800, color: '#f4a3c0', desc: 'Une pluie de pétales roses dans son sillage.' },
-  { id: 'hotarubi', trail: true, name: 'Lucioles', jp: '蛍', rarity: 'rare', price: 1200, color: '#d9f26a', desc: 'Des lucioles dorées qui dansent derrière Kõra.' },
-  { id: 'honoo', trail: true, name: 'Flammes', jp: '炎', rarity: 'legendary', price: 1800, color: '#ff7a2a', desc: 'Une traînée de flammes vives.' },
+  T('notrail', 'Sans traînée', '無', 'origin', 0, '#e2dace', '#a89c8c', 'Le vent seul, sans rien derrière lui.'),
+  T('kaze', 'Souffle du vent', '風', 'common', 250, '#ffffff', '#b9cfe0', 'De fins rubans de vent blanc, presque transparents.'),
+  T('sakura', 'Sakura', '桜', 'common', 350, '#ffd0e0', '#f07fa8', 'Des pétales roses qui virevoltent dans son sillage.'),
+  T('hinoko', 'Braises', '火', 'common', 300, '#ffd27a', '#e8401c', 'Des étincelles orange et rouges qui s’envolent.'),
+  T('sumi', 'Encre Sumi', '墨', 'common', 450, '#6a6270', '#141018', 'Un ruban d’encre noire tracé d’un coup de pinceau.'),
+  T('tsuyu', 'Rosée', '露', 'common', 300, '#c8ecff', '#3f94d8', 'Des gouttelettes bleues qui perlent derrière lui.'),
+  T('take', 'Vent de bambou', '竹', 'common', 350, '#c4e47a', '#4f8f2c', 'Des feuilles de bambou qui tournoient.'),
+  T('asagiri', 'Brume matinale', '霧', 'common', 400, '#f2f4f6', '#9aa4ae', 'Une fumée grise et légère, comme la brume de l’aube.'),
+  T('kitsunebi', 'Kitsunebi', '狐火', 'rare', 1200, '#b8fbff', '#12a8ef', 'Des flammes d’esprit renard, cyan et dansantes.', '狐'),
+  T('oonami', 'Vague impériale', '大波', 'rare', 1500, '#bfe9ff', '#1d5fae', 'Un ruban d’eau qui ondule, couronné d’écume.', '波'),
+  T('shodo', 'Calligraphie sacrée', '書', 'rare', 1800, '#fff0b0', '#d0901c', 'Des kanjis dorés qui se dissipent dans le vent.'),
+  T('raijin', 'Foudre de Raijin', '雷神', 'rare', 2000, '#f0e2ff', '#7a3cff', 'Des arcs électriques violets qui crépitent.', '雷'),
+  T('momiji', 'Danse du Momiji', '紅葉', 'rare', 1400, '#ffc060', '#d8281c', 'Des feuilles d’érable rouges et une poussière dorée.', '楓'),
+  T('ryu', 'Ryū ancestral', '龍', 'legendary', 7500, '#fff0b0', '#c8901e', 'Un dragon d’or qui se forme puis se dissipe dans la traînée.'),
+  T('oni', 'Malédiction de l’Oni', '鬼', 'legendary', 6000, '#ff6a2a', '#4a0008', 'Flammes rouges, fumée noire et éclats d’énergie.'),
+  T('tsukuyomi', 'Héritage de Tsukuyomi', '月読', 'legendary', 10000, '#c8a8ff', '#2f4bd8', 'Un ruban cosmique, des étoiles et des croissants de lune.', '月'),
 ];
 export const trailById = (id) => TRAILS.find((t) => t.id === id) || TRAILS[0];
 export const itemById = (id) => SKINS.find((s) => s.id === id) || TRAILS.find((t) => t.id === id) || SKINS[0];
@@ -49,6 +63,24 @@ export const itemById = (id) => SKINS.find((s) => s.id === id) || TRAILS.find((t
 const KEY = { coins: 'kora.coins', owned: 'kora.skins', skin: 'kora.skin', trail: 'kora.trail' };
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible : la partie continue */ } };
+
+// Anciennes traînées (version 25) : les lucioles deviennent Kitsunebi (même prix),
+// les flammes sont remboursées. Rien d'autre dans la sauvegarde ne change.
+{
+  const LEGACY = { hotarubi: { to: 'kitsunebi', refund: 1200 }, honoo: { refund: 1800 } };
+  const owned = [].concat(read(KEY.owned, []));
+  let coins = Math.max(0, Math.floor(+read(KEY.coins, 0) || 0)), changed = false;
+  for (const [old, m] of Object.entries(LEGACY)) {
+    const i = owned.indexOf(old);
+    if (i < 0) continue;
+    owned.splice(i, 1); changed = true;
+    if (m.to && !owned.includes(m.to)) owned.push(m.to);
+    else coins += m.refund || 0;
+  }
+  const eq = read(KEY.trail, 'notrail');
+  if (LEGACY[eq]) write(KEY.trail, LEGACY[eq].to || 'notrail');
+  if (changed) { write(KEY.owned, owned); write(KEY.coins, coins); }
+}
 
 export const wallet = {
   coins: Math.max(0, Math.floor(+read(KEY.coins, 0) || 0)),
@@ -67,19 +99,22 @@ export const wallet = {
   // 'ok' | 'owned' | 'funds'
   buy(id) {
     const s = itemById(id);
+    if (s.id !== id) return 'unknown';
     if (this.owned.has(s.id)) return 'owned';
-    if (this.coins < s.price) return 'funds';
+    if (!(s.price >= 0) || this.coins < s.price) return 'funds';   // jamais de solde négatif
     this.coins -= s.price;
     this.owned.add(s.id);
     this.save();
     return 'ok';
   },
   equip(id) {
-    if (!this.owned.has(id)) return false;
+    if (!this.owned.has(id) || (!SKINS.some((s) => s.id === id) && !TRAILS.some((t) => t.id === id))) return false;
     if (itemById(id).trail) this.trail = id; else this.equipped = id;
     this.save();
     return true;
   },
+  // Retire la traînée portée (le masque, lui, reste).
+  unequipTrail() { this.trail = 'notrail'; this.save(); },
 };
 { const e = read(KEY.skin, 'kora'); if (wallet.owned.has(e)) wallet.equipped = e; }
 { const t = read(KEY.trail, 'notrail'); if (wallet.owned.has(t)) wallet.trail = t; }

@@ -5,6 +5,12 @@ import { SKINS, TRAILS, RARITY, wallet, skinById, itemById } from './skins.js';
 const $ = (id) => document.getElementById(id);
 const COIN = '<img src="assets/ui-coin.webp" alt="">';
 const fmt = (n) => n.toLocaleString('fr-FR');
+const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="8" rx="2" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+// Couleur du kanji d'une vignette de traînée : sombre sur les teintes claires, blanc sinon.
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+// Vignette animée d'une traînée (filets de couleur qui défilent derrière l'idéogramme).
+export const trailThumb = (s, cls = 'thumb trail-thumb') =>
+  `<span class="${cls}" style="--c1:${s.c1};--c2:${s.c2};--ink:${(lum(s.c1) + lum(s.c2)) / 2 > 0.62 ? '#3b2414' : '#fff'}"><i></i><i></i><b>${s.k || s.jp}</b></span>`;
 
 export class Shop {
   // kora : personnage (aperçu) ; sound : bruitages ; onClose : retour au menu.
@@ -100,8 +106,8 @@ export class Shop {
       const price = own ? `<span class="pr own">${eq ? 'Équipé' : 'Possédé'}</span>`
         : `<span class="pr${wallet.coins < s.price ? ' poor' : ''}">${COIN}${fmt(s.price)}</span>`;
       return `<button class="skin-card r-${s.rarity}${s.id === this.selected ? ' sel' : ''}" data-id="${s.id}" style="--i:${i}" aria-label="${s.name}">
-        ${eq ? '<span class="badge">✓</span>' : ''}
-        ${s.trail ? `<span class="thumb trail-thumb" style="--c:${s.color}"><b>${s.jp}</b></span>`
+        ${eq ? '<span class="badge">✓</span>' : own ? '' : LOCK}
+        ${s.trail ? trailThumb(s)
           : `<span class="thumb"><img class="mask" src="assets/skins/${s.id}.webp" alt="" loading="lazy" decoding="async"></span>`}
         <span class="nm">${s.name}</span>${price}</button>`;
     }).join('');
@@ -143,7 +149,8 @@ export class Shop {
   renderButton() {
     const s = itemById(this.selected), b = this.btn;
     b.className = 'shop-btn';
-    if (this.isEquipped(s)) { b.classList.add('done'); b.innerHTML = 'Équipé ✓'; }
+    if (this.isEquipped(s) && s.trail && s.id !== 'notrail') { b.classList.add('unequip'); b.innerHTML = 'Équipée ✓ · Retirer'; }
+    else if (this.isEquipped(s)) { b.classList.add('done'); b.innerHTML = s.trail ? 'Aucune traînée ✓' : 'Équipé ✓'; }
     else if (wallet.owned.has(s.id)) { b.classList.add('equip'); b.innerHTML = 'Équiper'; }
     else if (wallet.coins < s.price) {
       b.classList.add('poor');
@@ -157,6 +164,13 @@ export class Shop {
 
   action() {
     const s = itemById(this.selected);
+    // Une traînée portée se retire d'un appui (Kõra garde son masque).
+    if (this.isEquipped(s) && s.trail && s.id !== 'notrail') {
+      wallet.unequipTrail();
+      this.sound.click();
+      this.renderGrid(true); this.renderButton();
+      return;
+    }
     if (this.isEquipped(s)) { this.sound.click(); return; }
     if (wallet.owned.has(s.id)) {
       wallet.equip(s.id);
@@ -181,7 +195,7 @@ export class Shop {
     wallet.equip(s.id);   // un masque (ou une traînée) tout juste acheté est porté aussitôt
     this.updatePurse('spend');
     this.renderGrid(true); this.renderButton();
-    if (s.rarity === 'legendary' && !s.trail) this.showUnlock(s);
+    if (s.rarity === 'legendary') this.showUnlock(s);
     else {
       this.sound.buy();
       const st = $('stamp'); st.classList.remove('go'); void st.offsetWidth; st.classList.add('go');
@@ -192,8 +206,11 @@ export class Shop {
   showUnlock(s) {
     this.sound.legendary();
     const u = $('unlock');
-    u.style.setProperty('--aura', s.aura);
-    $('unlock-img').src = `assets/skins/${s.id}.webp`;
+    u.style.setProperty('--aura', s.trail ? s.c1 : s.aura);
+    $('unlock-kicker').textContent = s.trail ? 'Traînée légendaire' : 'Masque légendaire';
+    $('unlock-img').classList.toggle('hidden', !!s.trail);
+    $('unlock-trail').innerHTML = s.trail ? trailThumb(s, 'trail-thumb unlock-trail') : '';
+    if (!s.trail) $('unlock-img').src = `assets/skins/${s.id}.webp`;
     $('unlock-jp').textContent = s.jp;
     $('unlock-name').textContent = s.name;
     const sp = $('unlock-sparks');
