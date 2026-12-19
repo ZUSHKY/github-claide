@@ -8,6 +8,7 @@ export const RARITY = {
   rare: { label: 'Rare', order: 2 },
   legendary: { label: 'Légendaire', order: 3 },
   bonus: { label: 'Bonus', order: 4 },
+  trail: { label: 'Traînée', order: 2 },
 };
 
 // base : couleur du masque ; ribbon : rubans et cordon ; mark : marque du front ;
@@ -35,24 +36,38 @@ export const SKINS = [
 ];
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 
+// Traînées qui suivent Kõra en course (et dans la boutique). Purement cosmétiques elles aussi.
+export const TRAILS = [
+  { id: 'notrail', trail: true, name: 'Sans traînée', jp: '無', rarity: 'trail', price: 0, color: '#c8c0b4', desc: 'Le vent seul, sans rien derrière lui.' },
+  { id: 'sakura', trail: true, name: 'Pétales de sakura', jp: '花', rarity: 'trail', price: 800, color: '#f4a3c0', desc: 'Une pluie de pétales roses dans son sillage.' },
+  { id: 'hotarubi', trail: true, name: 'Lucioles', jp: '蛍', rarity: 'trail', price: 1200, color: '#d9f26a', desc: 'Des lucioles dorées qui dansent derrière Kõra.' },
+  { id: 'honoo', trail: true, name: 'Flammes', jp: '炎', rarity: 'trail', price: 1800, color: '#ff7a2a', desc: 'Une traînée de flammes vives.' },
+];
+export const trailById = (id) => TRAILS.find((t) => t.id === id) || TRAILS[0];
+export const itemById = (id) => SKINS.find((s) => s.id === id) || TRAILS.find((t) => t.id === id) || SKINS[0];
+
 // ---------- Sauvegarde ----------
-const KEY = { coins: 'kora.coins', owned: 'kora.skins', skin: 'kora.skin' };
+const KEY = { coins: 'kora.coins', owned: 'kora.skins', skin: 'kora.skin', trail: 'kora.trail' };
 const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* stockage indisponible : la partie continue */ } };
 
 export const wallet = {
   coins: Math.max(0, Math.floor(+read(KEY.coins, 0) || 0)),
-  owned: new Set(['kora', ...[].concat(read(KEY.owned, [])).filter((id) => SKINS.some((s) => s.id === id))]),
+  owned: new Set(['kora', 'notrail', ...[].concat(read(KEY.owned, [])).filter((id) => SKINS.some((s) => s.id === id) || TRAILS.some((t) => t.id === id))]),
   equipped: 'kora',
+  trail: 'notrail',
   save() {
     write(KEY.coins, this.coins);
     write(KEY.owned, [...this.owned]);
     write(KEY.skin, this.equipped);
+    write(KEY.trail, this.trail);
   },
+  // Dépense des pièces (seconde chance) ; faux s'il n'y en a pas assez.
+  spend(n) { if (this.coins < n) return false; this.coins -= n; this.save(); return true; },
   add(n) { if (n > 0) { this.coins += Math.floor(n); this.save(); } },
   // 'ok' | 'owned' | 'funds'
   buy(id) {
-    const s = skinById(id);
+    const s = itemById(id);
     if (this.owned.has(s.id)) return 'owned';
     if (this.coins < s.price) return 'funds';
     this.coins -= s.price;
@@ -62,11 +77,13 @@ export const wallet = {
   },
   equip(id) {
     if (!this.owned.has(id)) return false;
-    this.equipped = id; this.save();
+    if (itemById(id).trail) this.trail = id; else this.equipped = id;
+    this.save();
     return true;
   },
 };
 { const e = read(KEY.skin, 'kora'); if (wallet.owned.has(e)) wallet.equipped = e; }
+{ const t = read(KEY.trail, 'notrail'); if (wallet.owned.has(t)) wallet.trail = t; }
 
 // ---------- Textures peintes ----------
 // Même cadrage que le visage d'origine : l'ellipse du masque remplit la toile (512 × 640).

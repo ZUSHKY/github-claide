@@ -1,6 +1,6 @@
 // Boutique de masques : catalogue filtrable, aperçu 3D (Kõra tourne sur lui-même dans le décor),
 // achat avec les pièces ramassées en course, équipement gratuit des masques possédés.
-import { SKINS, RARITY, wallet, skinById } from './skins.js';
+import { SKINS, TRAILS, RARITY, wallet, skinById, itemById } from './skins.js';
 
 const $ = (id) => document.getElementById(id);
 const COIN = '<img src="assets/ui-coin.webp" alt="">';
@@ -8,8 +8,9 @@ const fmt = (n) => n.toLocaleString('fr-FR');
 
 export class Shop {
   // kora : personnage (aperçu) ; sound : bruitages ; onClose : retour au menu.
-  constructor({ kora, sound, onClose }) {
-    this.kora = kora; this.sound = sound; this.onClose = onClose;
+  // onTrail(id) : aperçu de la traînée sur Kõra.
+  constructor({ kora, sound, onClose, onTrail }) {
+    this.kora = kora; this.sound = sound; this.onClose = onClose; this.onTrail = onTrail || (() => {});
     this.el = $('screen-shop');
     this.grid = $('shop-grid');
     this.btn = $('shop-buy');
@@ -51,7 +52,8 @@ export class Shop {
     this.closeUnlock(true);
     this.el.classList.add('hidden');
     document.body.classList.remove('shop-open');
-    this.kora.setSkin(skinById(wallet.equipped));   // l'aperçu redevient le masque équipé
+    this.kora.setSkin(skinById(wallet.equipped));   // l'aperçu redevient le masque et la traînée équipés
+    this.onTrail(wallet.trail);
     this.onClose();
   }
 
@@ -67,17 +69,20 @@ export class Shop {
   // still : met à jour les cartes sans rejouer leur animation d'entrée.
   renderGrid(still = false) {
     this.grid.classList.toggle('still', still);
-    const list = SKINS.filter((s) => this.filter === 'all' || s.rarity === this.filter || (this.filter === 'common' && s.rarity === 'origin'));
+    const list = [...SKINS, ...TRAILS].filter((s) => this.filter === 'all' || s.rarity === this.filter || (this.filter === 'common' && s.rarity === 'origin'));
     this.grid.innerHTML = list.map((s, i) => {
-      const own = wallet.owned.has(s.id), eq = wallet.equipped === s.id;
+      const own = wallet.owned.has(s.id), eq = this.isEquipped(s);
       const price = own ? `<span class="pr own">${eq ? 'Équipé' : 'Possédé'}</span>`
         : `<span class="pr${wallet.coins < s.price ? ' poor' : ''}">${COIN}${fmt(s.price)}</span>`;
       return `<button class="skin-card r-${s.rarity}${s.id === this.selected ? ' sel' : ''}" data-id="${s.id}" style="--i:${i}" aria-label="${s.name}">
         ${eq ? '<span class="badge">✓</span>' : ''}
-        <span class="thumb"><img class="mask" src="assets/skins/${s.id}.webp" alt="" loading="lazy" decoding="async"></span>
+        ${s.trail ? `<span class="thumb trail-thumb" style="--c:${s.color}"><b>${s.jp}</b></span>`
+          : `<span class="thumb"><img class="mask" src="assets/skins/${s.id}.webp" alt="" loading="lazy" decoding="async"></span>`}
         <span class="nm">${s.name}</span>${price}</button>`;
     }).join('');
   }
+
+  isEquipped(s) { return s.trail ? wallet.trail === s.id : wallet.equipped === s.id; }
 
   refreshCards() {
     for (const c of this.grid.children) c.classList.toggle('sel', c.dataset.id === this.selected);
@@ -85,7 +90,7 @@ export class Shop {
 
   select(id) {
     if (id === this.selected) return;
-    const s = skinById(id);
+    const s = itemById(id);
     this.selected = id;
     this.cancelConfirm();
     this.sound.select(RARITY[s.rarity].order);
@@ -94,8 +99,10 @@ export class Shop {
   }
 
   renderInfo() {
-    const s = skinById(this.selected);
-    this.kora.setSkin(s);
+    const s = itemById(this.selected);
+    // Une traînée s'essaie avec le masque porté ; un masque, avec la traînée portée.
+    this.kora.setSkin(s.trail ? skinById(wallet.equipped) : s);
+    this.onTrail(s.trail ? s.id : wallet.trail);
     this.spinFrom = performance.now() / 1000;
     $('shop-jp').textContent = s.jp;
     $('shop-name').textContent = s.name;
@@ -109,9 +116,9 @@ export class Shop {
   }
 
   renderButton() {
-    const s = skinById(this.selected), b = this.btn;
+    const s = itemById(this.selected), b = this.btn;
     b.className = 'shop-btn';
-    if (wallet.equipped === s.id) { b.classList.add('done'); b.innerHTML = 'Équipé ✓'; }
+    if (this.isEquipped(s)) { b.classList.add('done'); b.innerHTML = 'Équipé ✓'; }
     else if (wallet.owned.has(s.id)) { b.classList.add('equip'); b.innerHTML = 'Équiper'; }
     else if (wallet.coins < s.price) {
       b.classList.add('poor');
@@ -124,8 +131,8 @@ export class Shop {
   cancelConfirm() { clearTimeout(this.confirmTimer); this.confirmTimer = 0; }
 
   action() {
-    const s = skinById(this.selected);
-    if (wallet.equipped === s.id) { this.sound.click(); return; }
+    const s = itemById(this.selected);
+    if (this.isEquipped(s)) { this.sound.click(); return; }
     if (wallet.owned.has(s.id)) {
       wallet.equip(s.id);
       this.sound.equip();
@@ -146,7 +153,7 @@ export class Shop {
     }
     this.cancelConfirm();
     if (wallet.buy(s.id) !== 'ok') { this.renderButton(); return; }
-    wallet.equip(s.id);   // un masque tout juste acheté est porté aussitôt
+    wallet.equip(s.id);   // un masque (ou une traînée) tout juste acheté est porté aussitôt
     this.updatePurse('spend');
     this.renderGrid(true); this.renderButton();
     if (s.rarity === 'legendary') this.showUnlock(s);

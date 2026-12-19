@@ -55,7 +55,7 @@
       <button id="btn-legends" class="pill"><b>巻</b><span>Légendes<small id="legends-count"></small></span></button>
     </div>
     <p id="load-label" class="loading">Chargement…</p>
-    <p id="version" class="version">version 24</p>
+    <p id="version" class="version">version 25</p>
     <div id="missions" class="missions hidden"></div>
     <ul id="help" class="help">
       <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
@@ -91,6 +91,7 @@
         <button data-f="rare">Rares</button>
         <button data-f="legendary">Légendaires</button>
         <button data-f="bonus">Bonus</button>
+        <button data-f="trail">Traînées</button>
       </nav>
       <div class="shop-grid" id="shop-grid"></div>
       <div class="shop-action">
@@ -144,6 +145,20 @@
       <div class="rank-me" id="rank-me"></div>
     </section>
   </div>
+
+  <!-- Seconde chance -->
+  <div id="screen-revive" class="screen hidden">
+    <div class="revive-card">
+      <div class="bamboo"></div>
+      <p class="name-kicker">もう一度 · Seconde chance</p>
+      <h2>Repartir ?</h2>
+      <p>Un cerf-volant peut te tirer de là, une seule fois par partie.</p>
+      <div class="revive-ring" id="revive-ring"><span id="revive-count">5</span></div>
+      <button id="revive-yes" class="shop-btn"></button>
+      <button id="revive-no">Non merci</button>
+    </div>
+  </div>
+  <div id="petal-rain" class="petal-rain"></div>
 
   <!-- Livre des légendes -->
   <div id="screen-legends" class="hidden">
@@ -207,7 +222,7 @@
         let pending = false;
         const reloadWhenIdle = () => {
           const st = window.__kora && window.__kora.state;
-          if (st === 'play' || st === 'intro' || st === 'dying') { pending = true; setTimeout(reloadWhenIdle, 1000); return; }
+          if (st === 'play' || st === 'intro' || st === 'dying' || st === 'revive') { pending = true; setTimeout(reloadWhenIdle, 1000); return; }
           location.reload();
         };
         navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !pending) reloadWhenIdle(); });

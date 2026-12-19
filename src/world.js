@@ -10,7 +10,7 @@ import {
 } from './scenery.js';
 import {
   bambooFence, shojiDoor, komainu, overflowStall, flyingLanterns, icePatch, leafPile,
-  Barrel, Lightning, FallingBamboo, FishSchool, LeafSwirl,
+  Barrel, Lightning, FallingBamboo, FishSchool, LeafSwirl, SwingBridge,
 } from './obstacles.js';
 import { SegmentPickups } from './pickups.js';
 import { seededRandom } from './progress.js';
@@ -41,6 +41,32 @@ const COMMON = [
   ['lantern', 0.24, 0], ['komainu', 0.16, 0], ['gap', 0.15, 0.03], ['rope', 0.1, 0.06],
   ['fence', 0.13, 0.045], ['shoji', 0.11, 0.085], ['barrel', 0.1, 0.14],
 ];
+
+// ---------- Ponts suspendus et bifurcations ----------
+// Ces passages remplacent le plancher sur une longueur donnée (« span ») : on ne tient que là où il y a
+// des planches, et la position des voies peut changer (passerelles qui se balancent, chemin qui s'écarte).
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Bifurcation : écart du chemin risqué (0 au départ et à l'arrivée, 1 au milieu)
+const forkF = (sp, s) => { const u = (s - sp.s0) / (sp.s1 - sp.s0); return smooth(0, 0.28, u) * (1 - smooth(0.72, 1, u)); };
+export const forkX = (sp, s) => LANES[sp.lane] + sp.side * sp.D * forkF(sp, s);
+function spanLaneX(sp, lane, s) {
+  if (sp.type === 'bridge') {
+    const w = Math.max(0, Math.sin(Math.PI * (s - sp.s0) / (sp.s1 - sp.s0)));
+    return LANES[lane] + (lane === 0 ? sp.amp : lane === 2 ? -sp.amp : 0) * w;
+  }
+  return lane === sp.lane ? forkX(sp, s) : LANES[lane];
+}
+function spanSupports(sp, s, lx) {
+  if (sp.type === 'bridge') {
+    for (let l = 0; l < 3; l++) {
+      if (sp.broken.lane === l && s > sp.broken.a && s < sp.broken.b) continue;
+      if (Math.abs(lx - spanLaneX(sp, l, s)) < 0.7) return true;
+    }
+    return false;
+  }
+  if (!sp.breaks.some(([a, b]) => s > a && s < b) && Math.abs(lx - forkX(sp, s)) < 0.8) return true;
+  return sp.side < 0 ? lx > LANES[1] - 0.9 : lx < LANES[1] + 0.9;   // le chemin principal (deux voies)
+}
 
 // Pièces d'or (objets à ramasser) : une pièce percée d'un trou carré, une face au tourbillon de vent,
 // l'autre au torii. Les deux faces viennent de l'illustration (atlas : face avant à gauche, revers à droite).
@@ -139,6 +165,7 @@ class Segment {
     this.items = [];            // { s, lx, y, taken }
     this.pickups = [];          // bonus, cerf-volant sacré, rouleau : { kind, s, lx, y, dim, taken }
     this.gaps = [];             // [s0, s1]
+    this.spans = [];            // ponts suspendus et bifurcations : { type: 'bridge' | 'fork', s0, s1, … }
     this.group = new THREE.Group();
     this.group.position.copy(start);
     this.group.rotation.y = yawOf(dir);
@@ -171,6 +198,12 @@ class Segment {
     const stop = this.len - 16;
     const spacing = () => rand(13, 22) * (1.15 - diff * 0.35);
     const special = SPECIAL[this.theme];
+    // Une fois sur trois environ, le segment commence par une bifurcation ou un pont suspendu.
+    const roll = Math.random();
+    if (!first && roll < 0.34) {
+      const kind = roll < 0.17 ? 'fork' : diff >= 0.08 ? 'bridge' : null;
+      if (kind) s = this._place(kind, s, diff, this.len - 9) + spacing();
+    }
     while (s < stop) {
       let kind;
       if (special && Math.random() < 0.32) kind = special;
@@ -182,7 +215,7 @@ class Segment {
       s = this._place(kind, s, diff, stop);
       s += spacing();
     }
-    if (Math.random() < 0.6) {
+    if (Math.random() < 0.6 && !this._inGap(stop - 6, 2) && !this._inGap(stop + 2, 2)) {
       const l = pick(LANES);
       for (let i = 0; i < 5; i++) this._spool(stop - 6 + i * 1.8, l, 0.9);
     }
@@ -212,6 +245,7 @@ class Segment {
       if (this._inGap(s, 2.5)) continue;
       if (this.obstacles.some((o) => Math.abs(o.s - s) < o.half + 3)) continue;
       if (this.pickups.some((q) => Math.abs(q.s - s) < 6)) continue;
+      if (this.spans.some((sp) => s > sp.s0 - 3 && s < sp.s1 + 3)) continue;
       if (this.items.some((it) => Math.abs(it.s - s) < 1.6 && Math.abs(it.lx - LANES[lane]) < 0.5)) continue;
       return { s, lane };
     }
@@ -232,6 +266,35 @@ class Segment {
         this.gaps.push([s - half, s + half]);
         coinArc(s);
         return s;
+      }
+      case 'bridge': {
+        const L = 24;
+        if (s + L + 4 > stop) return this._place('lantern', s, diff, stop);
+        const bl = Math.floor(Math.random() * 3), a = s + L * rand(0.55, 0.64);
+        this.spans.push({ type: 'bridge', s: s + L / 2, s0: s, s1: s + L, amp: 0, A: 0.74, w: rand(2.8, 3.3), ph: rand(0, 6), broken: { lane: bl, a, b: a + 2.6 } });
+        // Pièces sur la passerelle du milieu (la seule qui ne bouge pas)
+        const [c0, c1] = bl === 1 ? [a + 4, s + L - 2] : [s + 3, a - 1];
+        for (let q = c0; q < c1; q += 2) this._spool(q, LANES[1], 0.9);
+        return s + L + 2;
+      }
+      case 'fork': {
+        const L = 32;
+        if (s + L + 4 > stop) return this._place('lantern', s, diff, stop);
+        const lane = Math.random() < 0.5 ? 0 : 2, side = lane === 0 ? -1 : 1;
+        const sp = { type: 'fork', s: s + L / 2, s0: s, s1: s + L, lane, side, D: 3.4, breaks: [] };
+        for (const k of [0.36, 0.6]) sp.breaks.push([s + L * k, s + L * k + 2.4]);
+        this.spans.push(sp);
+        // Le chemin risqué : planches manquantes à sauter, mais il regorge de pièces.
+        for (let q = s + 5; q < s + L - 5; q += 1.5) {
+          const br = sp.breaks.find(([a, b]) => q > a - 1.5 && q < b + 1.5);
+          const y = br ? 0.9 + 1.3 * Math.sin(Math.PI * (q - br[0] + 1.5) / (br[1] - br[0] + 3)) : 0.9;
+          this._spool(q, forkX(sp, q), y);
+        }
+        // Le chemin sûr : une lanterne à éviter et quelques pièces seulement.
+        const main = [0, 1, 2].filter((l) => l !== lane), ml = pick(main), other = main.find((l) => l !== ml);
+        O({ type: 'lantern', s: s + L * 0.5, lanes: [ml], half: 0.45, top: 1.6 });
+        for (let i = 0; i < 4; i++) this._spool(s + L * 0.5 - 3 + i * 2, LANES[other], 0.9);
+        return s + L + 2;
       }
       case 'rope':
         O({ type: 'rope', s, half: 0.35, top: 1.7, slide: true, kill: 'rope' });
@@ -325,10 +388,78 @@ class Segment {
     }
   }
 
+  // Bifurcation : le chemin principal garde deux voies ; la troisième s'écarte sur une passerelle étroite
+  // qui revient plus loin. Un panneau annonce le chemin risqué (rouge) et le chemin sûr (blanc).
+  _buildFork(b, sp, floorStrip) {
+    const th = this.th, { s0, s1, side } = sp, L = s1 - s0;
+    const inner = LANES[1] + side * 0.85, outer = -side * (W / 2);   // bords du chemin principal
+    const [x0, x1] = side < 0 ? [inner, W / 2] : [-W / 2, inner];
+    floorStrip(s0, s1, x0, x1);
+    const mid = -(s0 + s1) / 2;
+    b.add('wood', G.box, T(outer + side * 0.02, -0.18, mid, 0, 0.2, 0.42, L), th.edge);
+    b.add('wood', G.box, T(inner - side * 0.08, -0.18, mid, 0, 0.2, 0.42, L), th.edge);
+    b.add('wood', G.box, T((x0 + x1) / 2, -0.7, mid, 0, x1 - x0 - 0.6, 0.4, L), th.beam);
+    // Rambardes : côté extérieur sur toute la longueur, côté intérieur là où les chemins sont séparés
+    const rail = (x, q0, q1) => {
+      const m = -(q0 + q1) / 2;
+      b.add('wood', G.box, T(x, 0.12, m, 0, 0.16, 0.12, q1 - q0), th.rail);
+      b.add('wood', G.box, T(x, 0.82, m, 0, 0.14, 0.1, q1 - q0), th.rail);
+      for (let q = q0; q <= q1; q += 2.5) {
+        b.add('wood', G.box, T(x, 0.45, -q, 0, 0.16, 0.9, 0.16), th.post);
+        b.add('metal', G.ball, T(x, 0.97, -q, 0, 0.17, 0.2, 0.17), th.cap);
+      }
+    };
+    rail(outer + side * 0.05, s0, s1);
+    rail(inner - side * 0.05, s0 + L * 0.2, s1 - L * 0.2);
+    // Passerelle étroite du chemin risqué (planches orientées le long de la courbe)
+    for (let q = s0 + 0.2; q < s1; q += 0.45) {
+      if (sp.breaks.some(([a2, b2]) => q > a2 && q < b2)) continue;
+      const x = forkX(sp, q), dx = (forkX(sp, q + 0.2) - forkX(sp, q - 0.2)) / 0.4;
+      b.add('wood', G.box, T(x, -0.04, -q, -Math.atan(dx), 1.55, 0.08, 0.42), pick([0x8a6038, 0x7a5232, 0x9a6c40]));
+    }
+    // Main courante en corde côté vide, sur poteaux
+    let prev = null;
+    for (let q = s0 + 2; q <= s1 - 2; q += 2) {
+      const x = forkX(sp, q) + side * 0.82;
+      if (!sp.breaks.some(([a2, b2]) => q > a2 - 0.3 && q < b2 + 0.3)) {
+        b.add('wood', G.box, T(x, 0.4, -q, 0, 0.12, 0.95, 0.12), th.post);
+        if (prev) {
+          const dx = x - prev[0], dz = -(q - prev[1]);
+          b.add('wood', G.box, T((x + prev[0]) / 2, 0.8, -(q + prev[1]) / 2, Math.atan2(dx, dz), 0.05, 0.05, Math.hypot(dx, dz)), COL.rope);
+        }
+        prev = [x, q];
+      } else prev = null;
+    }
+    // Piliers sous la passerelle étroite
+    if (th.pillars) for (let q = s0 + 8; q < s1 - 4; q += 11) b.add('wood', G.box, T(forkX(sp, q), -12.5, -q, 0, 0.4, 24.5, 0.4), th.pillar || COL.woodDark);
+    // Panneau à l'embranchement : flèche rouge vers le chemin risqué, blanche vers le chemin sûr
+    const q = s0 + 7, px = (forkX(sp, q) + side * 0.75 + inner) / 2;
+    b.add('wood', G.box, T(px, -2.2, -q, 0, 0.16, 6, 0.16), COL.woodDark);
+    b.add('wood', G.box, T(px + side * 0.45, 1.55, -q, 0, 0.9, 0.3, 0.06), COL.lacquer);
+    b.add('wood', G.box, T(px + side * 0.9, 1.55, -q, Math.PI / 4, 0.24, 0.3, 0.24), COL.lacquer);
+    b.add('wood', G.box, T(px - side * 0.45, 1.15, -q, 0, 0.9, 0.3, 0.06), COL.paper);
+    b.add('wood', G.box, T(px - side * 0.9, 1.15, -q, Math.PI / 4, 0.24, 0.3, 0.24), COL.paper);
+  }
+
   _spool(s, lx, y) { this.items.push({ s, lx, y, taken: false }); }
 
-  onGap(s) { return this.gaps.some(([a, b]) => s > a && s < b); }
-  _inGap(s, margin = 0.6) { return this.gaps.some(([a, b]) => s > a - margin && s < b + margin); }
+  // Vide sous Kõra ? Sans lx, seuls les trous du plancher comptent ; avec lx, aussi les ponts suspendus
+  // et les bifurcations (on tombe si l'on n'est sur aucune planche).
+  onGap(s, lx = null) {
+    if (this.gaps.some(([a, b]) => s > a && s < b)) return true;
+    if (lx == null) return false;
+    const sp = this.spanAt(s);
+    return sp ? !spanSupports(sp, s, lx) : false;
+  }
+  _inGap(s, margin = 0.6) { return this.gaps.some(([a, b]) => s > a - margin && s < b + margin) || this.spans.some((sp) => s > sp.s0 - margin && s < sp.s1 + margin); }
+  spanAt(s) { return this.spans.find((sp) => s > sp.s0 && s < sp.s1); }
+  // Position latérale de la voie (les passerelles se balancent, le chemin risqué s'écarte)
+  laneX(lane, s) { const sp = this.spanAt(s); return sp ? spanLaneX(sp, lane, s) : LANES[lane]; }
+  // Dans une bifurcation, on ne passe pas d'un chemin à l'autre une fois qu'ils se sont écartés.
+  canSwitch(s, from, to) {
+    const sp = this.spanAt(s);
+    return !sp || sp.type !== 'fork' || forkF(sp, s) < 0.12 || (from !== sp.lane && to !== sp.lane);
+  }
 
   _build(first) {
     const b = new Batch(), th = this.th;
@@ -339,7 +470,8 @@ class Segment {
     // Plancher découpé autour des trous
     const pieces = [];
     let a = s0;
-    for (const [ga, gb] of [...this.gaps].sort((x, y) => x[0] - y[0])) { pieces.push([a, ga]); a = gb; }
+    const cuts = [...this.gaps, ...this.spans.map((sp) => [sp.s0, sp.s1])];
+    for (const [ga, gb] of cuts.sort((x, y) => x[0] - y[0])) { pieces.push([a, ga]); a = gb; }
     pieces.push([a, s1]);
 
     // Plancher : bandes en x, découpées là où un trou se cache sous les feuilles.
@@ -385,6 +517,8 @@ class Segment {
         }
       }
     }
+
+    for (const sp of this.spans) if (sp.type === 'fork') this._buildFork(b, sp, floorStrip);
 
     if (th.pillars) {
       // Piliers qui plongent dans les nuages (style temple à flanc de falaise)
@@ -456,6 +590,7 @@ class Segment {
       else if (o.actor === 'fish') this.actors.push(new FishSchool(this.group, o, W));
       else if (o.actor === 'swirl') this.actors.push(new LeafSwirl(this.group, o));
     }
+    for (const sp of this.spans) if (sp.type === 'bridge') this.actors.push(new SwingBridge(this.group, sp));
   }
 
   // pathPos : distance de Kõra le long du tracé ; events reçoit les sons et éclats à jouer.

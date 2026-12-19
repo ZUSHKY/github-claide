@@ -673,7 +673,18 @@ export class Sound {
     [0, 4, 7, 12].forEach((d, i) => this._note('chime', this._deg(10 + d, this.cfg, this.cfg.root), { t: t + 0.08 + i * 0.07, vol: 0.28, verb: 0.4, max: 6 }));
     if (big) this._play('taiko-o-ff', { t: t + 0.4, vol: 0.8, rate: 0.85, max: 2 });
   }
-  // Un gardien salue Kõra : gong lointain.
+  // Palier (1 000 m, 2 000 m…) : grand gong et carillon qui monte.
+  milestone() {
+    const t = this.ctx?.currentTime; if (t == null) return;
+    this._play('gong', { vol: 0.5, verb: 0.7, max: 1 });
+    [0, 2, 4, 7, 9, 12].forEach((d, i) => this._note('chime', this._deg(7 + d, this.cfg, this.cfg.root), { t: t + 0.15 + i * 0.08, vol: 0.26, verb: 0.5, max: 8 }));
+  }
+  // Seconde chance : le vent repart.
+  revive() {
+    this._play('koto-gliss-up', { vol: 0.5, rate: 1.1, verb: 0.5, max: 2 });
+    this._play('woosh5', { vol: 0.5, rate: 0.9, max: 2 });
+    this._play('chime-c6', { vol: 0.35, verb: 0.6, max: 2 });
+  }
 
   click() {
     this._play('wood-hi', { vol: 0.55, vary: 60, max: 3 });
