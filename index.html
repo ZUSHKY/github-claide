@@ -55,7 +55,7 @@
       <button id="btn-legends" class="pill"><b>巻</b><span>Légendes<small id="legends-count"></small></span></button>
     </div>
     <p id="load-label" class="loading">Chargement…</p>
-    <p id="version" class="version">version 25</p>
+    <p id="version" class="version">version 27</p>
     <div id="missions" class="missions hidden"></div>
     <ul id="help" class="help">
       <li>Glisse <b>à gauche / à droite</b> : changer de voie, tourner</li>
@@ -85,13 +85,16 @@
     </div>
     <section class="shop-sheet">
       <div class="bamboo"></div>
+      <nav class="shop-cats" id="shop-cats">
+        <button data-c="mask" class="on"><b>面</b>Masques</button>
+        <button data-c="trail"><b>風</b>Traînées</button>
+      </nav>
       <nav class="shop-filters" id="shop-filters">
         <button data-f="all" class="on">Tous</button>
         <button data-f="common">Communs</button>
         <button data-f="rare">Rares</button>
         <button data-f="legendary">Légendaires</button>
         <button data-f="bonus">Bonus</button>
-        <button data-f="trail">Traînées</button>
       </nav>
       <div class="shop-grid" id="shop-grid"></div>
       <div class="shop-action">
@@ -105,8 +108,9 @@
     <div class="rays"></div>
     <div class="unlock-glow"></div>
     <div class="unlock-card">
-      <p class="unlock-kicker">Masque légendaire</p>
+      <p class="unlock-kicker" id="unlock-kicker">Masque légendaire</p>
       <img id="unlock-img" alt="">
+      <div id="unlock-trail"></div>
       <span id="unlock-jp" class="unlock-jp"></span>
       <h2 id="unlock-name"></h2>
       <p class="unlock-tap">Touche l'écran pour continuer</p>

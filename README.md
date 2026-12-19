@@ -116,8 +116,10 @@ rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
 
 ### Boutique de masques et de traînées
 
-Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, payés avec les pièces ramassées en course
-(jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer le masque choisi.
+Depuis le menu, le bouton **Boutique** ouvre un magasin pour Kõra, payé avec les pièces ramassées en course
+(jamais avec de l'argent réel). Kõra tourne lentement sur lui-même au-dessus du catalogue pour montrer l'objet choisi.
+La boutique a deux parties, **Masques** (面) et **Traînées** (風) ; dans chacune, des filtres trient par rareté
+(Tous, Communs, Rares, Légendaires, et Bonus pour les masques).
 
 | Rareté | Masques (prix en pièces) |
 |---|---|
@@ -132,8 +134,23 @@ Depuis le menu, le bouton **Boutique** ouvre un magasin de masques pour Kõra, p
 - Changer de masque parmi ceux que l'on possède est gratuit. Le masque porté se voit au menu, dans la boutique et en course.
 - Les masques légendaires ont leurs effets en course aussi : aura violette et plumes (Yatagarasu), aura glaciale et
   cristaux (Byakko), fissures incandescentes et braises (Kagutsuchi). Leur achat déclenche une animation spéciale.
-- **Traînées** (onglet *Traînées*) : pétales de sakura 800, lucioles 1 200, flammes 1 800. Elles suivent Kõra en course
-  et tournent autour de lui au menu ; « Sans traînée » est gratuit.
+- **Traînées** (partie *Traînées*) : 15 effets animés derrière Kõra, qui suivent sa vraie trajectoire (virages,
+  changements de voie, sauts), s'allongent avec la vitesse et s'effacent doucement. Une seule traînée portée à la fois,
+  indépendamment du masque ; « Sans traînée » ou le bouton *Retirer* l'enlèvent. Au menu et dans la boutique, la
+  traînée choisie dessine un anneau autour de Kõra (aperçu en temps réel). Les anciennes traînées de la version 25
+  sont reprises : les lucioles deviennent Kitsunebi, les flammes sont remboursées (1 800 pièces).
+
+| Rareté | Traînées (prix en pièces) |
+|---|---|
+| Commune (un seul effet, sobre) | Souffle du vent 250 · Sakura 350 · Braises 300 · Encre Sumi 450 · Rosée 300 · Vent de bambou 350 · Brume matinale 400 |
+| Rare (deux effets, plus lumineux) | Kitsunebi 1 200 · Vague impériale 1 500 · Calligraphie sacrée 1 800 · Foudre de Raijin 2 000 · Danse du Momiji 1 400 |
+| Légendaire (effets superposés, animation d'acquisition) | Ryū ancestral 7 500 · Malédiction de l'Oni 6 000 · Héritage de Tsukuyomi 10 000 |
+
+- Technique des traînées : au plus deux rubans (bandes de triangles posées sur le chemin parcouru, motif calculé
+  par un petit shader : vent, encre, vague, nébuleuse, flammes, foudre, écailles de dragon) et trois couches de
+  particules (sprites dessinés sur une toile). Tout est créé une fois et réutilisé ; le nombre de particules
+  (45 / 80 / 130 par couche) et de segments suit la qualité du rendu ; au plus 6 appels de dessin. Les effets
+  s'estompent près de la caméra et restent sous Kõra à l'écran, sans masquer les obstacles.
 - Purement cosmétique : aucun avantage de jeu. La bourse, les masques achetés et le masque porté sont sauvegardés
   sur le téléphone (ils restent après fermeture du jeu).
 
@@ -214,7 +231,7 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `src/materials.js` | Matériaux et shaders : nuages, montagnes, mer de nuages, halos |
 | `src/scenery.js` | Décors (torii, lanternes de pierre, îles, pins, pagodes…), montagnes lointaines, cerfs-volants, pétales |
 | `src/kora.js` | Le personnage : masque sculpté, flamme, cordon, bandelettes et rubans simulés, effets des masques légendaires |
-| `src/trails.js` | Traînées de particules (pétales, lucioles, flammes) |
+| `src/trails.js` | Les 15 traînées : rubans qui suivent la trajectoire, particules, tête du dragon, aperçu en anneau |
 | `src/skins.js` | Catalogue des masques et des traînées, textures peintes de chaque masque, sauvegarde de la bourse et des achats |
 | `src/shop.js` | La boutique : catalogue, filtres, achat, équipement, animations |
 | `src/leaderboard.js`, `src/rankui.js`, `src/config.js`, `firestore.rules` | Classement en ligne : nom, envoi des scores, écrans, réglages Firebase et règles de sécurité |
