@@ -81,7 +81,7 @@ Chaque partie commence dans le monde de base. Ensuite, au bout d'une distance ti
 nuages compris, jamais la même deux fois de suite : chaque partie a son propre parcours.
 La musique change de gamme, de tempo et d'instruments à chaque dimension.
 
-Une **huitième dimension secrète**, le **Cœur de la Tempête** (ciel violet et or, éclairs, gardée par la Grande Tempête),
+Une **huitième dimension secrète**, le **Cœur de la Tempête** (ciel violet et or, éclairs),
 rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
 
 ### L'histoire : cerfs-volants sacrés, légendes et renards
@@ -91,11 +91,9 @@ rejoint le tirage une fois les sept cerfs-volants sacrés réunis.
   ouvre le Cœur de la Tempête.
 - **Rouleaux de légende** : rares, posés sur la passerelle. Chacun révèle un des 12 fragments de la légende de Kõra.
 - **Livre des légendes** (bouton *Légendes* du menu) : les cerfs-volants trouvés, les fragments de la légende,
-  les secrets des renards et les gardiens des mondes.
+  et les secrets des renards.
 - **Les renards** : chaque fois que les kitsune rattrapent Kõra, l'écran de fin révèle un de leurs 8 secrets
   (pourquoi ils le poursuivent).
-- **Gardiens** : un grand esprit veille au loin sur chaque dimension (renard blanc, tengu, tortue-île, cerf d'automne,
-  lanterne, chouette des neiges, lièvre de la lune, Grande Tempête). Il s'élève des nuages à l'arrivée de Kõra et le salue.
 
 ### Bonus, missions, défi du jour
 
@@ -212,10 +210,9 @@ utiliser l'adresse IP de l'ordinateur (ex. `http://192.168.1.20:8000`).
 | `assets/skins/` | Vignettes des masques pour la boutique |
 | `src/kitsune.js` | Les renards-esprits qui poursuivent Kõra (modèle animé) |
 | `src/input.js` | Gestes de glissement et clavier |
-| `src/story.js` | Textes de l'histoire : cerfs-volants sacrés, légende, secrets des renards, gardiens, fin |
+| `src/story.js` | Textes de l'histoire : cerfs-volants sacrés, légende, secrets des renards, fin |
 | `src/progress.js` | Progression sauvegardée : cerfs-volants, rouleaux, missions et multiplicateur, défi du jour (graine) |
 | `src/pickups.js` | Bonus (éventail, omamori, envol), cerfs-volants sacrés et rouleaux sculptés en 3D, effets sur Kõra |
-| `src/guardians.js` | Les huit gardiens des dimensions, sculptés en 3D, qui saluent Kõra |
 | `src/fauna.js` | Hirondelles, grues, carpes koï et dragon, sculptés en 3D |
 | `src/fx.js` | Étincelles, poussière, traînées de vent |
 | `src/audio.js` | Moteur audio : musique du menu composée en direct, morceau des parties en boucle, bruitages (Web Audio) |

@@ -1,5 +1,5 @@
 // Textes de l'histoire de Kõra : cerfs-volants sacrés, fragments de la légende, secrets des renards,
-// gardiens des dimensions et fin de l'histoire. Tout est original.
+// et fin de l'histoire. Tout est original.
 
 // Un cerf-volant sacré caché dans chaque dimension (même ordre que les dimensions du jeu).
 export const KITES = [
@@ -23,8 +23,8 @@ export const LEGENDS = [
   { title: 'La nuit des fils coupés', text: "Une nuit sans lune, elle trancha les sept fils d'un seul éclair. Les cerfs-volants s'envolèrent chacun vers un monde différent, et les offrandes roulèrent dans toutes les directions." },
   { title: 'Les renards envoûtés', text: "Pour empêcher quiconque de réparer les fils, la Tempête souffla son orage sur les renards messagers d'Inari. Leurs yeux devinrent couleur d'éclair, et ils se mirent à chasser tout ce qui court." },
   { title: 'La course', text: "Kõra fut le seul à ne pas fuir. Un masque ne peut pas marcher, mais le vent, lui, peut courir : il s'élança sur la passerelle, les renards de l'orage à ses trousses." },
-  { title: 'Les gardiens', text: "Dans chaque monde, un grand esprit veille encore : le renard blanc, le tengu des nuées, la tortue-île, le cerf d'automne, la lanterne aux mille ans, la chouette des neiges et le lièvre de la lune. Ils saluent Kõra quand il passe." },
-  { title: 'Le chant revient', text: "À chaque pièce ramassée, le chant des offrandes revient un peu. Les gardiens l'entendent, et les mondes se rapprochent, juste assez pour que Kõra puisse passer de l'un à l'autre." },
+  { title: 'Les portails', text: "Là où les fils ont été coupés, le ciel s'est déchiré en portails de torii. Ils mènent d'un monde à l'autre sans prévenir, et Kõra ne sait jamais où il arrivera." },
+  { title: 'Le chant revient', text: "À chaque pièce ramassée, le chant des offrandes revient un peu. Les portails l'entendent, et les mondes se rapprochent, juste assez pour que Kõra puisse passer de l'un à l'autre." },
   { title: 'La promesse', text: "On raconte que le jour où les sept cerfs-volants voleront de nouveau ensemble, Kõra trouvera le chemin du Cœur de la Tempête… et que ce jour-là, même l'orage aura besoin d'un ami." },
 ];
 
@@ -38,12 +38,6 @@ export const FOX_LORE = [
   "Les plus vieux renards ont neuf queues. Ce sont eux qui résistent le mieux à l'orage, et eux qui courent le plus vite.",
   "Un renard a été vu, un soir, déposant une pièce au pied d'un torii. Peut-être que l'envoûtement s'affaiblit.",
   "Les renards ne craignent qu'une chose : la lumière des sept cerfs-volants réunis.",
-];
-
-// Gardiens des dimensions (même ordre que les dimensions ; le dernier garde le monde secret).
-export const GUARDIANS = [
-  'le grand renard blanc', 'le tengu des nuées', 'la tortue-île', "le cerf d'automne",
-  'la lanterne aux mille ans', 'la chouette des neiges', 'le lièvre de la lune', 'la Grande Tempête',
 ];
 
 // Fin de l'histoire : les sept cerfs-volants réunis.

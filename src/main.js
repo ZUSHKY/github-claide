@@ -16,8 +16,7 @@ import { wallet, skinById } from './skins.js';
 import { Shop } from './shop.js';
 import { RankUI, ordinal } from './rankui.js';
 import { POWER, PowerFx } from './pickups.js';
-import { Guardians } from './guardians.js';
-import { KITES, LEGENDS, FOX_LORE, GUARDIANS, ENDING, DIM_NAMES } from './story.js';
+import { KITES, LEGENDS, FOX_LORE, ENDING } from './story.js';
 import {
   progress, saveProgress, kitesFound, secretUnlocked, missionText, missionList, missionsStartRun, missionEvent,
   missionsEndRun, missionsTryLevelUp, today, dailyBest, dailyRecord, seededRandom,
@@ -104,7 +103,6 @@ const kora = new Kora(scene);
 kora.setSkin(skinById(wallet.equipped));
 const birds = new Birds(scene);
 const dragon = new Dragon(scene);
-const guardians = new Guardians(scene);
 const powerFx = new PowerFx(scene);
 const sparkles = new Sparkles(scene);
 scene.add(camera);
@@ -142,7 +140,7 @@ let dimFrom = 0, dimTo = 0, blend = 1, baseY = 0, schedule = [];
 // Bonus en cours : éventail (secondes), omamori (bouclier), envol (secondes), grace : invincible après un envol ou un bouclier brisé.
 const pw = { fan: 0, shield: false, fly: 0, grace: 0 };
 let daily = false;          // partie du défi du jour (parcours identique pour tout le monde)
-let runDims = 0, cleanFrom = 0, missionAt = 0, greetT = -1, foundThisRun = 0, scrollThisRun = false, endingPending = false;
+let runDims = 0, cleanFrom = 0, missionAt = 0, foundThisRun = 0, scrollThisRun = false, endingPending = false;
 
 // Chaque partie a son propre enchaînement : on part toujours du monde des temples, puis on change
 // de dimension au bout d'une distance tirée entre 350 et 800 m, à chaque fois. On puise dans un « sac »
@@ -207,7 +205,7 @@ function reset() {
   stormDist = STORM_FAR; runIn = 1; camYaw = koraYaw = 0; deathTimer = 0; camK = 2; deathKind = null;
   visualOffset.set(0, 0, 0);
   Object.assign(pw, { fan: 0, shield: false, fly: 0, grace: 0 });
-  runDims = 0; cleanFrom = START_DIST; missionAt = 0; greetT = -1; foundThisRun = 0; scrollThisRun = false;
+  runDims = 0; cleanFrom = START_DIST; missionAt = 0; foundThisRun = 0; scrollThisRun = false;
   missionsStartRun();
   placeKora();
   kora.reset();
@@ -326,7 +324,7 @@ function updatePlay(dt) {
     if (seg.transition) {
       sound.setDimension(seg.spec.to); input.clear();
       ui.veil.style.background = VEILS[seg.spec.to];
-      runDims++; greetT = 3.5;   // le gardien du nouveau monde salue Kõra peu après son arrivée
+      runDims++;
       announce(missionEvent('dims', runDims, 'set'));
     }
   }
@@ -458,7 +456,6 @@ function takePickup(it, seg) {
     progress.kites[it.dim] = true; saveProgress(); foundThisRun++;
     sparkles.burst(at); sparkles.burst(at); shake = 0.25; vibrate([30, 30, 60]);
     sound.sacred();
-    guardians.greet();
     const k = KITES[it.dim], n = kitesFound();
     toast(`<b style="color:#${k.color.toString(16).padStart(6, '0')}">${k.jp}</b> ${k.name}<small>Cerfs-volants sacrés : ${n} / 7</small>`, 'big');
     if (n === 7 && !progress.ending) { endingPending = true; setTimeout(() => toast('Les sept cerfs-volants sont réunis…', 'big'), 2600); }
@@ -637,9 +634,6 @@ function updateWorld(dt, time) {
     dragonTimer = 40 + Math.random() * 35;
   }
   dragon.update(dt, time);
-  // Gardien de la dimension : un grand esprit au loin, qui salue Kõra à son arrivée.
-  if (greetT > 0 && (greetT -= dt) <= 0 && state === 'play') { guardians.greet(); sound.guardian(); }
-  guardians.update(dt, time, idle() ? -1 : dim, camera.position, camYaw, baseY);
   powerFx.update(time, kora.root.position, koraYaw, state === 'play' || state === 'pause' ? { fan: pw.fan, shield: pw.shield, fly: pw.fly } : {});
   if (state === 'play') updatePowerHud();
   sparkles.update(dt);
@@ -912,14 +906,12 @@ function openLegends() {
     ? `<article class="leg"><h4><small>${i + 1}</small>${l.title}</h4><p>${l.text}</p></article>`
     : `<article class="leg lost"><h4><small>${i + 1}</small>Fragment perdu</h4><p>Un rouleau de légende t'attend quelque part sur la passerelle.</p></article>`).join('');
   const lore = FOX_LORE.map((t, i) => (i < progress.lore ? `<li>${t}</li>` : '<li class="lost">Les kitsune de l\'orage gardent encore ce secret…</li>')).join('');
-  const guards = GUARDIANS.map((g, i) => `<li><b>${DIM_NAMES[i]}</b> · ${i === 7 && !progress.ending ? '???' : g}</li>`).join('');
   $('legends-body').innerHTML = `
     <h3>凧 Cerfs-volants sacrés <span>${kitesFound()} / 7</span></h3>
     <div class="kite-grid">${kites}</div>
     ${progress.ending ? '<button class="shop-btn" id="ending-again">Revoir la fin de l\'histoire</button>' : ''}
     <h3>巻 La légende de Kõra <span>${progress.scrolls} / ${LEGENDS.length}</span></h3>${legends}
-    <h3>狐 Secrets des renards <span>${progress.lore} / ${FOX_LORE.length}</span></h3><ul class="lore">${lore}</ul>
-    <h3>守 Gardiens des mondes</h3><ul class="lore guards">${guards}</ul>`;
+    <h3>狐 Secrets des renards <span>${progress.lore} / ${FOX_LORE.length}</span></h3><ul class="lore">${lore}</ul>`;
   $('legends-body').scrollTop = 0;
   const again = $('ending-again');
   if (again) again.onclick = () => { sound.click(); showEnding(); };
@@ -968,4 +960,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Accès pour les tests automatisés et le débogage.
-window.__kora = { guardians, pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };
+window.__kora = { pw, progress, get daily() { return daily; }, takePickup, kora, wallet, shop, rankUI, view, renderer, camera, dragon, birds, get deathKind() { return deathKind; }, sound, get world() { return { from: dimFrom, to: dimTo, blend, dim: curDim() }; }, get schedule() { return schedule; }, get skyAt() { return skyAt; }, get state() { return state; }, get introT() { return introT; }, p, act, get distance() { return distance; }, get threads() { return threads; }, track };

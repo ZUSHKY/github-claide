@@ -674,7 +674,6 @@ export class Sound {
     if (big) this._play('taiko-o-ff', { t: t + 0.4, vol: 0.8, rate: 0.85, max: 2 });
   }
   // Un gardien salue Kõra : gong lointain.
-  guardian() { this._play('gong', { vol: 0.3, rate: 0.75, verb: 0.9, max: 1 }); }
 
   click() {
     this._play('wood-hi', { vol: 0.55, vary: 60, max: 3 });
