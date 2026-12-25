@@ -88,6 +88,9 @@ describe('catalogue', () => {
   it('contient au moins 100 défis, identifiants uniques, toutes catégories servies', () => {
     expect(CHALLENGES.length).toBeGreaterThanOrEqual(100);
     expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(CHALLENGES.length);
+    // Aucune question posée deux fois.
+    const questions = CHALLENGES.flatMap((c) => (c.body.kind === 'quiz' ? c.body.questions.map((q) => q.q) : 'question' in c.body && c.body.kind !== 'order' ? [c.body.question] : []));
+    expect(new Set(questions).size).toBe(questions.length);
     for (const k of CATEGORY_IDS) expect(CHALLENGES.filter((c) => c.category === k).length, k).toBeGreaterThanOrEqual(8);
     for (const c of CHALLENGES) {
       expect(c.reward).toBeGreaterThan(c.minBid);
@@ -101,6 +104,9 @@ describe('catalogue', () => {
     expect(matches('ELEPHANT', ['éléphant'])).toBe(true);
     expect(matches('1997', ['1998'])).toBe(false);
     expect(matches('chien', ['chat'])).toBe(false);
+    expect(matches('5 ans', ['3', '3 ans'])).toBe(false);
+    expect(matches('3 ans', ['3', '3 ans'])).toBe(true);
+    expect(matches('Reykjavic', ['Reykjavik'])).toBe(true);
   });
   it('16 avatars, un par joueur', () => expect(new Set(AVATARS).size).toBe(16));
 });

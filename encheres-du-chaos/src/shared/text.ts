@@ -27,7 +27,8 @@ export function matches(given: string, answers: string[]): boolean {
   return answers.some((a) => {
     const n = normalize(a);
     if (g === n || g.replace(/ /g, '') === n.replace(/ /g, '')) return true;
-    if (/^\d+$/.test(n)) return false;
+    // Un chiffre faux n'est pas une faute de frappe.
+    if (/\d/.test(n)) return false;
     return distance(g, n) <= (n.length >= 9 ? 2 : n.length >= 5 ? 1 : 0);
   });
 }
