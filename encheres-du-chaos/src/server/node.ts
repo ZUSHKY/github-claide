@@ -9,7 +9,7 @@ import { newRoom, Room } from './engine/room.ts';
 import { cryptoRng } from './engine/rng.ts';
 import type { RoomState } from './engine/state.ts';
 import { decode, PING, PONG, Throttle } from './wire.ts';
-import { RULES } from '../shared/config.ts';
+import { PHASE_MS, RULES } from '../shared/config.ts';
 import { isCode, makeCode, normalizeCode } from '../shared/text.ts';
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -17,6 +17,9 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const CLIENT = resolve(process.env.CLIENT_DIR ?? join(HERE, '../client'));
 const DATA = resolve(process.env.DATA_DIR ?? 'data/rooms');
 mkdirSync(DATA, { recursive: true });
+// Pour les tests : raccourcit les étapes d'animation (CADENCE=0.3), sans toucher aux enchères ni aux défis.
+const cadence = Number(process.env.CADENCE ?? 1);
+if (cadence > 0 && cadence < 1) for (const k of ['intro', 'event', 'reveal', 'revealMystery', 'hammer', 'result', 'ranks'] as const) (PHASE_MS as Record<string, number>)[k]! *= cadence;
 
 interface Live { room: Room; sockets: Map<string, WebSocket>; timer: NodeJS.Timeout | null; saving: NodeJS.Timeout | null }
 const rooms = new Map<string, Live>();
@@ -89,7 +92,7 @@ const server = createServer((req, res) => {
   const api = url.pathname.match(/^\/api\/rooms\/([^/]+)$/);
   if (api) {
     const l = rooms.get(normalizeCode(api[1]!));
-    return l ? json(res, 200, { ok: true, phase: l.room.s.phase }) : json(res, 404, { error: 'Salle introuvable.' });
+    return l ? json(res, 200, l.room.summary()) : json(res, 404, { error: 'Salle introuvable.' });
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Méthode non permise.' });
   let file = join(CLIENT, normalizePath(decodeURIComponent(url.pathname)));

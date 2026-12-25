@@ -1,0 +1,108 @@
+# Les Enchères du Chaos
+
+> Mise gros, bluffe bien, assume tes défis.
+
+Party game multijoueur en ligne, de 2 à 16 joueurs, chacun sur son téléphone. Un simple lien suffit : ni installation, ni compte.
+Un défi apparaît, toute la table enchérit en direct, le plus offrant paie sa mise et doit s'exécuter. Le plus riche à la fin gagne.
+Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
+
+## Jouer
+
+1. Ouvrir le site, **Créer une salle**, choisir un pseudo et un avatar.
+2. **Inviter** (lien, code à 5 caractères ou QR code).
+3. Régler la partie : 8, 15 ou 25 manches, catégories, « même pièce / en appel / sans se parler », cartes bonus, événements, défis maison.
+4. **Lancer la partie**.
+
+- **Sur une télé ou un ordinateur** : ouvrir `/tv/CODE`. Facultatif, tout se joue aussi sans écran commun.
+- **À distance** : certains défis se jouent à voix haute. Lancez un appel à côté (WhatsApp, FaceTime, Discord…), ou choisissez « Sans se parler » pour retirer ces défis.
+- **Page actualisée, réseau perdu, téléphone verrouillé** : on retrouve sa place, ses pièces et ses cartes. Si tout le monde disparaît, la partie se fige et reprend au retour du premier joueur.
+- **Retardataire** : il entre en cours de partie avec le solde le plus bas de la table.
+
+## Mettre en ligne
+
+Le jeu a besoin d'un serveur qui garde des connexions ouvertes : GitHub Pages et Netlify ne conviennent pas. Deux hébergements sont prêts.
+
+### Cloudflare Workers (conseillé)
+
+Offre gratuite sans carte bancaire, pas de mise en veille, chaque salle garde son état dans son propre *Durable Object*.
+
+**Depuis le tableau de bord, sans ligne de commande**
+
+1. Créer un compte sur [dash.cloudflare.com](https://dash.cloudflare.com).
+2. **Workers & Pages** → **Create** → **Import a repository**, puis autoriser GitHub et choisir ce dépôt.
+3. Régler : nom du projet `encheres-du-chaos`, *Root directory* `encheres-du-chaos`, *Build command* `npm run build:client`, *Deploy command* `npx wrangler deploy`.
+4. **Deploy**. L'adresse publique est `https://encheres-du-chaos.<votre-compte>.workers.dev`. Chaque envoi sur la branche choisie redéploie le jeu.
+
+**Depuis un terminal**
+
+```bash
+npm ci
+npx wrangler login     # ou : export CLOUDFLARE_API_TOKEN=…  (modèle « Edit Cloudflare Workers »)
+npm run deploy
+```
+
+### Serveur Node (Render, Fly.io, Railway, VPS…)
+
+Le `Dockerfile` suffit. Une seule instance (les salles vivent en mémoire), WebSocket autorisés, et un disque monté sur `/data` pour que les parties survivent à un redémarrage. Sur une offre gratuite qui s'endort, la première visite peut prendre environ une minute.
+
+## Développer
+
+Node 20 ou plus récent.
+
+```bash
+npm ci
+npm run dev          # jeu sur http://localhost:5173, accessible aux téléphones du même Wi-Fi
+npm run build        # construit le client et le serveur Node dans dist/
+npm start            # lance le serveur Node construit (http://localhost:8787)
+npm run cf:dev       # lance la version Cloudflare en local
+npm run typecheck
+npm test             # moteur : règles, votes, pouvoirs, déconnexions, parties entières simulées
+node tests/e2e/reseau.mjs                  # 16 joueurs simultanés (BASE=http://… pour viser un autre serveur)
+npm run test:e2e                           # partie complète dans de vrais navigateurs (Playwright requis)
+node tests/e2e/galerie.mjs captures        # une capture de chaque écran, en quatre tailles
+```
+
+Pour essayer seul avec plusieurs joueurs, utiliser des fenêtres de navigation privée : deux onglets du même navigateur partagent la même place.
+
+| Variable (serveur Node) | Rôle | Défaut |
+| --- | --- | --- |
+| `PORT` | port d'écoute | `8787` |
+| `DATA_DIR` | sauvegarde des salles | `data/rooms` |
+| `CLIENT_DIR` | fichiers du client | `dist/client` |
+| `CADENCE` | raccourcit les animations pendant les tests (ex. `0.5`) | `1` |
+
+## Architecture
+
+```
+src/shared/          règles chiffrées (config.ts), types des messages (protocol.ts), défis (challenges/)
+src/server/engine/   le moteur : une classe Room pure, sans réseau ni horloge
+src/server/node.ts   hébergement Node + ws, sauvegarde en fichiers JSON
+src/server/worker.ts hébergement Cloudflare, une salle = un Durable Object
+src/client/          React : écrans, mini-jeux, dessins SVG, son synthétisé
+```
+
+Le serveur est la seule source de vérité. Les téléphones n'envoient que des intentions (« je mise 200 », « je touche la cible 12 ») ; le moteur vérifie, applique dans l'ordre d'arrivée, puis renvoie à chacun sa propre vue. Les mises à l'aveugle, les votes, les défis mystères et les bonnes réponses ne quittent jamais le serveur avant l'heure. Les chronomètres sont calés sur l'horloge du serveur.
+
+Deux limites assumées : le temps de réflexe est mesuré par le téléphone (seule façon de ne pas pénaliser une connexion lente), puis borné par le serveur ; et le vote du public repose sur la bonne foi de vos amis.
+
+### Ajouter des défis
+
+Une ligne dans `src/shared/challenges/`, avec un identifiant neuf :
+
+```ts
+defi('culture-11', 'culture', 2, 'Titre', 'Ce qu’on lit avant d’enchérir.', quiz(2,
+  qcm('Question ?', 'Bonne réponse', 'Mauvaise', 'Mauvaise', 'Mauvaise'), /* … */)),
+defi('humour-15', 'humour', 1, 'Titre', 'Résumé.', oral('Consigne complète.'), { seconds: 45 }),
+```
+
+Autres types : `text`, `estimate`, `order`, `game`, `drawGuess`, `drawFree`, `consensus`, `duelGame`, `duelOral` (voir `src/shared/challenge.ts`). Récompenses, durées et difficulté des mini-jeux se règlent dans `src/shared/config.ts`.
+
+### Ajouter une carte bonus
+
+Sa fiche dans `POWERS` (`src/shared/config.ts`), son effet dans `src/server/engine/powers.ts`, son dessin dans `src/client/art/Icone.tsx`, sa condition d'affichage dans `jouable` (`src/client/screens/Partie.tsx`).
+
+## Ressources
+
+- Logo : fourni par l'auteur du projet.
+- Personnages, icônes, musiques et bruitages : créés pour ce jeu (SVG et synthèse sonore en direct, aucun fichier audio).
+- Polices : [Titan One](https://fonts.google.com/specimen/Titan+One) et [Rubik](https://fonts.google.com/specimen/Rubik), licence SIL Open Font.

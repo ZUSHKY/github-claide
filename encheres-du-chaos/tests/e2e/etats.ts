@@ -1,0 +1,47 @@
+/** Fabrique, avec le vrai moteur, une situation de chaque écran du jeu. Sert à la galerie visuelle. */
+import { writeFileSync } from 'node:fs';
+import { Table } from '../unit/table.ts';
+import { CHALLENGES } from '../../src/shared/challenges/index.ts';
+import { validationOf } from '../../src/shared/challenge.ts';
+import type { EventId } from '../../src/shared/config.ts';
+
+const NOMS = ['Léa', 'Malik', 'Zoé', 'Tom', 'Inès'];
+const out: { nom: string; vues: unknown[] }[] = [];
+const defi = (id: string) => CHALLENGES.find((c) => c.id === id)!;
+function table(n = 5, seed = 7) { const t = new Table(seed); NOMS.slice(0, n).forEach((x) => t.join(x)); t.room.connect('tv', { t: 'hello', role: 'screen', token: 'x'.repeat(30) }); return t; }
+function photo(nom: string, t: Table, joueurs = ['Léa', 'Malik', 'tv']) { t.room.push(false); out.push({ nom, vues: joueurs.map((j) => t.view(j)) }); }
+function jusqua(id: string, seed = 7) {
+  const t = table(5, seed); t.say('Léa', { t: 'settings', patch: { events: false } }).say('Léa', { t: 'start' });
+  t.p('Malik').balance = 1450; t.p('Tom').balance = 380; t.p('Léa').powers = ['assurance', 'double', 'temps']; t.p('Malik').powers = ['blocage'];
+  t.next(defi(id)); return t;
+}
+const gagne = (t: Table) => t.bid('Zoé', 125).bid('Léa', 250).until('ready');
+{
+  const t = table(3); photo('salon', t); t.join('Tom').join('Inès'); for (const n of NOMS.slice(1, 4)) t.say(n, { t: 'ready', v: true }); photo('salon-plein', t);
+  for (let i = 0; i < 11; i++) t.join(`Joueur ${i}`, `p${i}`); photo('salon-16', t); t.say('Léa', { t: 'start' }).until('auction'); t.bid('Malik', 200); photo('encheres-16', t); t.until('ranks'); t.wait(1800); photo('classement-16', t);
+}
+for (const e of ['inflation', 'aveugle', 'bonus', 'interdit', 'jackpot', 'battle'] as EventId[]) {
+  const t = jusqua('geo-02'); t.until('hammer'); t.g.nextEventRound = t.g.round + 1; t.g.eventBag = [e]; t.s.settings.events = true; t.until('event'); t.wait(1800); photo(`evenement-${e}`, t);
+  if (e === 'aveugle') { t.until('auction'); t.bid('Malik', 300); photo('encheres-aveugle', t); }
+  if (e === 'interdit') { t.until('auction'); photo('encheres-interdit', t); }
+  if (e === 'battle') { t.until('challenge'); t.wait(5000); photo('battle', t); t.until('result'); photo('battle-resultat', t); }
+}
+{ const t = jusqua('mystere-08'); t.g.auction = null; t.s.phase = 'reveal'; photo('annonce-mystere', t); }
+{ const t = jusqua('humour-02'); t.g.auction = null; t.s.phase = 'reveal'; photo('annonce', t); }
+{ const t = jusqua('cinema-02'); t.wait(3000); photo('encheres-vides', t); t.bid('Malik', 175); t.wait(800); photo('encheres', t); t.say('Malik', { t: 'power', power: 'blocage', target: t.id('Léa') }); photo('encheres-bloque', t); t.wait(3500).bid('Léa', 325); photo('encheres-tete', t); t.until('hammer'); t.wait(1500); photo('adjuge', t); }
+{ const t = jusqua('sport-04'); t.wait(20_100); photo('personne', t); }
+for (const [nom, id] of [['quiz', 'cinema-02'], ['texte', 'logique-05'], ['estimation', 'estim-03'], ['ordre', 'musique-07'], ['cibles', 'rapide-02'], ['reflexe', 'rapide-04'], ['sequence', 'memoire-02'], ['calcul', 'logique-02'], ['taps', 'rapide-06'], ['paires', 'memoire-06'], ['paires-petit', 'memoire-04'], ['oral', 'humour-04'], ['dessin', 'dessin-02'], ['dessin-libre', 'dessin-06'], ['consensus', 'amis-01'], ['duel', 'duel-03'], ['duel-oral', 'duel-07']] as const) {
+  const t = gagne(jusqua(id)); photo(`pret-${nom}`, t);
+  if (nom === 'duel') { t.say('Léa', { t: 'opponent', id: t.id('Malik') }); photo('pret-duel-choisi', t); }
+  if (nom === 'oral') { t.say('Léa', { t: 'power', power: 'double' }).say('Léa', { t: 'power', power: 'assurance' }); photo('pret-pouvoirs', t); }
+  t.say('Léa', { t: 'go' }).until('challenge'); t.wait(nom === 'cibles' || nom === 'reflexe' ? 6200 : nom === 'sequence' ? 3700 : 5000);
+  if (nom === 'dessin') t.say('Malik', { t: 'guess', text: 'licorne' }).say('Tom', { t: 'guess', text: 'un camion' });
+  if (nom === 'taps') t.say('Léa', { t: 'input', d: { game: 'taps', count: 31 } });
+  photo(`defi-${nom}`, t);
+  if (nom === 'quiz') { t.say('Léa', { t: 'input', d: { game: 'quiz', idx: 0, choice: 1 } }); photo('defi-quiz-reponse', t); }
+  if (validationOf(t.g.challenge!.body) === 'vote') { t.until('vote'); photo(`vote-${nom}`, t); if (nom === 'oral') { t.say('Malik', { t: 'vote', ok: true }).say('Zoé', { t: 'vote', ok: false }).say('Tom', { t: 'vote', ok: true }).say('Inès', { t: 'vote', ok: false }).until('judge'); photo('egalite', t); } }
+  t.until('result'); photo(`resultat-${nom}`, t);
+  if (nom === 'oral') { t.until('ranks'); t.wait(2000); photo('classement', t); t.g.paused = true; photo('pause', t); t.say('Léa', { t: 'end' }); photo('podium', t); }
+}
+{ const t = gagne(jusqua('humour-01')); t.say('Léa', { t: 'go' }).until('vote'); for (const n of NOMS.slice(1)) t.say(n, { t: 'vote', ok: true }); t.g.challenge!.difficulty = 3; t.p('Léa').powers = []; t.until('result'); photo('resultat-gagne', t); }
+writeFileSync(process.argv[2]!, JSON.stringify(out));

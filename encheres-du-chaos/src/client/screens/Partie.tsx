@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react';
+import { EVENTS, POWERS, REACTIONS, type PowerId } from '../../shared/config.ts';
+import type { Fx, GameView, PlayerView, RoomView } from '../../shared/protocol.ts';
+import { coins } from '../../shared/text.ts';
+import { Avatar } from '../art/Avatar.tsx';
+import { Icone } from '../art/Icone.tsx';
+import { net, useNet } from '../net.ts';
+import { aller } from '../route.ts';
+import { place } from '../store.ts';
+import { son, vibre } from '../sound.ts';
+import { CartePouvoir } from '../ui/Carte.tsx';
+import { Btn, Meche, Modale, ReglageSon, Solde, toast, useNow } from '../ui/commun.tsx';
+import { gerbe, pluie } from '../ui/particules.ts';
+import { Adjuge, Annonce, Classement, Defi, Encheres, Evenement, Intro, Podium, Preparation, Resultat, Vote } from './Etapes.tsx';
+import { inviter, Qr } from './Salon.tsx';
+
+export interface Ctx { room: RoomView; g: GameView; me: PlayerView | undefined; qui: (id: string | null | undefined) => PlayerView | undefined; ecran: boolean }
+
+/** Cartes jouables maintenant, avec la raison sinon. Le serveur revérifie toujours. */
+export function jouable(id: PowerId, { room, g, me }: Ctx): boolean {
+  const mien = g.performerId === me?.id;
+  switch (id) {
+    case 'assurance': return room.phase === 'ready' && mien && !g.insured;
+    case 'double': return room.phase === 'ready' && mien && !g.doubled && g.event !== 'jackpot';
+    case 'change': return room.phase === 'ready' && mien && g.event !== 'jackpot';
+    case 'temps': return ['ready', 'challenge'].includes(room.phase) && mien && g.bonusMs === 0;
+    case 'espion': return ['reveal', 'auction'].includes(room.phase) && g.challenge?.hidden === true;
+    case 'blocage': return room.phase === 'auction' && !g.auction?.blind;
+  }
+}
+
+export function Partie({ room, ecran }: { room: RoomView; ecran: boolean }) {
+  const g = room.game!;
+  const me = room.players.find((p) => p.id === room.you?.id);
+  const ctx: Ctx = { room, g, me, ecran, qui: (id) => room.players.find((p) => p.id === id) };
+  const { phase } = room;
+  useAmbiance(ctx);
+  const scene = (() => {
+    switch (phase) {
+      case 'intro': return <Intro {...ctx} />;
+      case 'event': return <Evenement {...ctx} />;
+      case 'reveal': return <Annonce {...ctx} />;
+      case 'auction': return <Encheres {...ctx} />;
+      case 'hammer': return <Adjuge {...ctx} />;
+      case 'ready': return <Preparation {...ctx} />;
+      case 'challenge': return <Defi {...ctx} />;
+      case 'vote': case 'judge': return <Vote {...ctx} />;
+      case 'result': return <Resultat {...ctx} />;
+      case 'ranks': return <Classement {...ctx} />;
+      default: return <Podium {...ctx} />;
+    }
+  })();
+  const chrono = ['auction', 'ready', 'challenge', 'vote', 'judge'].includes(phase);
+  return (
+    <div className={`partie phase-${phase} ${g.event ? `ev-${g.event}` : ''} ${ecran ? 'tv' : ''}`}>
+      <Hud {...ctx} />
+      {ecran && <aside className="tv-cote"><ListeTv {...ctx} /><div className="tv-qr"><Qr code={room.code} /><div><span>Rejoindre</span><strong>{room.code}</strong></div></div></aside>}
+      {!ecran && !['podium', 'intro', 'ranks', 'challenge', 'ready'].includes(phase) && <Rail {...ctx} />}
+      <div className="mecheligne">{chrono && <Meche start={room.phaseStartedAt} end={room.phaseEndsAt} sons={phase !== 'ready' || g.performerId === me?.id} />}</div>
+      <main className="scene" key={`${phase}-${g.round}`}>{scene}</main>
+      <Bas {...ctx} />
+      <Effets {...ctx} />
+    </div>
+  );
+}
+
+function Hud(ctx: Ctx) {
+  const { room, g, me, ecran } = ctx;
+  const [menu, setMenu] = useState(false);
+  return (
+    <header className="hud">
+      <span className="manche">{g.round ? <>Manche <b>{g.round}</b>/{g.totalRounds}</> : 'C’est parti'}</span>
+      {g.event && room.phase !== 'event' && <span className="hud-event"><Icone id={g.event} /><b>{EVENTS[g.event].label}</b></span>}
+      <span className="hud-droite">
+        {me ? <Solde v={me.balance} /> : <span className="role">{ecran ? 'Écran partagé' : 'Spectateur'}</span>}
+        <Btn ton="nuit" icone="menu" className="petit" aria-label="Menu" onClick={() => setMenu(true)} />
+      </span>
+      {menu && <Menu {...ctx} onClose={() => setMenu(false)} />}
+    </header>
+  );
+}
+
+function Menu({ room, g, me, ecran, onClose }: Ctx & { onClose: () => void }) {
+  const hote = me?.isHost;
+  const [sur, setSur] = useState<'fin' | 'partir' | string | null>(null);
+  const fini = room.phase === 'podium';
+  return (
+    <Modale titre={`Salle ${room.code}`} onClose={onClose}>
+      <div className="pile menu">
+        <ReglageSon />
+        <Btn ton="violet" icone="partage" onClick={() => void inviter(room.code)}>Inviter quelqu’un</Btn>
+        {hote && !fini && <>
+          <h4>Hôte</h4>
+          <Btn ton="nuit" onClick={() => { net.send({ t: 'pause', v: !(g.paused || g.pauseAsked) }); onClose(); }}>{g.paused ? 'Reprendre la partie' : g.pauseAsked ? 'Annuler la pause' : 'Pause après cette manche'}</Btn>
+          <Btn ton="nuit" onClick={() => { net.send({ t: 'skip' }); onClose(); }}>Passer cette étape</Btn>
+          {sur === 'fin' ? <Btn ton="orange" onClick={() => { net.send({ t: 'end' }); onClose(); }}>Oui, aller au podium</Btn> : <Btn ton="nuit" onClick={() => setSur('fin')}>Terminer la partie maintenant</Btn>}
+          <ul className="menu-joueurs">{room.players.filter((p) => p.id !== me?.id).map((p) => <li key={p.id} className={p.connected ? '' : 'absent'}><Avatar id={p.avatar} /><b>{p.name}</b>{sur === p.id ? <Btn ton="orange" className="petit" onClick={() => { net.send({ t: 'kick', id: p.id }); setSur(null); }}>Retirer ?</Btn> : <Btn ton="nuit" className="petit" icone="non" aria-label={`Retirer ${p.name}`} onClick={() => setSur(p.id)} />}</li>)}</ul>
+        </>}
+        {sur === 'partir' ? <><p className="note">Tu perdras ta place et tes pièces.</p><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Oui, quitter</Btn></>
+          : <Btn ton="orange" onClick={() => { if (me) setSur('partir'); else { place.drop(room.code); net.close(); aller('/'); } }}>{ecran ? 'Quitter l’écran partagé' : 'Quitter la partie'}</Btn>}
+      </div>
+    </Modale>
+  );
+}
+
+function etatRail(p: PlayerView, { room, g }: Ctx): string {
+  const a = g.auction;
+  if (room.phase === 'auction' && a) {
+    if (a.leaderId === p.id) return 'tete';
+    if (a.passed.includes(p.id) || !a.eligible.includes(p.id)) return 'hors';
+    if (a.blind && a.bidders.includes(p.id)) return 'scelle';
+  }
+  if (g.vote && room.phase === 'vote') return g.vote.done.includes(p.id) ? 'scelle' : g.vote.voters.includes(p.id) ? '' : 'hors';
+  if (p.id === g.performerId) return 'tete';
+  return '';
+}
+function Rail(ctx: Ctx) {
+  const { room, me } = ctx;
+  const now = useNow(300, room.phase === 'auction');
+  const liste = [...room.players].sort((a, b) => a.rank - b.rank);
+  return (
+    <ul className="rail" aria-label="Joueurs">{liste.map((p) => {
+      const bloque = room.phase === 'auction' && (ctx.g.auction?.blocked[p.id] ?? 0) > now;
+      return <li key={p.id} data-joueur={p.id} className={`${etatRail(p, ctx)} ${p.connected ? '' : 'absent'} ${p.id === me?.id ? 'moi' : ''}`}><span className="rail-av"><Avatar id={p.avatar} />{bloque && <Icone id="blocage" className="rail-bloc" />}{!p.connected && <em>…</em>}</span><b>{p.name}</b><small>{coins(p.balance)}</small></li>;
+    })}</ul>
+  );
+}
+function ListeTv(ctx: Ctx) {
+  const liste = [...ctx.room.players].sort((a, b) => a.rank - b.rank);
+  return <ol className={`tv-liste ${liste.length > 8 ? 'serre' : ''}`}>{liste.map((p) => <li key={p.id} data-joueur={p.id} className={`${etatRail(p, ctx)} ${p.connected ? '' : 'absent'}`}><i>{p.rank}</i><Avatar id={p.avatar} /><b>{p.name}</b><Solde v={p.balance} /></li>)}</ol>;
+}
+
+/** Bas de l'écran : ma main de cartes et les réactions. */
+function Bas(ctx: Ctx) {
+  const { room, g, me, ecran } = ctx;
+  const [ouverte, setO] = useState<PowerId | null>(null);
+  if (ecran || ['intro', 'event', 'hammer'].includes(room.phase)) return null;
+  const main = ['reveal', 'auction', 'ready', 'ranks'].includes(room.phase) || (room.phase === 'challenge' && g.performerId === me?.id) ? room.you?.powers ?? [] : [];
+  const occupe = room.phase === 'ready' && g.performerId === me?.id;
+  const joue = room.phase === 'challenge' && g.session !== null;
+  if (joue || (room.phase === 'challenge' && g.performerId === me?.id)) {
+    return main.includes('temps') && jouable('temps', ctx) ? <footer className="bas"><button type="button" className="mini-carte prete" onClick={() => net.send({ t: 'power', power: 'temps' })}><Icone id="temps" /><b>+10 secondes</b></button></footer> : null;
+  }
+  return (
+    <footer className="bas">
+      {me && room.phase !== 'podium' && main.length > 0 && <div className="main-cartes">{main.map((id, i) => <button type="button" key={`${id}${i}`} className={`mini-carte ${jouable(id, ctx) ? 'prete' : ''}`} onClick={() => { son.play('carte'); setO(id); }}><Icone id={id} /><b>{POWERS[id].label}</b></button>)}</div>}
+      {!occupe && !['auction', 'reveal'].includes(room.phase) && <div className="reactions">{REACTIONS.map((r) => <button type="button" key={r} aria-label={`Réagir : ${r}`} onClick={() => { net.send({ t: 'react', r }); vibre(8); }}><Icone id={r} /></button>)}</div>}
+      {ouverte && main.includes(ouverte) && <Modale titre={POWERS[ouverte].label} onClose={() => setO(null)} className="modale-carte">
+        <div className="centre">
+          <CartePouvoir id={ouverte} />
+          <p className="note">{POWERS[ouverte].when} Utilisable une seule fois.</p>
+          {!jouable(ouverte, ctx) ? <Btn ton="nuit" onClick={() => setO(null)}>Garder pour plus tard</Btn>
+            : ouverte === 'blocage' ? <div className="cibles-joueurs">{room.players.filter((p) => p.id !== me?.id && g.auction!.eligible.includes(p.id) && !g.auction!.passed.includes(p.id)).map((p) => <button type="button" key={p.id} onClick={() => { net.send({ t: 'power', power: 'blocage', target: p.id }); setO(null); }}><Avatar id={p.avatar} /><b>{p.name}</b></button>)}</div>
+              : <Btn className="grand" onClick={() => { net.send({ t: 'power', power: ouverte }); setO(null); }}>Jouer cette carte</Btn>}
+        </div>
+      </Modale>}
+    </footer>
+  );
+}
+
+/** Animations plein écran déclenchées par le serveur : cartes jouées, réactions, enchères. */
+function Effets(ctx: Ctx) {
+  const [pouvoir, setP] = useState<{ n: number; id: string; power: PowerId; target?: string } | null>(null);
+  const [bulles, setB] = useState<{ n: number; r: string; x: number; nom: string }[]>([]);
+  const n = useRef(0);
+  const c = useRef(ctx); c.current = ctx;
+  useEffect(() => {
+    const f = (fx: Fx) => {
+      const { qui, me } = c.current;
+      if (fx.k === 'power') {
+        const k = ++n.current;
+        setP({ n: k, id: fx.id, power: fx.power, ...(fx.target ? { target: fx.target } : {}) });
+        son.play('pouvoir'); vibre(fx.target === me?.id ? [80, 40, 80] : 25);
+        setTimeout(() => gerbe('etoile', 22, innerWidth / 2, innerHeight * 0.45), 200);
+        setTimeout(() => setP((p) => (p?.n === k ? null : p)), 1700);
+      } else if (fx.k === 'react') {
+        const k = ++n.current;
+        if (fx.r === 'tomate') son.play('splat');
+        setB((b) => [...b.slice(-14), { n: k, r: fx.r, x: 8 + Math.random() * 80, nom: qui(fx.id)?.name ?? '' }]);
+        setTimeout(() => setB((b) => b.filter((x) => x.n !== k)), 2600);
+      } else if (fx.k === 'bid') {
+        son.play('enchere'); if (fx.id !== me?.id) vibre(15);
+        const el = document.querySelector('.mise-actuelle')?.getBoundingClientRect();
+        if (el) gerbe('piece', 7, el.left + el.width / 2, el.top + el.height / 2, 0.55);
+      } else if (fx.k === 'extend') toast(`+${Math.max(1, Math.round(fx.ms / 1000))} s : l’enchère se prolonge !`);
+      else if (fx.k === 'guess') { son.play('reussite'); toast(`${qui(fx.id)?.name ?? 'Un joueur'} a trouvé !`); }
+      else if (fx.k === 'host') toast(fx.id === me?.id ? 'Tu es maintenant l’hôte.' : `${qui(fx.id)?.name ?? 'Un joueur'} devient l’hôte.`);
+      else if (fx.k === 'join') { son.play('arrive'); toast(`${fx.name} rejoint la partie`); }
+      else if (fx.k === 'left') toast(`${fx.name} est parti`);
+    };
+    net.onFx.add(f); return () => { net.onFx.delete(f); };
+  }, []);
+  return (
+    <>
+      {pouvoir && <div className={`flash-pouvoir p-${pouvoir.power}`} key={pouvoir.n}><span className="rayons" /><div><p><Avatar id={ctx.qui(pouvoir.id)?.avatar ?? 'bombe'} />{ctx.qui(pouvoir.id)?.name}</p><CartePouvoir id={pouvoir.power} />{pouvoir.target && <p>sur <Avatar id={ctx.qui(pouvoir.target)?.avatar ?? 'bombe'} />{ctx.qui(pouvoir.target)?.name}</p>}</div></div>}
+      <div className="bulles" aria-hidden="true">{bulles.map((b) => <span key={b.n} className={b.r} style={{ left: `${b.x}%` }}><Icone id={b.r as 'rire'} />{b.nom && <b>{b.nom}</b>}</span>)}</div>
+    </>
+  );
+}
+
+/** Musique, bruitages et particules de chaque étape. */
+function useAmbiance({ room, g, me }: Ctx) {
+  const { phase } = room;
+  const { epoch } = useNet();
+  const prems = useRef(true);
+  useEffect(() => { prems.current = true; }, [epoch]);
+  useEffect(() => {
+    son.track(phase === 'podium' ? 'podium' : phase === 'auction' ? 'encheres' : phase === 'challenge' ? 'defi' : ['intro', 'ranks'].includes(phase) ? 'salon' : phase === 'ready' || phase === 'vote' ? 'encheres' : null);
+    // À la reconnexion, on ne rejoue pas les effets d'une étape déjà entamée.
+    const tard = net.now() - room.phaseStartedAt > 2500;
+    if (prems.current && tard) { prems.current = false; return; }
+    prems.current = false;
+    const t: number[] = [];
+    const later = (f: () => void, ms: number) => t.push(window.setTimeout(f, ms));
+    const r = g.result;
+    if (phase === 'event') { son.play('evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('piece', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
+    if (phase === 'reveal') son.play('carte');
+    if (phase === 'auction') son.play('depart');
+    if (phase === 'hammer' && g.performerId) { son.play('marteau'); later(() => { vibre(90); gerbe('braise', 34, innerWidth / 2, innerHeight * 0.5); }, 640); }
+    if (phase === 'hammer' && !g.performerId) son.play('passe');
+    if (phase === 'challenge') { const d = room.phaseStartedAt - net.now(); for (const k of [3, 2, 1]) if (d - k * 1000 > -200) later(() => son.play('tac'), Math.max(0, d - k * 1000)); later(() => son.play('depart'), Math.max(0, d)); }
+    if (phase === 'result' && r) {
+      const gagne = r.outcome === 'success' || (r.outcome === 'battle' && r.payouts.some((p) => p.id === me?.id && p.delta >= 100));
+      if (r.outcome === 'success' || r.outcome === 'battle') { son.play('reussite'); later(() => son.play('pieces'), 700); later(() => { pluie('confetti', r.performerId === me?.id || gagne ? 130 : 60); gerbe('piece', 26); }, 350); vibre([40, 30, 40, 30, 120]); }
+      else if (r.outcome === 'fail') { son.play('echec'); later(() => gerbe('larme', 26, innerWidth / 2, innerHeight * 0.36, 0.7), 300); if (r.performerId === me?.id) vibre(260); }
+      else son.play('passe');
+    }
+    if (phase === 'podium') { son.play('victoire'); for (const k of [900, 2000, 3400]) later(() => pluie('confetti', 120), k); }
+    return () => t.forEach(clearTimeout);
+  }, [phase, g.round]);
+}

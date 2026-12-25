@@ -80,7 +80,7 @@ export class Salle extends DurableObject<Env> {
     this.arm();
     return true;
   }
-  phase(): string | null { return this.room?.s.phase ?? null; }
+  summary() { return this.room?.summary() ?? null; }
 
   override async fetch(): Promise<Response> {
     const { 0: client, 1: server } = new WebSocketPair();
@@ -139,8 +139,8 @@ export default {
     const api = url.pathname.match(/^\/api\/rooms\/([^/]+)$/);
     if (api) {
       const code = normalizeCode(api[1]!);
-      const phase = isCode(code) ? await salle(code).phase() : null;
-      return phase ? json(200, { ok: true, phase }) : json(404, { error: 'Salle introuvable.' });
+      const summary = isCode(code) ? await salle(code).summary() : null;
+      return summary ? json(200, summary) : json(404, { error: 'Salle introuvable.' });
     }
     const ws = url.pathname.match(/^\/ws\/([^/]+)$/);
     if (ws) {

@@ -165,6 +165,9 @@ export class Room {
 
   // ─────────────────────────────── Joueurs ───────────────────────────────
 
+  /** Ce qu'on peut savoir d'une salle avant d'y entrer. */
+  summary() { return { ok: true, phase: this.s.phase, avatars: this.active().map((p) => p.avatar) }; }
+
   player(id: string | null | undefined): Player | null { return this.s.players.find((p) => p.id === id && !p.left) ?? null; }
   active(): Player[] { return this.s.players.filter((p) => !p.left); }
   private present(): Player[] { return this.active().filter((p) => this.online(p.id)); }

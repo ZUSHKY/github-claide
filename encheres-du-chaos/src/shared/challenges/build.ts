@@ -17,6 +17,15 @@ function defaultSeconds(body: ChallengeBody): number {
   }
 }
 
+/** Espaces insécables à la française, pour qu'un « ? » ou un « : » ne parte jamais seul à la ligne. */
+const typo = (s: string) => s.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+function typoDeep<T>(v: T): T {
+  if (typeof v === 'string') return typo(v) as T;
+  if (Array.isArray(v)) return v.map(typoDeep) as T;
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typoDeep(x)])) as T;
+  return v;
+}
+
 function defaultMinPlayers(body: ChallengeBody): number {
   return body.kind === 'consensus' || body.kind === 'duelOral' || body.kind === 'drawGuess' ? 3 : 2;
 }
@@ -26,7 +35,7 @@ export function defi(
   id: string, category: CategoryId, difficulty: Difficulty, title: string, brief: string, body: ChallengeBody, extra: Extra = {},
 ): Challenge {
   return {
-    id, category, difficulty, title, brief, body,
+    id, category, difficulty, title: typo(title), brief: typo(brief), body: typoDeep(body),
     seconds: extra.seconds ?? defaultSeconds(body),
     reward: extra.reward ?? DIFFICULTY[difficulty].reward,
     minBid: extra.minBid ?? DIFFICULTY[difficulty].minBid,
