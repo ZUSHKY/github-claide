@@ -60,7 +60,7 @@ export function Regles({ onClose }: { onClose: () => void }) {
     <Modale titre="Comment on joue ?" onClose={onClose} className="regles">
       <ol>
         <li><span className="regle-img"><Icone id="mystere" /></span><p><b>Un défi apparaît.</b> Quiz, dessin, réflexes, impro… Chacun a sa récompense, et tout le monde commence avec 1 000 pièces.</p></li>
-        <li><span className="regle-img"><Marteau /></span><p><b>Vingt secondes pour enchérir.</b> Le plus offrant remporte le défi. Les autres enchérisseurs engagent {RULES.sideRate * 100} % de leur mise : ils les gagnent si le défi rate, les perdent s’il réussit. Passer ne coûte rien.</p></li>
+        <li><span className="regle-img"><Marteau /></span><p><b>Vingt secondes pour enchérir.</b> Le plus offrant remporte le défi. Les autres enchérisseurs engagent {RULES.sideRate * 100} % de leur mise : ils les gagnent si le défi rate, les perdent s’il réussit. Passer sans avoir misé ne coûte rien.</p></li>
         <li><span className="regle-img"><Piece /></span><p><b>Le gagnant s’exécute.</b> Réussi : il récupère sa mise, plus la récompense, plus l’engagement des autres. Raté : il perd sa mise. Le jeu juge les quiz et les mini-jeux, le public vote pour le reste.</p></li>
         <li><span className="regle-img"><Icone id="couronne" /></span><p><b>Le plus riche gagne.</b> Entre-temps : cartes bonus, défis mystères et événements qui renversent la table.</p></li>
       </ol>
