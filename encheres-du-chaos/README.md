@@ -107,6 +107,6 @@ Sa fiche dans `POWERS` (`src/shared/config.ts`), son effet dans `src/server/engi
 
 ## Ressources
 
-- Logo : fourni par l'auteur du projet.
+- Logo et icône : fournis par l'auteur du projet.
 - Personnages, icônes, musiques et bruitages : créés pour ce jeu (SVG et synthèse sonore en direct, aucun fichier audio).
 - Polices : [Titan One](https://fonts.google.com/specimen/Titan+One) et [Rubik](https://fonts.google.com/specimen/Rubik), licence SIL Open Font.
