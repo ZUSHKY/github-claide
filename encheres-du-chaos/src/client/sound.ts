@@ -1,16 +1,27 @@
 /**
- * Son. Tout est synthétisé en direct : aucune musique ni aucun bruitage enregistré, donc aucune licence à gérer.
- * Le contexte audio ne démarre qu'au premier geste, comme l'exigent iOS et Android.
+ * Son. Trois couches :
+ *  - la musique, « Boogie Party » de Kevin MacLeod, jouée par un élément audio et baissée selon l'étape ;
+ *  - les effets Mixkit, réunis dans une seule piste découpée à la volée (voir scripts/sons.mjs) ;
+ *  - des sons synthétisés, pour les gestes très rapides et en secours si la piste d'effets manque.
+ * Rien ne démarre avant le premier geste, comme l'exigent iOS et Android.
  */
+import SONS from './sons.json';
 import { prefSon, type PrefSon } from './store.ts';
+
+const MUSIQUE = '/sons/boogie-party-1.mp3';
+/** Force de la musique à chaque étape. `calme` : quelqu'un parle, chante ou réfléchit. */
+const AMBIANCE = { salon: 1, encheres: 0.8, defi: 0.42, calme: 0.12, podium: 1, fond: 0.4 } as const;
+export type Track = keyof typeof AMBIANCE;
 
 let ctx: AudioContext | null = null;
 let master: GainNode, music: GainNode, sfx: GainNode;
 let pref: PrefSon = prefSon.get();
 let musicDefault = false;
-let track: Track | null = null;
-let step = 0, nextAt = 0, clock: number | undefined;
+let track: Track = 'salon';
 let noise: AudioBuffer;
+let effets: AudioBuffer | null = null;
+let el: HTMLAudioElement | null = null, source: 'vide' | 'charge' | 'prete' = 'vide';
+let baisse = 0;
 const subs = new Set<() => void>();
 
 export const son = {
@@ -21,16 +32,30 @@ export const son = {
   set(p: Partial<PrefSon>) { pref = { ...pref, ...p }; prefSon.set(pref); mix(); subs.forEach((f) => f()); },
   /** Par défaut, un seul appareil joue la musique : la télé, sinon le téléphone de l'hôte. */
   defaultMusic(on: boolean) { if (on !== musicDefault) { musicDefault = on; mix(); subs.forEach((f) => f()); } },
-  track(t: Track | null) { if (t !== track) { track = t; step = 0; if (ctx) nextAt = ctx.currentTime + 0.08; } },
-  play(n: keyof typeof SFX) { if (ctx?.state === 'running' && !pref.muet) SFX[n](ctx.currentTime + 0.005); },
+  track(t: Track) { if (t !== track) { track = t; mix(); } },
+  play(n: Nom) { if (ctx?.state === 'running' && !pref.muet) (effets && VRAIS[n] ? VRAIS[n] : SFX[n])(ctx.currentTime + 0.005); },
 };
 
+const veutMusique = () => ctx !== null && !document.hidden && son.musicOn() && !pref.muet && pref.volume > 0;
 function mix() {
   if (!ctx) return;
-  master.gain.setTargetAtTime(pref.muet ? 0 : pref.volume, ctx.currentTime, 0.03);
-  music.gain.setTargetAtTime(son.musicOn() ? 0.34 : 0, ctx.currentTime, 0.15);
+  const t = ctx.currentTime;
+  master.gain.setTargetAtTime(pref.muet ? 0 : pref.volume, t, 0.03);
+  music.gain.setTargetAtTime(veutMusique() ? 0.5 * AMBIANCE[track] * (t < baisse ? 0.35 : 1) : 0, t, 0.25);
+  if (!el) return;
+  if (!veutMusique()) { if (source === 'prete' && !el.paused) setTimeout(() => { if (!veutMusique()) el?.pause(); }, 700); return; }
+  if (source === 'vide') {
+    // Téléchargée une fois, seulement sur l'appareil qui joue la musique.
+    source = 'charge';
+    fetch(MUSIQUE).then((r) => { if (!r.ok || !/audio|octet/.test(r.headers.get('content-type') ?? '')) throw new Error('musique'); return r.blob(); })
+      .then((b) => { el!.src = URL.createObjectURL(b); el!.loop = true; source = 'prete'; mix(); })
+      .catch(() => { setTimeout(() => { source = 'vide'; mix(); }, 15_000); });
+  } else if (source === 'prete' && el.paused) el.play().catch(() => { /* attend le prochain geste */ });
 }
+/** Baisse la musique le temps d'un jingle. */
+function place(s: number) { if (!ctx) return; baisse = ctx.currentTime + s; mix(); setTimeout(mix, s * 1000 + 60); }
 
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 function unlock() {
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -38,21 +63,29 @@ function unlock() {
     ctx = new AC();
     master = ctx.createGain(); music = ctx.createGain(); sfx = ctx.createGain();
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 5;
-    music.gain.value = 0; sfx.gain.value = 0.85; master.gain.value = pref.muet ? 0 : pref.volume;
+    comp.threshold.value = -12; comp.ratio.value = 5;
+    music.gain.value = 0; sfx.gain.value = 0.9; master.gain.value = pref.muet ? 0 : pref.volume;
     music.connect(master); sfx.connect(master); master.connect(comp).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    clock = window.setInterval(schedule, 40);
+    // Un lecteur démarré pendant un geste garde ensuite le droit de jouer : on lui donne d'abord du silence.
+    el = new Audio(); el.src = SILENCE; el.preload = 'auto';
+    ctx.createMediaElementSource(el).connect(music);
+    void el.play().catch(() => {});
+    void piste?.then((b) => ctx!.decodeAudioData(b)).then((b) => { effets = b; }).catch(() => { /* sons synthétisés */ });
     mix();
   }
-  if (ctx.state !== 'running') void ctx.resume().then(() => subs.forEach((f) => f()));
+  if (ctx.state !== 'running') void ctx.resume().then(() => { mix(); subs.forEach((f) => f()); });
+  else if (source === 'prete' && el?.paused) mix();
 }
+/** La piste d'effets se télécharge dès l'ouverture, pour être prête au premier geste. */
+const piste = typeof fetch === 'undefined' ? null : fetch(SONS.url).then((r) => { if (!r.ok) throw new Error('effets'); return r.arrayBuffer(); });
+piste?.catch(() => {});
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, unlock, { passive: true, capture: true });
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
-  if (document.hidden) void ctx.suspend(); else { nextAt = ctx.currentTime + 0.1; void ctx.resume(); }
+  if (document.hidden) { el?.pause(); void ctx.suspend(); } else void ctx.resume().then(mix);
 });
 
 // ─────────── Briques ───────────
@@ -74,6 +107,7 @@ function hiss(at: number, dur: number, vol: number, freq: number, type: BiquadFi
 }
 const seq = (at: number, notes: number[], gap: number, o: Partial<Note> = {}) => notes.forEach((n, i) => n && tone({ at: at + i * gap, f: hz(n), dur: gap * 1.7, ...o }));
 
+type Nom = keyof typeof SFX;
 const SFX = {
   clic: (t: number) => tone({ at: t, f: 520, to: 780, dur: 0.06, type: 'triangle', vol: 0.22 }),
   piece: (t: number) => { tone({ at: t, f: hz(83), dur: 0.08, vol: 0.13 }); tone({ at: t + 0.07, f: hz(88), dur: 0.32, vol: 0.13 }); },
@@ -105,44 +139,65 @@ const SFX = {
     [60, 64, 67, 72, 76, 84].forEach((n) => tone({ at: t + 1.3, f: hz(n), dur: 1.9, type: 'triangle', vol: 0.1 })); hiss(t + 1.3, 1.6, 0.12, 5000);
   },
   arrive: (t: number) => seq(t, [72, 79], 0.08, { vol: 0.12, type: 'triangle' }),
+  juste: (t: number) => seq(t, [79, 84], 0.09, { vol: 0.13 }),
+  personne: (t: number) => tone({ at: t, f: 900, to: 180, dur: 0.9, type: 'triangle', vol: 0.18 }),
+  jackpot: (t: number) => { for (let i = 0; i < 18; i++) tone({ at: t + i * 0.09, f: hz(i % 2 ? 88 : 84), dur: 0.09, vol: 0.1 }); },
+  vol: (t: number) => tone({ at: t, f: 700, to: 200, dur: 0.4, type: 'triangle', vol: 0.2 }),
+  blocage: (t: number) => tone({ at: t, f: 140, dur: 0.35, type: 'sawtooth', vol: 0.18, cut: 900 }),
+  sabotage: (t: number) => { tone({ at: t, f: 130, to: 34, dur: 0.4, type: 'sine', vol: 0.7 }); hiss(t, 0.35, 0.4, 900, 'lowpass'); },
+  miroir: (t: number) => seq(t, [96, 91, 96], 0.07, { vol: 0.12 }),
+  roulement: (t: number) => { for (let i = 0; i < 40; i++) hiss(t + i * 0.05, 0.05, 0.05 + i * 0.004, 1600, 'bandpass'); },
+  rire: (t: number) => seq(t, [79, 76, 79, 76], 0.08, { vol: 0.1, type: 'triangle' }),
+  bravo: (t: number) => { for (let i = 0; i < 8; i++) hiss(t + i * 0.09, 0.05, 0.2, 1800, 'bandpass'); },
+  choc: (t: number) => tone({ at: t, f: 400, to: 900, dur: 0.22, type: 'triangle', vol: 0.18 }),
+  photo: (t: number) => { hiss(t, 0.05, 0.3, 3000); hiss(t + 0.1, 0.05, 0.25, 2200); },
   splat: (t: number) => { hiss(t, 0.16, 0.4, 700, 'lowpass'); tone({ at: t, f: 260, to: 70, dur: 0.16, type: 'sine', vol: 0.3 }); },
 };
 
-// ─────────── Musiques : quatre boucles originales de 32 doubles-croches ───────────
-export type Track = 'salon' | 'encheres' | 'defi' | 'podium';
-interface Loop { bpm: number; chords: number[][]; bass: string; lead: (number | null)[]; kick: string; snare: string; hat: string; tone: OscillatorType }
-const _ = null;
-const LOOPS: Record<Track, Loop> = {
-  salon: { bpm: 108, tone: 'triangle', chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]],
-    bass: 'x..x..x...x.x...', kick: 'x.......x.x.....', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.xx',
-    lead: [76, _, _, 79, _, 81, _, 79, 76, _, 72, _, 74, _, 76, _, 77, _, _, 76, _, 74, _, 72, 74, _, 71, _, 67, _, _, _] },
-  encheres: { bpm: 126, tone: 'square', chords: [[50, 53, 57], [50, 53, 57], [46, 50, 53], [45, 49, 52]],
-    bass: 'x.xx.xx.x.xx.xx.', kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...xx',
-    lead: [74, _, 74, _, 77, _, 74, _, _, _, 69, _, 72, _, 74, _, 74, _, 74, _, 77, _, 81, _, 80, _, 77, _, 76, _, 73, _] },
-  defi: { bpm: 142, tone: 'square', chords: [[52, 55, 59], [48, 52, 55], [50, 54, 57], [47, 51, 54]],
-    bass: 'x.x.x.x.x.x.x.xx', kick: 'x...x...x...x.x.', snare: '....x.......x...', hat: 'x.xxx.xxx.xxx.xx',
-    lead: [76, 79, 83, 79, _, _, 76, _, 72, 76, 79, 76, _, _, _, _, 74, 78, 81, 78, _, _, 81, _, 83, _, 81, 78, 75, _, _, _] },
-  podium: { bpm: 118, tone: 'square', chords: [[48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]],
-    bass: 'x..xx..xx..xx.x.', kick: 'x..x..x.x..x..x.', snare: '....x.......x.xx', hat: 'x.x.x.x.x.x.x.x.',
-    lead: [79, _, 76, 79, _, 84, _, _, 81, _, 77, 81, _, 84, _, _, 83, _, 79, 83, _, 86, _, 83, 84, _, _, 79, 76, _, 72, _] },
-};
-function schedule() {
-  if (!ctx || ctx.state !== 'running') return;
-  if (!track || !son.musicOn() || pref.muet) { nextAt = ctx.currentTime + 0.1; return; }
-  const l = LOOPS[track], dur = 60 / l.bpm / 4;
-  if (nextAt < ctx.currentTime - 0.2) nextAt = ctx.currentTime + 0.05;
-  while (nextAt < ctx.currentTime + 0.16) {
-    const i = step % 16, bar = Math.floor(step / 16) % 4, chord = l.chords[bar]!, at = nextAt + (i % 2 ? dur * 0.14 : 0);
-    if (l.kick[i] === 'x') tone({ at, f: 135, to: 42, dur: 0.16, type: 'sine', vol: 0.75, out: music });
-    if (l.snare[i] === 'x') { hiss(at, 0.13, 0.3, 1900, 'bandpass', music); tone({ at, f: 210, to: 120, dur: 0.08, type: 'triangle', vol: 0.22, out: music }); }
-    if (l.hat[i] === 'x') hiss(at, i % 4 === 2 ? 0.07 : 0.03, 0.1, 7500, 'highpass', music);
-    if (l.bass[i] === 'x') tone({ at, f: hz(chord[0]! - 12 + (i % 8 === 6 ? 12 : 0)), dur: dur * 1.6, type: 'sawtooth', vol: 0.3, cut: 620, out: music });
-    if (i % 4 === 2) chord.forEach((n) => tone({ at, f: hz(n + 12), dur: dur * 1.3, type: 'triangle', vol: 0.1, out: music }));
-    const n = l.lead[step % 32];
-    // La mélodie se tait une reprise sur deux : la boucle fatigue moins l'oreille.
-    if (n && Math.floor(step / 64) % 2 === 0) tone({ at, f: hz(n), dur: dur * 1.8, type: l.tone, vol: l.tone === 'square' ? 0.07 : 0.17, cut: 3200, out: music });
-    step++; nextAt += dur;
-  }
+// ─────────── Effets Mixkit ───────────
+type Clip = keyof typeof SONS.clips;
+const enCours = new Map<Clip, number>();
+function clip(c: Clip, at: number, vol = 1, vitesse = 1) {
+  const [debut, duree] = SONS.clips[c] as [number, number];
+  // Le même effet ne s'empile pas : une rafale de réactions reste supportable.
+  if (at - (enCours.get(c) ?? -9) < 0.045) return;
+  enCours.set(c, at);
+  const s = ctx!.createBufferSource(), g = ctx!.createGain();
+  s.buffer = effets!; s.playbackRate.value = vitesse; g.gain.value = vol;
+  s.connect(g).connect(sfx);
+  // Selon le navigateur, le décodage MP3 décale la piste de quelques centièmes : la marge évite de couper la fin.
+  s.start(at, debut, duree + 0.06);
 }
-export const stopSound = () => clearInterval(clock);
+const VRAIS: Partial<Record<Nom, (t: number) => void>> = {
+  clic: (t) => clip('clic', t, 0.5),
+  piece: (t) => clip('piece', t, 0.7),
+  pieces: (t) => { clip('pieces', t); for (let i = 1; i < 5; i++) clip('mise', t + i * 0.16, 0.55, 0.92 + i * 0.07); },
+  enchere: (t) => { clip('mise', t, 0.9); clip('bulle', t, 0.4, 1.2); },
+  passe: (t) => clip('passe', t, 0.6),
+  refus: (t) => clip('refus', t, 0.7),
+  depart: (t) => { place(0.8); clip('depart', t, 0.9); },
+  // Une fois, deux fois… adjugé ! Calé sur l'animation du marteau.
+  marteau: (t) => { place(2.2); clip('bois', t, 0.7); clip('bois', t + 0.26, 0.85, 0.96); clip('bois', t + 0.62, 1.2, 0.82); clip('grave', t + 0.62, 0.9); },
+  reussite: (t) => { place(3.4); clip('niveau', t, 0.9); clip('bravo', t + 0.35, 0.6); },
+  echec: (t) => { place(2.6); clip('trombone', t); },
+  personne: (t) => { place(2.2); clip('chute', t, 0.6); },
+  evenement: (t) => { place(1.8); clip('fanfare', t); clip('grave', t, 0.5); },
+  jackpot: (t) => { place(3.4); clip('jackpot', t, 0.9); },
+  pouvoir: (t) => { place(1.4); clip('magie', t); },
+  vol: (t) => { place(1.4); clip('magie', t, 0.6, 1.2); clip('pieces', t + 0.35); clip('rire', t + 0.6, 0.8); },
+  blocage: (t) => { place(1.2); clip('boing', t + 0.2); clip('refus', t + 0.35, 0.5); },
+  sabotage: (t) => { place(1.6); clip('magie', t, 0.6, 1.3); clip('boum', t + 0.4, 0.8); },
+  miroir: (t) => { clip('metal', t, 1.1); clip('magie', t + 0.05, 0.7, 1.35); },
+  carte: (t) => clip('carte', t),
+  etoile: (t) => clip('etoile', t, 0.7),
+  juste: (t) => clip('juste', t, 0.8),
+  boum: (t) => clip('boum', t, 0.8),
+  roulement: (t) => { place(5); clip('roulement', t, 0.8); },
+  victoire: (t) => { place(4); clip('tambours', t); clip('foule', t + 0.7, 0.75); clip('fusee', t + 1.6, 0.6); clip('fusee', t + 3.1, 0.6, 0.9); },
+  arrive: (t) => clip('bulle', t, 0.8),
+  splat: (t) => clip('splat', t),
+  rire: (t) => clip('rire', t, 0.9), bravo: (t) => clip('claps', t, 0.8), choc: (t) => clip('oh', t),
+  photo: (t) => clip('photo', t),
+};
+
 export function vibre(p: number | number[]) { try { navigator.vibrate?.(p); } catch { /* non géré */ } }

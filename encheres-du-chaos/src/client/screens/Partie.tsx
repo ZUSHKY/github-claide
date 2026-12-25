@@ -195,12 +195,12 @@ function Effets(ctx: Ctx) {
       if (fx.k === 'power') {
         const k = ++n.current;
         setP({ n: k, id: fx.id, power: fx.power, ...(fx.target ? { target: fx.target } : {}), ...(fx.mirror ? { mirror: true } : {}) });
-        son.play('pouvoir'); if (fx.mirror) setTimeout(() => son.play('refus'), 900); vibre(fx.target === me?.id ? [80, 40, 80] : 25);
+        son.play(fx.power === 'vol' || fx.power === 'blocage' || fx.power === 'sabotage' ? fx.power : 'pouvoir'); if (fx.mirror) setTimeout(() => son.play('miroir'), 1100); vibre(fx.target === me?.id ? [80, 40, 80] : 25);
         setTimeout(() => gerbe('etoile', 22, innerWidth / 2, innerHeight * 0.45), 200);
         setTimeout(() => setP((p) => (p?.n === k ? null : p)), fx.mirror ? 2900 : 1700);
       } else if (fx.k === 'react') {
         const k = ++n.current;
-        if (fx.r === 'tomate') son.play('splat');
+        if (fx.r === 'tomate') son.play('splat'); else if (fx.r === 'rire' || fx.r === 'bravo' || fx.r === 'choc') son.play(fx.r);
         setB((b) => [...b.slice(-14), { n: k, r: fx.r, x: 8 + Math.random() * 80, nom: qui(fx.id)?.name ?? '' }]);
         setTimeout(() => setB((b) => b.filter((x) => x.n !== k)), 2600);
       } else if (fx.k === 'bid') {
@@ -230,7 +230,10 @@ function useAmbiance({ room, g, me }: Ctx) {
   const prems = useRef(true);
   useEffect(() => { prems.current = true; }, [epoch]);
   useEffect(() => {
-    son.track(phase === 'podium' ? 'podium' : phase === 'auction' ? 'encheres' : phase === 'challenge' ? 'defi' : ['intro', 'ranks'].includes(phase) ? 'salon' : phase === 'ready' || phase === 'vote' || phase === 'missions' ? 'encheres' : null);
+const c = g.challenge;
+    // Un défi à voix haute ou une question de musique : on laisse la place.
+    const parle = c?.kind === 'oral' || c?.kind === 'duelOral' || c?.category === 'musique';
+    son.track(phase === 'podium' ? 'podium' : phase === 'intro' || phase === 'ranks' ? 'salon' : phase === 'auction' || phase === 'reveal' ? 'encheres' : phase === 'challenge' ? (parle ? 'calme' : 'defi') : 'fond');
     // À la reconnexion, on ne rejoue pas les effets d'une étape déjà entamée.
     const tard = net.now() - room.phaseStartedAt > 2500;
     if (prems.current && tard) { prems.current = false; return; }
@@ -238,11 +241,11 @@ function useAmbiance({ room, g, me }: Ctx) {
     const t: number[] = [];
     const later = (f: () => void, ms: number) => t.push(window.setTimeout(f, ms));
     const r = g.result;
-    if (phase === 'event') { son.play('evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('piece', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
+    if (phase === 'event') { son.play(g.event === 'jackpot' ? 'jackpot' : 'evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('piece', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
     if (phase === 'reveal') son.play('carte');
     if (phase === 'auction') son.play('depart');
     if (phase === 'hammer' && g.performerId) { son.play('marteau'); later(() => { vibre(90); gerbe('braise', 34, innerWidth / 2, innerHeight * 0.5); }, 640); }
-    if (phase === 'hammer' && !g.performerId) son.play('passe');
+    if (phase === 'hammer' && !g.performerId) son.play('personne');
     if (phase === 'challenge') { const d = room.phaseStartedAt - net.now(); for (const k of [3, 2, 1]) if (d - k * 1000 > -200) later(() => son.play('tac'), Math.max(0, d - k * 1000)); later(() => son.play('depart'), Math.max(0, d)); }
     if (phase === 'result' && r) {
       const gagne = r.outcome === 'success' || (r.outcome === 'battle' && r.payouts.some((p) => p.id === me?.id && p.delta >= 100));
@@ -250,7 +253,7 @@ function useAmbiance({ room, g, me }: Ctx) {
       else if (r.outcome === 'fail') { son.play('echec'); later(() => gerbe('larme', 26, innerWidth / 2, innerHeight * 0.36, 0.7), 300); if (r.performerId === me?.id) vibre(260); }
       else son.play('passe');
     }
-    if (phase === 'missions') { (g.missions ?? []).forEach((m, i) => later(() => son.play(m.done ? 'piece' : 'passe'), 900 + i * 450)); }
+    if (phase === 'missions') { son.play('roulement'); (g.missions ?? []).forEach((m, i) => later(() => son.play(m.done ? 'piece' : 'passe'), 900 + i * 450)); }
     if (phase === 'podium') { son.play('victoire'); for (const k of [900, 2000, 3400]) later(() => pluie('confetti', 120), k); }
     return () => t.forEach(clearTimeout);
   }, [phase, g.round]);

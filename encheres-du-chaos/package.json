@@ -11,6 +11,7 @@
     "start": "node dist/server/node.js",
     "cf:dev": "npm run build:client && wrangler dev --port 8787",
     "deploy": "npm run build:client && wrangler deploy",
+    "sons": "node scripts/sons.mjs",
     "deploy:inline": "npm run build:client && node scripts/deploy-inline.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",

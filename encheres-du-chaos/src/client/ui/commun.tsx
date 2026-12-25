@@ -120,6 +120,11 @@ export function Toasts() {
   return <div className="toasts" role="status">{l.map((t) => <p key={t.id}>{t.text}</p>)}</div>;
 }
 
+/** La licence de la musique impose ce crédit : ne pas le retirer. */
+export const Credits = () => (
+  <p className="credits">Musique : « Boogie Party », Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>, raccourcie et réencodée. Effets : <a href="https://mixkit.co" target="_blank" rel="noopener">Mixkit</a>.</p>
+);
+
 export function ReglageSon() {
   const p = useSyncExternalStore(son.subscribe, son.pref);
   const musique = useSyncExternalStore(son.subscribe, son.musicOn);

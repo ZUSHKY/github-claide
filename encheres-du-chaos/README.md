@@ -66,7 +66,7 @@ npx wrangler login     # ou : export CLOUDFLARE_API_TOKEN=…  (modèle « Edit 
 npm run deploy
 ```
 
-Depuis une session Claude Code (la clé y est ajoutée par le réseau), utiliser `npm run deploy:inline` : l'envoi habituel des fichiers y est refusé, ce script les embarque dans le Worker. Republier pendant une partie ne l'interrompt pas.
+Depuis une session Claude Code (la clé y est ajoutée par le réseau), utiliser `npm run deploy:inline` : l'envoi habituel des fichiers y est refusé, ce script les embarque dans le Worker et range les sons dans un espace KV gratuit. Republier pendant une partie ne l'interrompt pas.
 
 ### Serveur Node (Render, Fly.io, Railway, VPS…)
 
@@ -82,6 +82,7 @@ npm run dev          # jeu sur http://localhost:5173, accessible aux téléphone
 npm run build        # construit le client et le serveur Node dans dist/
 npm start            # lance le serveur Node construit (http://localhost:8787)
 npm run cf:dev       # lance la version Cloudflare en local
+npm run sons         # reconstruit les effets sonores (voir Ressources)
 npm run typecheck
 npm test             # moteur : règles, votes, pouvoirs, déconnexions, parties entières simulées
 node tests/e2e/reseau.mjs                  # 16 joueurs simultanés (BASE=http://… pour viser un autre serveur)
@@ -131,5 +132,7 @@ Sa fiche dans `POWERS` (`src/shared/config.ts`), son effet dans `src/server/engi
 ## Ressources
 
 - Logo et icône : fournis par l'auteur du projet.
-- Personnages, icônes, musiques et bruitages : créés pour ce jeu (SVG et synthèse sonore en direct, aucun fichier audio).
+- Personnages et icônes : créés pour ce jeu.
+- Musique : « Boogie Party », Kevin MacLeod ([incompetech.com](https://incompetech.com)), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr), raccourcie et réencodée. Le crédit affiché dans le jeu est obligatoire.
+- Effets sonores : [Mixkit](https://mixkit.co/license/#sfxFree), utilisables dans un jeu mais pas redistribuables avec le code source. Ils ne sont donc pas dans le dépôt : `npm run sons` (ffmpeg requis) les télécharge et les assemble. Sans eux, le jeu utilise ses sons synthétisés.
 - Polices : [Titan One](https://fonts.google.com/specimen/Titan+One) et [Rubik](https://fonts.google.com/specimen/Rubik), licence SIL Open Font.

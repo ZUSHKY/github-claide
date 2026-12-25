@@ -11,7 +11,7 @@ import { aller } from '../route.ts';
 import { son } from '../sound.ts';
 import { preparer } from '../selfie.ts';
 import { place, profil, reglesLues } from '../store.ts';
-import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
+import { Btn, Credits, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
 import { Tutoriel } from './Tutoriel.tsx';
 
 export const Logo = ({ className = '' }: { className?: string }) => (
@@ -52,6 +52,7 @@ export function Accueil() {
           <button type="button" className="lien" onClick={() => setRegles(true)}>Comment on joue ?</button>
           <ReglageSon />
         </div>
+        <Credits />
       </section>
       {choix && <Modale titre={busy ? 'On ouvre la salle…' : 'Combien de manches ?'} onClose={() => setChoix(false)}>
         <ChoixFormat disabled={busy} onPick={(f) => void creer(f)} />
@@ -107,7 +108,7 @@ export function Selfie({ photo, onPhoto }: { photo: string | null; onPhoto: (d: 
   const camera = useRef<HTMLInputElement>(null), album = useRef<HTMLInputElement>(null);
   const lire = async (f: File | undefined) => {
     if (!f) return;
-    try { onPhoto(await preparer(f)); son.play('reussite'); } catch { toast('Cette photo n’a pas pu être lue. Essaies-en une autre.'); }
+    try { onPhoto(await preparer(f)); son.play('photo'); } catch { toast('Cette photo n’a pas pu être lue. Essaies-en une autre.'); }
   };
   return (
     <div className="selfie-choix">

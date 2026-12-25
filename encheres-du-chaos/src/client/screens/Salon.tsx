@@ -8,7 +8,7 @@ import { Marto } from '../art/Marto.tsx';
 import { net } from '../net.ts';
 import { aller } from '../route.ts';
 import { maison, place, profil, reglesLues } from '../store.ts';
-import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
+import { Btn, Credits, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
 import { Blason, enEquipes } from '../ui/camps.tsx';
 import { Tutoriel } from './Tutoriel.tsx';
 import { ChoixFormat, Regles, GrilleAvatars, Selfie } from './Accueil.tsx';
@@ -121,7 +121,7 @@ export function Salon({ room }: { room: RoomView }) {
       </div>
 
       {vue === 'qr' && <Modale titre="Rejoindre la salle" onClose={() => setVue(null)}><div className="bloc-qr"><Qr code={room.code} /><strong>{room.code}</strong><p>Scanne ce code avec l’appareil photo du téléphone.</p><Btn icone="partage" onClick={() => void inviter(room.code)}>Partager le lien</Btn><Btn ton="nuit" icone="tele" onClick={() => aller(`/tv/${room.code}`)}>Utiliser cet appareil comme télé</Btn></div></Modale>}
-      {vue === 'options' && <Modale titre="Son et sortie" onClose={() => setVue(null)}><div className="pile"><ReglageSon /><p className="note">Par défaut, un seul appareil joue la musique : la télé, sinon le téléphone de l’hôte.</p><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Quitter la salle</Btn></div></Modale>}
+      {vue === 'options' && <Modale titre="Son et sortie" onClose={() => setVue(null)}><div className="pile"><ReglageSon /><p className="note">Par défaut, un seul appareil joue la musique : la télé, sinon le téléphone de l’hôte.</p><Credits /><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Quitter la salle</Btn></div></Modale>}
       {tuto && <Tutoriel settings={s} bouton={tuto === 'pret' ? 'J’ai compris, je suis prêt !' : tuto === 'lancer' ? 'J’ai compris, on y va !' : 'J’ai compris !'} onFini={finTuto} />}
       {vue === 'regles' && <Regles settings={s} onClose={() => setVue(null)} />}
       {vue === 'reglages' && <Reglages room={room} onClose={() => setVue(null)} />}

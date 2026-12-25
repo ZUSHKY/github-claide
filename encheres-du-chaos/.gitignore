@@ -4,3 +4,6 @@ data/
 .wrangler/
 *.log
 tests/e2e/shots/
+
+# Effets Mixkit : leur licence interdit de les redistribuer avec le code. « npm run sons » les reconstruit.
+public/sons/effets-*.mp3

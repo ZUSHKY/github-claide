@@ -38,7 +38,7 @@ function Quiz({ d, actif, s }: P<'quiz'>) {
   const correction = last !== null && last.idx > vu;
   useEffect(() => {
     if (!correction) return;
-    if (last!.picked === last!.correct) son.play('etoile'); else son.play('refus');
+    if (last!.picked === last!.correct) son.play('juste'); else son.play('refus');
     const t = setTimeout(() => { setVu(last!.idx); setChoisi(null); }, s.done ? 9000 : 950);
     return () => clearTimeout(t);
   }, [correction, last, s.done]);
@@ -191,7 +191,7 @@ function Calcul({ s, d, actif }: P<'calc'>) {
   const [v, setV] = useState('');
   const [n, setN] = useState(d.n);
   if (n !== d.n) { setN(d.n); setV(''); }
-  useEffect(() => { if (d.lastOk !== null) son.play(d.lastOk ? 'etoile' : 'refus'); }, [d.n, d.lastOk]);
+  useEffect(() => { if (d.lastOk !== null) son.play(d.lastOk ? 'juste' : 'refus'); }, [d.n, d.lastOk]);
   const touche = (k: string) => {
     if (s.done) return;
     son.play('tape'); vibre(6);
@@ -240,7 +240,7 @@ function Paires({ s, d, actif }: P<'pairs'>) {
   const cle = `${d.moves}:${d.open.join()}`;
   const rate = d.open.length === 2;
   useEffect(() => { if (!rate) return; son.play('passe'); const t = setTimeout(() => setCaches(cle), 750); return () => clearTimeout(t); }, [rate, cle]);
-  useEffect(() => { if (d.found.length) son.play('etoile'); }, [d.found.length]);
+  useEffect(() => { if (d.found.length) son.play('juste'); }, [d.found.length]);
   return (
     <>
       <div className={`paires n${d.cards.length}`}>{d.cards.map((v, i) => {

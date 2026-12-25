@@ -76,6 +76,7 @@ h1.titre { font-size: clamp(1.9rem, 8.4vw, 2.6rem); }
 .rejoindre input { font: 400 1.35rem/1 var(--titre); letter-spacing: .16em; text-align: center; color: var(--encre); background: var(--creme); border: 3px solid var(--encre); border-radius: 1.1rem; box-shadow: inset 0 4px 0 var(--creme-f); padding: 0 .4rem; text-transform: uppercase; }
 .rejoindre input::placeholder { color: #9d90b4; }
 .accueil-bas { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.credits { font-size: .72rem; line-height: 1.3; color: #b6a7e6; text-align: center; text-wrap: balance; } .credits a { color: inherit; }
 .reglage-son { display: flex; align-items: center; gap: .7rem; } .reglage-son .btn { font-size: .9rem; }
 .accueil-bas .reglage-son input[type=range], .accueil-bas .reglage-son .bascule { display: none; }
 input[type=range] { flex: 1; appearance: none; height: 2.6rem; background: none; }
