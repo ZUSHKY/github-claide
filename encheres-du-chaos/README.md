@@ -20,10 +20,10 @@ Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 | | Défi réussi | Défi raté |
 | --- | --- | --- |
 | Gagnant de l'enchère | récupère sa mise + récompense + engagement des autres | perd sa mise |
-| Autres enchérisseurs | perdent 10 % de leur plus haute mise | gagnent 10 % de leur plus haute mise |
+| Autres enchérisseurs | perdent 15 % de leur plus haute mise | gagnent 15 % de leur plus haute mise |
 | Ceux qui n'ont pas enchéri | rien | rien |
 
-Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagnant touche 900 + 250 + 85 = 1 235 (net +335) et le rival perd 85. Échec : le gagnant perd 900 et le rival gagne 85. Le taux se règle avec `sideRate` dans `src/shared/config.ts`.
+Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagnant touche 900 + 250 + 130 = 1 280 (net +380) et le rival perd 130. Échec : le gagnant perd 900 et le rival gagne 130. Les engagements sont arrondis à 5 pièces. Le taux se règle avec `sideRate` dans `src/shared/config.ts`.
 
 ### Bon à savoir
 

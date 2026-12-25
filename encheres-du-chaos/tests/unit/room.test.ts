@@ -42,27 +42,27 @@ describe('salon', () => {
 });
 
 describe('enchères', () => {
-  it('réussite : mise rendue, récompense, et 10 % des mises battues', () => {
+  it('réussite : mise rendue, récompense, et 15 % des mises battues', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
     t.bid('A', 100).bid('B', 250).say('A', { t: 'pass', round: 1 }).say('C', { t: 'pass', round: 1 }).until('ready');
     expect(t.p('B').balance).toBe(750);
     expect(t.p('A').balance).toBe(1000);
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: true }).say('C', { t: 'vote', ok: true }).until('result');
-    expect(t.p('B').balance).toBe(1410);
-    expect(t.g.result!).toMatchObject({ net: 410, pot: 10 });
-    expect([t.p('A').balance, t.p('C').balance]).toEqual([990, 1000]);
+    expect(t.p('B').balance).toBe(1415);
+    expect(t.g.result!).toMatchObject({ net: 415, pot: 15 });
+    expect([t.p('A').balance, t.p('C').balance]).toEqual([985, 1000]);
   });
   it('miser 900 pour une récompense de 250 rapporte toujours en cas de réussite', () => {
     const play = (ok: boolean) => {
       const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 250 });
       t.bid('A', 400).bid('B', 500).bid('A', 850).bid('B', 900).until('ready');
-      expect(t.view('B').game!.stakes).toEqual({ win: 335, lose: 900 });
-      expect([t.view('A').game!.side, t.view('C').game!.side]).toEqual([85, 0]);
+      expect(t.view('B').game!.stakes).toEqual({ win: 380, lose: 900 });
+      expect([t.view('A').game!.side, t.view('C').game!.side]).toEqual([130, 0]);
       t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok }).say('C', { t: 'vote', ok }).until('result');
       return ['A', 'B', 'C'].map((n) => t.p(n).balance);
     };
-    expect(play(true)).toEqual([915, 1335, 1000]);
-    expect(play(false)).toEqual([1085, 100, 1000]);
+    expect(play(true)).toEqual([870, 1380, 1000]);
+    expect(play(false)).toEqual([1130, 100, 1000]);
   });
   it('un défi annulé ne coûte rien à personne', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);

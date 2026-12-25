@@ -16,7 +16,7 @@ export const RULES = {
   quickRaises: [25, 50, 100] as const,
 
   /** Part de leur plus haute mise que les enchérisseurs battus perdent si le défi réussit, ou gagnent s'il rate. */
-  sideRate: 0.1,
+  sideRate: 0.15,
 
   /** Pouvoirs */
   timeBonusMs: 10_000,
