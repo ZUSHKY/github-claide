@@ -1,8 +1,9 @@
 /** Lecture prudente de ce qui arrive du réseau, commune aux deux hébergements. */
-import { MAX_MESSAGE_BYTES, type C2S } from '../shared/protocol.ts';
+import { MAX_MESSAGE_BYTES, MAX_PHOTO_MESSAGE, type C2S } from '../shared/protocol.ts';
 
 export function decode(raw: unknown): C2S | null {
-  if (typeof raw !== 'string' || raw.length > MAX_MESSAGE_BYTES) return null;
+  if (typeof raw !== 'string' || raw.length > MAX_PHOTO_MESSAGE) return null;
+  if (raw.length > MAX_MESSAGE_BYTES && !raw.startsWith('{"t":"photo"')) return null;
   try {
     const m = JSON.parse(raw) as C2S;
     return m && typeof m === 'object' && typeof m.t === 'string' ? m : null;

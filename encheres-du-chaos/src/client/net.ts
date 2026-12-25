@@ -21,6 +21,9 @@ class Net {
   private offset = 0;
   private bestRtt = Infinity;
   strokes: StrokeMsg[] = [];
+  private photos = new Map<string, string>();
+  private selfie: string | null = null;
+  photoDe = (a: AvatarId): string | null => { const p = this.snap.room?.players.find((x) => x.avatar === a); return p?.photo ? this.photos.get(p.id) ?? null : null; };
   onFx = new Set<(fx: Fx) => void>();
   onError = new Set<(msg: string) => void>();
   onStroke = new Set<(s: StrokeMsg | null) => void>();
@@ -32,8 +35,9 @@ class Net {
   /** L'heure du serveur, à quelques millisecondes près. */
   now = () => Date.now() + this.offset;
 
-  open(code: string, role: Role, token: string, name?: string, avatar?: AvatarId) {
+  open(code: string, role: Role, token: string, name?: string, avatar?: AvatarId, selfie: string | null = null) {
     this.close();
+    this.selfie = selfie; this.photos.clear();
     this.code = code;
     this.hello = { t: 'hello', role, token, ...(name ? { name } : {}), ...(avatar ? { avatar } : {}) };
     this.strokes = [];
@@ -95,7 +99,10 @@ class Net {
 
   private receive(m: S2C) {
     switch (m.t) {
-      case 'welcome': this.tries = 0; this.set({ epoch: this.snap.epoch + 1 }); if (this.hello) place.set(this.code, { token: this.hello.token, role: m.role, at: Date.now() }); break;
+      case 'welcome': this.tries = 0; this.set({ epoch: this.snap.epoch + 1 }); if (this.hello) place.set(this.code, { token: this.hello.token, role: m.role, at: Date.now() });
+        if (this.selfie) { this.send({ t: 'photo', d: this.selfie }); this.selfie = null; }
+        break;
+      case 'photo': if (m.d) this.photos.set(m.id, m.d); else this.photos.delete(m.id); this.set({}); break;
       case 'state': {
         const before = this.snap.room;
         if (m.s.game?.round !== before?.game?.round) { this.strokes = []; }

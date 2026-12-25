@@ -3,7 +3,7 @@ import type { ChallengeBody, Validation } from './challenge.ts';
 
 export type Phase =
   | 'lobby' | 'intro' | 'event' | 'reveal' | 'auction' | 'hammer' | 'ready'
-  | 'challenge' | 'vote' | 'judge' | 'result' | 'ranks' | 'podium';
+  | 'challenge' | 'vote' | 'judge' | 'result' | 'ranks' | 'missions' | 'podium';
 
 export type Role = 'player' | 'spectator' | 'screen';
 
@@ -16,6 +16,10 @@ export interface Settings {
   voice: VoiceMode;
   powers: boolean;
   events: boolean;
+  missions: boolean;
+  mode: 'solo' | 'equipes';
+  /** Nombre d'équipes, de 2 à 4. */
+  teams: number;
 }
 
 export interface PlayerStats {
@@ -26,6 +30,9 @@ export interface PlayerStats {
 export interface PlayerView {
   id: string; name: string; avatar: AvatarId; connected: boolean; ready: boolean;
   balance: number; cards: number; isHost: boolean; rank: number;
+  team: number | null;
+  /** Numéro de version du selfie, 0 si le joueur garde son personnage. */
+  photo: number;
 }
 
 export interface ChallengeView {
@@ -64,7 +71,7 @@ export interface SessionView {
   data: SessionData;
 }
 export type SessionData =
-  | { game: 'quiz'; idx: number; total: number; need: number; q: string; choices: string[]; last: { idx: number; q: string; choices: string[]; picked: number; correct: number } | null }
+  | { game: 'quiz'; idx: number; total: number; need: number; q: string; choices: string[]; out: number[]; last: { idx: number; q: string; choices: string[]; picked: number; correct: number } | null }
   | { game: 'text'; question: string; tries: number; maxTries: number; wrong: string[] }
   | { game: 'estimate'; question: string; unit: string; given: number | null }
   | { game: 'order'; question: string; items: string[]; given: number[] | null }
@@ -122,12 +129,14 @@ export interface GameView {
   vote: { voters: string[]; done: string[]; mine: boolean | null } | null;
   judgeId: string | null;
   consensus: { question: string; done: string[]; mine: string | null } | null;
-  draw: { word: string | null; guesses: { id: string; text: string; ok: boolean }[]; hint: string } | null;
+  draw: { word: string | null; guesses: { id: string; text: string; ok: boolean }[]; hint: string; canGuess: boolean } | null;
   result: ResultView | null;
   /** Classement avant la manche, pour l'animer. */
   previousRanks: Record<string, number>;
   pauseAsked: boolean; paused: boolean;
   awards: { id: string; title: string; text: string }[] | null;
+  /** Révélées à la fin seulement. */
+  missions: { id: string; text: string; reward: number; done: boolean }[] | null;
 }
 
 export interface CustomView { id: string; title: string; text: string; category: CategoryId; difficulty: Difficulty; seconds: number }
@@ -136,7 +145,7 @@ export interface RoomView {
   code: string; now: number;
   phase: Phase; phaseStartedAt: number; phaseEndsAt: number | null;
   hostId: string | null;
-  you: { id: string; role: Role; powers: PowerId[] } | null;
+  you: { id: string; role: Role; powers: PowerId[]; mission: { text: string; reward: number; done: boolean } | null } | null;
   players: PlayerView[];
   spectators: number; screens: number;
   settings: Settings;
@@ -147,7 +156,7 @@ export interface RoomView {
 
 export type Fx =
   | { k: 'bid'; id: string; amount: number }
-  | { k: 'power'; id: string; power: PowerId; target?: string }
+  | { k: 'power'; id: string; power: PowerId; target?: string; mirror?: boolean }
   | { k: 'react'; id: string; r: ReactionId }
   | { k: 'extend'; ms: number }
   | { k: 'guess'; id: string; ok: boolean }
@@ -175,7 +184,9 @@ export type C2S =
   | { t: 'choose'; id: string }
   | { t: 'vote'; ok: boolean }
   | { t: 'judge'; ok: boolean }
-  | { t: 'react'; r: ReactionId };
+  | { t: 'react'; r: ReactionId }
+  | { t: 'team'; team: number; id?: string } | { t: 'shuffle' }
+  | { t: 'photo'; d: string | null } | { t: 'photoDel'; id: string };
 
 export type S2C =
   | { t: 'welcome'; id: string; role: Role }
@@ -184,7 +195,10 @@ export type S2C =
   | { t: 'sync'; c: number; now: number }
   | { t: 'fx'; fx: Fx }
   | { t: 'stroke'; s: StrokeMsg } | { t: 'strokes'; all: StrokeMsg[] } | { t: 'clear' }
+  | { t: 'photo'; id: string; d: string | null }
   | { t: 'error'; msg: string }
   | { t: 'bye'; reason: 'kicked' | 'replaced' | 'full' | 'gone' | 'left' };
 
 export const MAX_MESSAGE_BYTES = 8_192;
+/** Seul un selfie peut dépasser la taille ordinaire. */
+export const MAX_PHOTO_MESSAGE = 26_000;

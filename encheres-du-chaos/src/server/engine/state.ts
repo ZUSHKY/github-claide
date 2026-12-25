@@ -1,6 +1,7 @@
 import type { AvatarId, EventId, PowerId } from '../../shared/config.ts';
 import type { Challenge } from '../../shared/challenge.ts';
 import type { BidView, Phase, PlayerStats, ResultView, Settings } from '../../shared/protocol.ts';
+import type { MissionId } from '../../shared/missions.ts';
 import type { Session } from './games.ts';
 
 export interface Player {
@@ -10,7 +11,12 @@ export interface Player {
   rescueRound: number;
   /** Parti volontairement ou exclu : ne compte plus, mais garde sa trace jusqu'à la fin de la partie. */
   left: boolean;
+  team: number | null;
+  photo: number;
+  mission: Mission | null;
 }
+
+export interface Mission { id: MissionId; target: string | null; n: number; need: number; done: boolean }
 
 export interface Auction {
   blind: boolean; current: number; leaderId: string | null;
@@ -26,7 +32,7 @@ export interface Game {
   spies: string[];
   auction: Auction | null;
   performerId: string | null; opponentId: string | null; bid: number;
-  insured: boolean; doubled: boolean; bonusMs: number;
+  insured: boolean; doubled: boolean; bonusMs: number; sabotaged: boolean; bonanza: boolean;
   sessions: Record<string, Session>;
   votes: Record<string, boolean>; judgeId: string | null;
   choices: Record<string, string>;
@@ -35,6 +41,7 @@ export interface Game {
   previousRanks: Record<string, number>;
   pauseAsked: boolean; paused: boolean;
   awards: { id: string; title: string; text: string }[] | null;
+  missions: { id: string; text: string; reward: number; done: boolean }[] | null;
 }
 
 export interface RoomState {

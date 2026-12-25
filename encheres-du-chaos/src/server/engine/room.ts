@@ -11,6 +11,7 @@ import { CHALLENGES } from '../../shared/challenges/index.ts';
 import type {
   C2S, ChallengeView, Fx, GameView, LiveView, Outcome, Payout, Phase, ResultView, Role, RoomView, S2C, Settings, StrokeMsg,
 } from '../../shared/protocol.ts';
+import { MISSION_IDS, MISSIONS, missionNeed, missionText, TARGETED, type MissionId } from '../../shared/missions.ts';
 import { cleanName, cleanText, matches, normalize, distance } from '../../shared/text.ts';
 import { drawChallenge, kindKey } from './deck.ts';
 import { answerOf, applyInput, compare, createSession, finalize, isSuccess, scoreLabel, specOf, viewOf, type GameSpec } from './games.ts';
@@ -25,16 +26,19 @@ export interface Io {
   close(conn: string): void;
   /** Appelé après chaque changement. `save` : l'état mérite d'être sauvegardé. */
   changed(save: boolean): void;
+  /** Range (ou efface) un selfie, à part de l'état : il est lourd et change rarement. */
+  photo(playerId: string, data: string | null): void;
 }
 export interface Conn { id: string; role: Role; token: string; playerId: string | null }
 
 const LIVE_EVERY_MS = 250;
-const NEEDS_HOST = new Set(['settings', 'customAdd', 'customDel', 'start', 'kick', 'host', 'pause', 'skip', 'end', 'again']);
+const NEEDS_HOST = new Set(['settings', 'customAdd', 'customDel', 'start', 'kick', 'host', 'pause', 'skip', 'end', 'again', 'shuffle', 'photoDel']);
+const DEFAULTS: Settings = { format: 'rapide', categories: [...CATEGORY_IDS], voice: 'ensemble', powers: true, events: true, missions: true, mode: 'solo', teams: 2 };
 
 export function newRoom(code: string, now: number, format?: unknown): RoomState {
   return {
     v: 1, code, createdAt: now, updatedAt: now, hostId: null, hostLostAt: null, players: [], banned: [],
-    settings: { format: isFormat(format) ? format : 'rapide', categories: [...CATEGORY_IDS], voice: 'ensemble', powers: true, events: true },
+    settings: { ...DEFAULTS, categories: [...CATEGORY_IDS], format: isFormat(format) ? format : 'rapide' },
     customs: [], customAuthor: null, seen: [],
     phase: 'lobby', phaseStartedAt: now, phaseEndsAt: null, frozenAt: null, game: null, gamesPlayed: 0,
   };
@@ -46,7 +50,12 @@ export class Room {
   private liveAt: number | null = null;
   private lastReact = new Map<string, number>();
 
-  constructor(public s: RoomState, private io: Io) {}
+  constructor(public s: RoomState, private io: Io, public photos = new Map<string, string>()) {
+    // Une salle ouverte avant une mise à jour du jeu reçoit les réglages apparus depuis.
+    s.settings = { ...DEFAULTS, ...s.settings };
+    for (const p of s.players) { p.team ??= null; p.photo ??= 0; p.mission ??= null; }
+  }
+  get rng(): Rng { return this.io.rng; }
 
   // ─────────────────────────────── Connexions ───────────────────────────────
 
@@ -72,7 +81,7 @@ export class Room {
       const conn: Conn = { id: connId, role, token, playerId: null };
       this.conns.set(connId, conn);
       this.io.send(connId, { t: 'welcome', id: connId, role });
-      this.sendStrokes(connId);
+      this.sendPhotos(connId); this.sendStrokes(connId);
       this.push(false);
       return conn;
     }
@@ -86,7 +95,7 @@ export class Room {
       else {
         p = {
           id: uid(this.io.rng), token, name, avatar, joinedAt: now, ready: false, balance: RULES.startBalance,
-          powers: [], stats: emptyStats(), rescueRound: -9, left: false,
+          powers: [], stats: emptyStats(), rescueRound: -9, left: false, team: null, photo: 0, mission: null,
         };
         if (this.s.game) {
           const lowest = Math.min(RULES.startBalance, ...this.active().map((x) => x.balance));
@@ -94,6 +103,12 @@ export class Room {
         }
         this.s.players.push(p);
       }
+      if (this.s.settings.mode === 'equipes') {
+        p.team = this.smallestTeam(p);
+        const mate = this.mates(p).find((x) => x !== p);
+        if (this.s.game && mate) p.balance = mate.balance;
+      }
+      if (this.s.game && this.inGame() && !p.mission) this.dealMission(p);
       this.fx({ k: 'join', name });
     }
     this.replaceOlder(token, 'player');
@@ -104,7 +119,7 @@ export class Room {
     if (this.s.hostId === p.id) this.s.hostLostAt = null;
     else this.checkHost(now);
     this.io.send(connId, { t: 'welcome', id: p.id, role: 'player' });
-    this.sendStrokes(connId);
+    this.sendPhotos(connId); this.sendStrokes(connId);
     this.push();
     return conn;
   }
@@ -172,6 +187,89 @@ export class Room {
   active(): Player[] { return this.s.players.filter((p) => !p.left); }
   private present(): Player[] { return this.active().filter((p) => this.online(p.id)); }
 
+  // ─────────────────────────────── Équipes ───────────────────────────────
+
+  private get teamMode(): boolean { return this.s.settings.mode === 'equipes'; }
+  /** Les coéquipiers, soi compris. En solo : soi seul. */
+  mates(p: Player): Player[] { return this.teamMode && p.team !== null ? this.active().filter((x) => x.team === p.team) : [p]; }
+  sameTeam(a: Player, b: Player): boolean { return a === b || (this.teamMode && a.team !== null && a.team === b.team); }
+  /** Tout mouvement de pièces passe par ici : une équipe partage une seule cagnotte. */
+  credit(p: Player, delta: number): void {
+    const v = Math.max(0, p.balance + delta);
+    p.balance = v;
+    for (const m of this.mates(p)) m.balance = v;
+  }
+  /** Les camps en présence : une équipe, ou un joueur seul. */
+  private sidesOf(list: Player[]): Player[][] {
+    const out: Player[][] = [];
+    for (const p of list) { const t = out.find((x) => this.sameTeam(x[0]!, p)); if (t) t.push(p); else out.push([p]); }
+    return out;
+  }
+  private smallestTeam(except?: Player): number {
+    const n = Array.from({ length: this.s.settings.teams }, (_, t) => this.active().filter((p) => p !== except && p.team === t).length);
+    return n.indexOf(Math.min(...n));
+  }
+  private fillTeams(all = false): void {
+    for (const p of this.active()) if (all || p.team === null || p.team >= this.s.settings.teams) p.team = null;
+    for (const p of all ? shuffle(this.io.rng, this.active()) : this.active()) if (p.team === null) p.team = this.smallestTeam(p);
+  }
+  private foes(p: Player): Player[] { return this.present().filter((x) => !this.sameTeam(x, p)); }
+
+  // ─────────────────────────────── Missions secrètes ───────────────────────────────
+
+  private dealMission(p: Player): void {
+    const { settings, game } = this.s;
+    if (!settings.missions || !game) { p.mission = null; return; }
+    const foes = this.active().filter((x) => !this.sameTeam(x, p));
+    const taken = new Set(this.active().filter((x) => x !== p).map((x) => x.mission?.id));
+    const ok = MISSION_IDS.filter((m) => (m !== 'cartes' || settings.powers) && (!TARGETED.includes(m) || foes.length > 0));
+    const free = ok.filter((m) => !taken.has(m));
+    const id: MissionId = pick(this.io.rng, free.length ? free : ok);
+    p.mission = { id, target: TARGETED.includes(id) ? pick(this.io.rng, foes).id : null, n: 0, need: missionNeed(id, game.totalRounds), done: false };
+  }
+  private note(p: Player | null | undefined, id: MissionId): void {
+    const m = p?.mission;
+    if (!m || m.done || m.id !== id) return;
+    if (++m.n >= m.need) m.done = true;
+  }
+  private missionView(p: Player) {
+    const m = p.mission;
+    return m && { text: missionText(m.id, m.need, this.s.players.find((x) => x.id === m.target)?.name ?? 'un rival'), reward: MISSIONS[m.id].reward, done: m.done };
+  }
+  /** Fin de manche : fait avancer les missions qui dépendent de l'enchère et du résultat. */
+  private noteRound(g: Game, outcome: Outcome): void {
+    const a = g.auction;
+    if (!a || outcome === 'cancelled') return;
+    const best = (id: string) => Math.max(0, ...a.history.filter((b) => b.id === id).map((b) => b.amount));
+    const winner = this.player(g.performerId);
+    for (const p of this.active()) {
+      const m = p.mission, mine = best(p.id);
+      if (m?.id === 'silence' && !m.done && a.eligible.includes(p.id)) { if (mine) m.n = 0; else this.note(p, 'silence'); }
+      if (!winner || !mine || p === winner) continue;
+      if (mine >= 400) this.note(p, 'bluff');
+      if (m?.target === winner.id && g.bid >= 300) this.note(p, 'pousse');
+    }
+    if (!winner) return;
+    this.note(winner, outcome === 'success' ? 'reussi' : 'rate');
+    if (g.bid <= g.challenge!.minBid + 25) this.note(winner, 'petitprix');
+    if (winner.mission?.target && best(winner.mission.target)) this.note(winner, 'souffle');
+  }
+
+  // ─────────────────────────────── Selfies ───────────────────────────────
+
+  private setPhoto(p: Player, d: unknown): string | void {
+    if (d === null) { if (!p.photo) return; this.photos.delete(p.id); p.photo = 0; }
+    else {
+      if (typeof d !== 'string' || d.length > RULES.maxPhotoChars || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(d)) return 'Cette photo n’a pas pu être envoyée.';
+      this.photos.set(p.id, d); p.photo++;
+    }
+    const data = this.photos.get(p.id) ?? null;
+    this.io.photo(p.id, data);
+    for (const c of this.conns.values()) this.io.send(c.id, { t: 'photo', id: p.id, d: data });
+    this.push();
+  }
+  private sendPhotos(connId: string): void { for (const [id, d] of this.photos) if (this.player(id)) this.io.send(connId, { t: 'photo', id, d }); }
+
   private freeName(name: string, self?: string): string {
     const taken = new Set(this.active().filter((p) => p.id !== self).map((p) => p.name.toLowerCase()));
     if (!taken.has(name.toLowerCase())) return name;
@@ -185,9 +283,13 @@ export class Room {
 
   /** Rang de chacun ; les ex æquo partagent leur place. */
   ranks(): Record<string, number> {
-    const list = this.active().sort((a, b) => b.balance - a.balance);
+    const list = this.sidesOf(this.active()).sort((a, b) => b[0]!.balance - a[0]!.balance);
     const out: Record<string, number> = {};
-    list.forEach((p, i) => { out[p.id] = i > 0 && list[i - 1]!.balance === p.balance ? out[list[i - 1]!.id]! : i + 1; });
+    let rank = 1;
+    list.forEach((side, i) => {
+      if (i > 0 && list[i - 1]![0]!.balance !== side[0]!.balance) rank = i + 1;
+      for (const p of side) out[p.id] = rank;
+    });
     return out;
   }
 
@@ -198,8 +300,11 @@ export class Room {
     for (const c of [...this.conns.values()]) {
       if (c.playerId === p.id) { this.conns.delete(c.id); this.io.send(c.id, { t: 'bye', reason: ban ? 'kicked' : 'left' }); this.io.close(c.id); }
     }
+    if (p.photo) { this.photos.delete(p.id); this.io.photo(p.id, null); p.photo = 0; }
     if (s.phase === 'lobby') s.players = s.players.filter((x) => x !== p);
     else p.left = true;
+    // Une mission qui visait ce joueur devient impossible : on en donne une autre.
+    if (this.inGame()) for (const x of this.active()) if (x.mission?.target === p.id && !x.mission.done) this.dealMission(x);
     if (s.hostId === p.id) {
       const next = this.present()[0] ?? this.active()[0];
       if (next) this.setHost(next.id); else s.hostId = null;
@@ -254,6 +359,16 @@ export class Room {
         if (m.avatar !== undefined) p.avatar = this.freeAvatar(m.avatar, p.id);
         return this.push();
       }
+      case 'photo': return this.setPhoto(p, m.d);
+      case 'photoDel': { const t = this.player(m.id); return t ? this.setPhoto(t, null) : undefined; }
+      case 'team': {
+        if (s.phase !== 'lobby' || !this.teamMode) return;
+        const t = m.id && s.hostId === p.id ? this.player(m.id) : p;
+        if (!t || !Number.isInteger(m.team) || m.team < 0 || m.team >= s.settings.teams) return;
+        t.team = m.team;
+        return this.push();
+      }
+      case 'shuffle': if (s.phase === 'lobby' && this.teamMode) { this.fillTeams(true); this.push(); } return;
       case 'ready': if (s.phase === 'lobby') { p.ready = m.v === true; this.push(); } return;
       case 'settings': return this.changeSettings(m.patch);
       case 'customAdd': return this.addCustom(p, m);
@@ -263,7 +378,7 @@ export class Room {
       case 'host': { const t = this.player(m.id); if (t && this.online(t.id)) { this.setHost(t.id); this.push(); } return; }
       case 'pause': return this.pause(m.v === true);
       case 'skip': return this.skip();
-      case 'end': if (g && this.inGame()) { if (g.bid && !g.result) this.refund(g); this.toPodium(); this.push(); } return;
+      case 'end': if (g && this.inGame()) { if (g.bid && !g.result) this.refund(g); if (s.phase === 'missions') this.toPodium(); else this.finish(); this.push(); } return;
       case 'again': return this.again();
       case 'bid': return this.bid(p, m.round, m.amount, now);
       case 'pass': return this.pass(p, m.round);
@@ -271,7 +386,7 @@ export class Room {
       case 'opponent': {
         if (!g || s.phase !== 'ready' || g.performerId !== p.id || !g.challenge || !isDuel(g.challenge.body)) return;
         const t = this.player(m.id);
-        if (!t || t === p || !this.online(t.id)) return 'Choisis un adversaire connecté.';
+        if (!t || this.sameTeam(t, p) || !this.online(t.id)) return 'Choisis un adversaire connecté.';
         g.opponentId = t.id;
         return this.push();
       }
@@ -327,6 +442,10 @@ export class Room {
     if (x.voice && ['ensemble', 'appel', 'muet'].includes(x.voice)) o.voice = x.voice;
     if (typeof x.powers === 'boolean') o.powers = x.powers;
     if (typeof x.events === 'boolean') o.events = x.events;
+    if (typeof x.missions === 'boolean') o.missions = x.missions;
+    if (x.teams === 2 || x.teams === 3 || x.teams === 4) o.teams = x.teams;
+    if (x.mode === 'solo' || x.mode === 'equipes') o.mode = x.mode;
+    if (o.mode === 'equipes') this.fillTeams(); else for (const p of this.active()) p.team = null;
     if (Array.isArray(x.categories)) {
       const c = CATEGORY_IDS.filter((k) => x.categories!.includes(k));
       if (!c.length) return 'Garde au moins une catégorie.';
@@ -356,6 +475,10 @@ export class Room {
     const { s } = this;
     if (s.phase !== 'lobby') return;
     if (this.present().length < RULES.minPlayers) return `Il faut au moins ${RULES.minPlayers} joueurs connectés.`;
+    if (this.teamMode) {
+      this.fillTeams();
+      if (this.sidesOf(this.present()).length < 2) return 'Il faut au moins deux équipes avec un joueur connecté.';
+    }
     // Les places vides ne bloquent pas la partie : un absent pourra revenir et retrouver la sienne.
     const totalRounds = FORMATS[s.settings.format].rounds;
     for (const p of this.active()) {
@@ -365,8 +488,10 @@ export class Room {
     s.game = {
       round: 0, totalRounds, used: [], recentCategories: [], recentKinds: [],
       eventBag: [], nextEventRound: int(this.io.rng, RULES.eventEveryMin, RULES.eventEveryMax),
-      previousRanks: {}, pauseAsked: false, paused: false, awards: null, ...blankRound(),
+      previousRanks: {}, pauseAsked: false, paused: false, awards: null, missions: null, ...blankRound(),
     };
+    for (const p of this.active()) p.mission = null;
+    for (const p of this.active()) this.dealMission(p);
     this.enter('intro', PHASE_MS.intro);
     this.push();
   }
@@ -375,7 +500,8 @@ export class Room {
     const { s } = this;
     if (s.phase !== 'podium') return;
     s.players = s.players.filter((p) => !p.left);
-    for (const p of s.players) Object.assign(p, { ready: false, balance: RULES.startBalance, powers: [] });
+    for (const p of s.players) Object.assign(p, { ready: false, balance: RULES.startBalance, powers: [], mission: null });
+    if (this.teamMode) this.fillTeams();
     s.game = null;
     this.enter('lobby', null);
     this.push();
@@ -433,13 +559,14 @@ export class Room {
         if (g.pauseAsked || g.paused) { g.paused = true; g.pauseAsked = false; this.s.phaseEndsAt = null; return; }
         return this.beginRound();
       }
+      case 'missions': return this.toPodium();
       default: this.s.phaseEndsAt = null;
     }
   }
 
   private afterRound(passed: boolean): void {
     const g = this.s.game!;
-    if (g.round >= g.totalRounds) return this.toPodium();
+    if (g.round >= g.totalRounds) return this.finish();
     if (passed && !g.pauseAsked) return this.beginRound();
     this.enter('ranks', PHASE_MS.ranks);
   }
@@ -475,7 +602,7 @@ export class Room {
     this.strokes = [];
     g.event = this.drawEvent(g);
     if (g.event !== 'battle') this.setChallenge(g, this.draw_(g, g.event === 'jackpot' ? { difficulty: 3, noMystery: true } : {}));
-    if (g.event === 'bonus') for (const p of this.active()) p.balance += RULES.bonusCoins;
+    if (g.event === 'bonus') for (const side of this.sidesOf(this.active())) this.credit(side[0]!, RULES.bonusCoins);
     if (g.event) this.enter('event', PHASE_MS.event);
     else this.toReveal();
   }
@@ -483,8 +610,8 @@ export class Room {
   private drawEvent(g: Game): EventId | null {
     if (!this.s.settings.events || g.round < g.nextEventRound) return null;
     g.nextEventRound = g.round + int(this.io.rng, RULES.eventEveryMin, RULES.eventEveryMax);
-    const n = this.active().length;
-    const ok = (e: EventId) => e !== 'interdit' || n >= 3;
+    const n = this.sidesOf(this.active()).length;
+    const ok = (e: EventId) => e !== 'interdit' || n >= 3 || (this.teamMode && n >= 2);
     let i = g.eventBag.findIndex(ok);
     if (i < 0) { g.eventBag = shuffle(this.io.rng, EVENT_IDS); i = g.eventBag.findIndex(ok); }
     return g.eventBag.splice(i, 1)[0]!;
@@ -527,10 +654,10 @@ export class Room {
     const all = this.active();
     if (g.event !== 'interdit') return all.map((p) => p.id);
     const ranks = this.ranks();
-    const last = Math.min(3, Math.max(1, Math.floor(all.length / 2)));
-    const sorted = [...all].sort((a, b) => ranks[b.id]! - ranks[a.id]!);
-    const limit = ranks[sorted[last - 1]!.id]!;
-    return sorted.filter((p) => ranks[p.id]! >= limit).map((p) => p.id);
+    const sides = this.sidesOf(all).sort((a, b) => ranks[b[0]!.id]! - ranks[a[0]!.id]!);
+    const last = Math.min(3, Math.max(1, Math.floor(sides.length / 2)));
+    const limit = ranks[sides[last - 1]![0]!.id]!;
+    return all.filter((p) => ranks[p.id]! >= limit).map((p) => p.id);
   }
 
   private bestBid(a: Auction): { id: string; amount: number } | null {
@@ -553,8 +680,13 @@ export class Room {
       if (a.history.some((b) => b.id === p.id)) return 'Ta mise secrète est déjà scellée.';
     } else {
       if (a.leaderId === p.id) return 'Tu es déjà en tête.';
+      const leader = this.player(a.leaderId);
+      if (leader && this.sameTeam(leader, p)) return 'Ton équipe est déjà en tête.';
       if (amount <= a.current) return 'Quelqu’un a été plus rapide : l’enchère est montée.';
     }
+    if (!a.history.length && !a.blind) this.note(p, 'ouvre');
+    if (amount === p.balance) this.note(p, 'tapis');
+    if (s.phaseEndsAt! - now <= RULES.snipeWindowMs) this.note(p, 'sursaut');
     a.history.push({ id: p.id, amount, at: now });
     p.stats.bids++; p.stats.biggestBid = Math.max(p.stats.biggestBid, amount);
     if (!a.blind) {
@@ -590,9 +722,10 @@ export class Room {
   private auctionOver(g: Game): boolean {
     const a = g.auction!;
     const floor = Math.max(a.current + 1, g.challenge!.minBid);
+    const leader = this.player(a.leaderId);
     return !this.present().some((p) =>
       a.eligible.includes(p.id) && !a.passed.includes(p.id)
-      && (a.blind ? p.balance >= g.challenge!.minBid && !a.history.some((b) => b.id === p.id) : p.id !== a.leaderId && p.balance >= floor));
+      && (a.blind ? p.balance >= g.challenge!.minBid && !a.history.some((b) => b.id === p.id) : !(leader && this.sameTeam(leader, p)) && p.balance >= floor));
   }
 
   private toHammer(): void {
@@ -603,7 +736,7 @@ export class Room {
     if (!best || !winner || winner.balance < best.amount) { this.pay('passed', {}); return; }
     a.current = best.amount; a.leaderId = winner.id;
     g.performerId = winner.id; g.bid = best.amount;
-    winner.balance -= best.amount;
+    this.credit(winner, -best.amount);
     winner.stats.won++; winner.stats.spent += best.amount;
   }
 
@@ -617,14 +750,22 @@ export class Room {
     const ctx = { room: this as Room, g, p, target: this.player(targetId), now };
     const no = POWER_EFFECTS[power].refuse(ctx);
     if (no) return no;
-    p.powers.splice(i, 1); p.stats.powers++;
-    POWER_EFFECTS[power].apply(ctx);
-    this.fx({ k: 'power', id: p.id, power, ...(ctx.target && power === 'blocage' ? { target: ctx.target.id } : {}) });
+    const effect = POWER_EFFECTS[power];
+    p.powers.splice(i, 1); p.stats.powers++; this.note(p, 'cartes');
+    const victim = effect.victim?.(ctx) ?? null;
+    const mirror = victim ? victim.powers.indexOf('miroir') : -1;
+    if (victim && mirror >= 0) {
+      victim.powers.splice(mirror, 1); victim.stats.powers++; this.note(victim, 'cartes');
+      if (effect.mirrored) effect.mirrored(ctx); else effect.apply({ ...ctx, p: victim, target: p });
+    } else effect.apply(ctx);
+    this.fx({ k: 'power', id: p.id, power, ...(victim ? { target: victim.id } : {}), ...(mirror >= 0 ? { mirror: true } : {}) });
     this.push();
   }
 
   addTime(ms: number): void {
     const { s } = this, g = s.game!;
+    // Un défi en cours garde toujours au moins cinq secondes.
+    if (s.phase === 'challenge' && ms < 0) ms = Math.min(0, Math.max(ms, 5000 - (s.phaseEndsAt! - this.io.now())));
     g.bonusMs += ms;
     if (s.phase !== 'challenge') return;
     s.phaseEndsAt! += ms;
@@ -651,7 +792,7 @@ export class Room {
   private toReady(): void {
     const g = this.s.game!;
     if (isDuel(g.challenge!.body)) {
-      const foes = this.present().filter((p) => p.id !== g.performerId);
+      const foes = this.foes(this.player(g.performerId)!);
       if (foes.length === 1) g.opponentId = foes[0]!.id;
     }
     this.enter('ready', PHASE_MS.ready);
@@ -660,7 +801,7 @@ export class Room {
   private toChallenge(): void {
     const g = this.s.game!, c = g.challenge!;
     if (isDuel(c.body) && !this.player(g.opponentId)) {
-      const foes = this.present().filter((p) => p.id !== g.performerId);
+      const foes = this.foes(this.player(g.performerId)!);
       if (!foes.length) return this.settle('cancelled', { note: 'Aucun adversaire disponible : la mise est rendue.' });
       g.opponentId = pick(this.io.rng, foes).id;
     }
@@ -767,9 +908,18 @@ export class Room {
     else if (s.phase === 'challenge' && g.challenge?.body.kind === 'consensus' && this.present().every((p) => g.choices[p.id])) this.shorten(now + 700);
   }
 
+  /** En équipe, on dessine pour les siens ; si personne n'est là pour deviner, tout le monde peut. */
+  private canGuess(g: Game, p: Player): boolean {
+    const w = this.player(g.performerId);
+    if (!w || w === p) return false;
+    const mates = this.mates(w).filter((x) => x !== w && this.online(x.id));
+    return !mates.length || mates.includes(p);
+  }
+
   private guess(p: Player, raw: string, now: number): string | void {
     const { s } = this, g = s.game;
     if (!g || s.phase !== 'challenge' || g.challenge?.body.kind !== 'drawGuess' || p.id === g.performerId || now < s.phaseStartedAt) return;
+    if (!this.canGuess(g, p)) return 'En équipe, seuls les coéquipiers du dessinateur devinent.';
     if (g.guesses.some((x) => x.ok)) return;
     const text = cleanText(raw, 40);
     if (!text) return;
@@ -799,9 +949,14 @@ export class Room {
 
   /** Les enchérisseurs battus et ce que chacun engage. */
   private sides(g: Game): { id: string; stake: number }[] {
-    const best = new Map<string, number>();
-    for (const b of g.auction?.history ?? []) if (b.id !== g.performerId && this.player(b.id)) best.set(b.id, Math.max(best.get(b.id) ?? 0, b.amount));
-    return [...best].map(([id, amount]) => ({ id, stake: Math.min(sideStake(amount), this.player(id)!.balance) }));
+    const best = new Map<Player, number>();
+    const w = this.s.players.find((x) => x.id === g.performerId);
+    // Une équipe n'engage qu'une fois sa cagnotte, sur sa plus haute mise.
+    for (const b of [...(g.auction?.history ?? [])].sort((x, y) => y.amount - x.amount)) {
+      const p = this.player(b.id);
+      if (p && !(w && this.sameTeam(w, p)) && ![...best.keys()].some((x) => this.sameTeam(x, p))) best.set(p, b.amount);
+    }
+    return [...best].map(([p, amount]) => ({ id: p.id, stake: Math.min(sideStake(amount), p.balance) }));
   }
   /** Bilan du candidat, mise comprise, dans les deux cas. */
   private stakes(g: Game): { win: number; lose: number } {
@@ -814,7 +969,7 @@ export class Room {
 
   private refund(g: Game): void {
     const p = this.s.players.find((x) => x.id === g.performerId);
-    if (p) p.balance += g.bid;
+    if (p) this.credit(p, g.bid);
   }
 
   private settle(outcome: Outcome, more: { answer?: string | null; note?: string } = {}): void {
@@ -834,7 +989,7 @@ export class Room {
     const give = (id: string, delta: number, reason: string) => {
       const x = s.players.find((y) => y.id === id);
       if (!x || !delta) return;
-      x.balance = Math.max(0, x.balance + delta);
+      this.credit(x, delta);
       payouts.push({ id, delta, reason });
     };
 
@@ -846,7 +1001,8 @@ export class Room {
       give(p.id, net, 'Défi réussi');
       p.stats.success++; p.stats.biggestGain = Math.max(p.stats.biggestGain, net);
       const hit = g.guesses.find((x) => x.ok);
-      if (hit) give(hit.id, RULES.guessBounty, 'Mot trouvé');
+      const finder = this.player(hit?.id);
+      if (hit && !(finder && this.sameTeam(finder, p))) give(hit.id, RULES.guessBounty, 'Mot trouvé');
       if (g.challenge!.difficulty === 3 || g.challenge!.category === 'mystere') this.giveCard(p, cards);
     } else if (outcome === 'fail' && p) {
       net = -g.bid;
@@ -862,18 +1018,21 @@ export class Room {
       const order = Object.keys(g.sessions).filter((id) => this.player(id)).sort((a, b) => compare(g.sessions[a]!, g.sessions[b]!));
       scores = order.map((id) => this.live(id, g));
       if (outcome === 'battle') {
-        const prizes = order.length <= 3 ? [300, 100] : [400, 250, 150];
+        // En équipe, seul le meilleur de chaque camp rapporte : les équipes inégales restent à armes égales.
+        const sides = this.sidesOf(order.map((id) => this.player(id)!)).map((x) => x[0]!.id);
+        const prizes = sides.length <= 3 ? [300, 100] : [400, 250, 150];
         let rank = 0;
-        order.forEach((id, i) => {
-          if (i > 0 && compare(g.sessions[order[i - 1]!]!, g.sessions[id]!) !== 0) rank = i;
+        sides.forEach((id, i) => {
+          if (i > 0 && compare(g.sessions[sides[i - 1]!]!, g.sessions[id]!) !== 0) rank = i;
           if (g.sessions[id]!.score <= 0) return;
           give(id, prizes[rank] ?? 50, rank === 0 ? 'Vainqueur du battle' : rank < prizes.length ? `${rank + 1}e place` : 'Participation');
           if (rank === 0) { const w = this.player(id); if (w) this.giveCard(w, cards); }
         });
       }
     }
-    if (g.round % 4 === 0 && g.round < g.totalRounds && outcome !== 'passed') for (const x of this.active()) this.giveCard(x, cards);
-    for (const x of this.active()) {
+    this.noteRound(g, outcome);
+    if (g.round % RULES.cardEveryRounds === 0 && g.round < g.totalRounds && outcome !== 'passed') for (const x of this.active()) this.giveCard(x, cards);
+    for (const [x] of this.sidesOf(this.active()) as [Player][]) {
       if (x.balance < RULES.rescueFloor && g.round - x.rescueRound >= RULES.rescueCooldownRounds) {
         give(x.id, RULES.rescueFloor - x.balance, 'Coup de pouce'); x.rescueRound = g.round;
       }
@@ -883,6 +1042,22 @@ export class Room {
       answer: more.answer ?? null, note: more.note ?? null,
       votes: Object.keys(g.votes).length ? this.tally(g) : null, payouts, cards, scores,
     };
+  }
+
+  /** Dernière manche jouée : on révèle les missions, puis vient le podium. */
+  private finish(): void {
+    const g = this.s.game!;
+    const list = this.active().filter((p) => p.mission);
+    if (!list.length) return this.toPodium();
+    const smallest = Math.min(...this.sidesOf(this.active()).map((x) => x.length));
+    g.missions = list.map((p) => {
+      const v = this.missionView(p)!;
+      // Dans une équipe plus nombreuse, chaque mission rapporte un peu moins.
+      const reward = Math.round((v.reward * smallest) / this.mates(p).length / 5) * 5;
+      if (v.done) this.credit(p, reward);
+      return { id: p.id, text: v.text, reward, done: v.done };
+    });
+    this.enter('missions', PHASE_MS.missions);
   }
 
   private toPodium(): void {
@@ -937,7 +1112,7 @@ export class Room {
       code: s.code, now, phase: s.phase, phaseStartedAt: s.phaseStartedAt, phaseEndsAt: s.phaseEndsAt, hostId: s.hostId,
       players: this.active().map((p) => ({
         id: p.id, name: p.name, avatar: p.avatar, connected: this.online(p.id), ready: p.ready || p.id === s.hostId,
-        balance: p.balance, cards: p.powers.length, isHost: p.id === s.hostId, rank: ranks[p.id]!,
+        balance: p.balance, cards: p.powers.length, isHost: p.id === s.hostId, rank: ranks[p.id]!, team: p.team, photo: p.photo,
       })),
       spectators: roles.filter((r) => r === 'spectator').length, screens: roles.filter((r) => r === 'screen').length,
       settings: s.settings,
@@ -948,7 +1123,7 @@ export class Room {
 
   private viewFor(c: Conn, shared: Omit<RoomView, 'you' | 'game'>): RoomView {
     const p = this.player(c.playerId);
-    return { ...shared, you: { id: c.playerId ?? c.id, role: c.role, powers: p?.powers ?? [] }, game: this.gameView(p?.id ?? null) };
+    return { ...shared, you: { id: c.playerId ?? c.id, role: c.role, powers: p?.powers ?? [], mission: p && this.inGame() ? this.missionView(p) : null }, game: this.gameView(p?.id ?? null) };
   }
 
   private live(id: string, g: Game): LiveView {
@@ -987,9 +1162,9 @@ export class Room {
       judgeId: s.phase === 'judge' ? g.judgeId : null,
       consensus: s.phase === 'challenge' && g.challenge?.body.kind === 'consensus'
         ? { question: g.challenge.body.question, done: Object.keys(g.choices), mine: me ? g.choices[me] ?? null : null } : null,
-      draw: drawing ? { word: me === g.performerId ? g.word : null, guesses: g.guesses.slice(-8), hint: g.word!.replace(/[\p{L}\p{N}]/gu, '_') } : null,
+      draw: drawing ? { word: me === g.performerId ? g.word : null, guesses: g.guesses.slice(-8), hint: g.word!.replace(/[\p{L}\p{N}]/gu, '_'), canGuess: !!me && this.canGuess(g, this.player(me)!) } : null,
       result: g.result, previousRanks: g.previousRanks,
-      pauseAsked: g.pauseAsked, paused: g.paused, awards: g.awards,
+      pauseAsked: g.pauseAsked, paused: g.paused, awards: g.awards, missions: g.missions ?? null,
     };
   }
 
@@ -1015,6 +1190,6 @@ export class Room {
 function blankRound() {
   return {
     event: null, challenge: null, reward: 0, baseReward: 0, spies: [], auction: null, performerId: null, opponentId: null, bid: 0,
-    insured: false, doubled: false, bonusMs: 0, sessions: {}, votes: {}, judgeId: null, choices: {}, word: null, guesses: [], result: null,
+    insured: false, doubled: false, bonusMs: 0, sabotaged: false, bonanza: false, sessions: {}, votes: {}, judgeId: null, choices: {}, word: null, guesses: [], result: null,
   } satisfies Partial<Game>;
 }

@@ -9,7 +9,7 @@ import type { GameInput, SessionData, SessionView } from '../../shared/protocol.
 import { cleanText, coins, matches } from '../../shared/text.ts';
 import { int, pick, shuffle, type Rng } from './rng.ts';
 
-interface Q { q: string; choices: string[]; correct: number }
+interface Q { q: string; choices: string[]; correct: number; out?: number[] }
 type Data =
   | { game: 'quiz'; qs: Q[]; idx: number; last: { idx: number; picked: number } | null }
   | { game: 'text'; question: string; answers: string[]; wrong: string[]; ok: boolean }
@@ -133,7 +133,7 @@ export function applyInput(s: Session, input: GameInput, now: number, rng: Rng, 
     case 'quiz': {
       if (d.game !== 'quiz' || input.idx !== d.idx) return false;
       const q = d.qs[d.idx];
-      if (!q || !Number.isInteger(input.choice) || input.choice < 0 || input.choice >= q.choices.length) return false;
+      if (!q || !Number.isInteger(input.choice) || input.choice < 0 || input.choice >= q.choices.length || q.out?.includes(input.choice)) return false;
       if (input.choice === q.correct) s.score++;
       d.last = { idx: d.idx, picked: input.choice };
       d.idx++;
@@ -242,6 +242,14 @@ export function isSuccess(s: Session): boolean {
   if (s.data.game === 'reflex') return s.data.round >= s.data.rounds && 1000 - s.score <= s.goal;
   return s.score >= s.goal;
 }
+/** Carte Moitié-moitié : raye deux mauvaises réponses de la question en cours. */
+export function halve(s: Session, rng: Rng): boolean {
+  const d = s.data, q = d.game === 'quiz' && !s.done ? d.qs[d.idx] : undefined;
+  if (!q || q.out || q.choices.length < 4) return false;
+  q.out = shuffle(rng, q.choices.map((_, i) => i).filter((i) => i !== q.correct)).slice(0, 2);
+  return true;
+}
+
 /** Fin du temps : les essais de réflexe jamais joués comptent comme ratés. */
 export function finalize(s: Session): void {
   const d = s.data;
@@ -292,7 +300,7 @@ function dataView(s: Session): SessionData {
     case 'quiz': {
       const q = d.qs[Math.min(d.idx, d.qs.length - 1)]!;
       const l = d.last && d.qs[d.last.idx]!;
-      return { game: 'quiz', idx: d.idx, total: d.qs.length, need: s.goal, q: q.q, choices: q.choices,
+      return { game: 'quiz', idx: d.idx, total: d.qs.length, need: s.goal, q: q.q, choices: q.choices, out: d.idx < d.qs.length ? q.out ?? [] : [],
         last: l ? { idx: d.last!.idx, q: l.q, choices: l.choices, picked: d.last!.picked, correct: l.correct } : null };
     }
     case 'text': return { game: 'text', question: d.question, tries: d.wrong.length, maxTries: TEXT_TRIES, wrong: d.wrong };

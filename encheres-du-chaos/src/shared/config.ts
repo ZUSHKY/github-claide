@@ -6,7 +6,9 @@ export const RULES = {
   maxSpectators: 30,
   startBalance: 1000,
   maxHand: 3,
-  startingPowers: 1,
+  startingPowers: 2,
+  /** Une carte pour tout le monde toutes les N manches. */
+  cardEveryRounds: 3,
 
   /** Enchères */
   auctionMs: 20_000,
@@ -22,6 +24,9 @@ export const RULES = {
   timeBonusMs: 10_000,
   blockMs: 3_000,
   insuranceRate: 0.5,
+  stealCoins: 100,
+  sabotageRate: 0.25,
+  bonanzaRate: 0.5,
 
   /** Filet de sécurité : remonte un joueur presque ruiné à ce solde, au plus une manche sur deux. */
   rescueFloor: 100,
@@ -47,6 +52,7 @@ export const RULES = {
 
   /** Entrées réseau */
   challengeGraceMs: 500,
+  maxPhotoChars: 24_000,
   countdownMs: 3_400,
 } as const;
 
@@ -65,6 +71,7 @@ export const PHASE_MS = {
   judge: 25_000,
   result: 7_500,
   ranks: 6_000,
+  missions: 12_000,
 } as const;
 
 /** Durée annoncée : environ 2 min 30 par manche, le temps de rire et de discuter. */
@@ -137,9 +144,41 @@ export const POWERS = {
     text: 'Empêche un adversaire de surenchérir pendant 3 secondes.',
     when: 'Pendant les enchères, une fois par adversaire et par manche.',
   },
+  vol: {
+    label: 'Vol à la tire',
+    text: 'Prends 100 pièces à un adversaire.',
+    when: 'Quand un défi est présenté, pendant la préparation ou le classement.',
+  },
+  sabotage: {
+    label: 'Sabotage',
+    text: 'Retire un quart de son temps au candidat.',
+    when: 'Pendant la préparation ou le défi d’un adversaire. Impossible pendant un duel.',
+  },
+  miroir: {
+    label: 'Miroir',
+    text: 'Renvoie à l’expéditeur le prochain blocage, vol ou sabotage qui te vise.',
+    when: 'Garde-la en main : elle se déclenche toute seule.',
+  },
+  moitie: {
+    label: 'Moitié-moitié',
+    text: 'Élimine deux mauvaises réponses de la question en cours.',
+    when: 'Pendant ton quiz.',
+  },
+  pactole: {
+    label: 'Pactole',
+    text: 'Gonfle la récompense du défi de 50 %, pour tout le monde.',
+    when: 'Quand un défi est présenté ou mis aux enchères.',
+  },
 } as const;
 export type PowerId = keyof typeof POWERS;
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
+
+export const TEAMS = [
+  { label: 'Les Gemmes', icon: 'gemme', color: 'violet' },
+  { label: 'Les Étoiles', icon: 'etoile', color: 'or' },
+  { label: 'Les Flammes', icon: 'feu', color: 'orange' },
+  { label: 'Les Crânes', icon: 'crane', color: 'creme' },
+] as const;
 
 export const EVENTS = {
   inflation: { label: 'Inflation', text: 'La récompense de cette manche est doublée.' },

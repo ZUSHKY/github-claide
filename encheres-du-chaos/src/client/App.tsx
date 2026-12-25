@@ -10,6 +10,7 @@ import { Partie } from './screens/Partie.tsx';
 import { Qr, Salon } from './screens/Salon.tsx';
 import { Avatar } from './art/Avatar.tsx';
 import { appel } from './appel.ts';
+import { Blason } from './ui/camps.tsx';
 import { newToken, place } from './store.ts';
 import { son } from './sound.ts';
 import { Btn, Titre, toast, Toasts } from './ui/commun.tsx';
@@ -64,7 +65,7 @@ function Salle({ code, ecran }: { code: string; ecran: boolean }) {
     if (room.phase === 'lobby') son.track('salon');
   }, [room?.hostId, room?.screens, room?.phase, room?.you?.id]);
 
-  const entrer = (role: Role, name: string, avatar: AvatarId) => { net.open(code, role, newToken(), name, avatar); setEtat('dedans'); };
+  const entrer = (role: Role, name: string, avatar: AvatarId, photo: string | null) => { net.open(code, role, newToken(), name, avatar, photo); setEtat('dedans'); };
 
   if (etat === 'introuvable' || bye === 'gone') return <Impasse titre="Salle introuvable" texte="Ce code n’existe pas, ou la salle a expiré." />;
   if (etat === 'hors-ligne') return <Impasse titre="Pas de réseau" texte="On réessaie tout seul dans quelques secondes." action={['Réessayer', () => setEssai((n) => n + 1)]} />;
@@ -89,7 +90,7 @@ function SalonTv() {
     <main className="salon-tv">
       <section><Logo /><div className="salon-tv-code"><Qr code={room.code} /><div><span>Scanne, ou va sur <b>{location.host}</b></span><strong>{room.code}</strong></div></div></section>
       <section><Titre as="h2">{room.players.length ? 'Autour de la table' : 'La table est vide !'}</Titre>
-        <ul>{room.players.map((p) => <li key={p.id} className={`${p.connected ? '' : 'absent'} ${p.ready ? 'pret' : ''}`}><Avatar id={p.avatar} /><b>{p.name}</b></li>)}</ul>
+        <ul>{room.players.map((p) => <li key={p.id} className={`${p.connected ? '' : 'absent'} ${p.ready ? 'pret' : ''}`}><Avatar id={p.avatar} />{p.team !== null && <Blason team={p.team} />}<b>{p.name}</b></li>)}</ul>
         <div className="salon-tv-bas"><Marto pose="annonce" /><ActiverSon /></div></section>
     </main>
   );

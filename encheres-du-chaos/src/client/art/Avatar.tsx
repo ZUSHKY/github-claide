@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { AVATAR_LABELS, type AvatarId } from '../../shared/config.ts';
+import { net } from '../net.ts';
 import { bloc, C, Couronne, Forme, Oeil, rond, Sourire, Svg, Trait } from './base.tsx';
 
 /** Seize têtes originales. `fond` colore la pastille derrière chaque personnage. */
@@ -97,8 +98,15 @@ const TETES: Record<AvatarId, { fond: string; dessin: ReactNode }> = {
     <Oeil x={36} y={49} r={7.5} /><Oeil x={64} y={49} r={7.5} dx={-1.5} /><ellipse cx="50" cy="80" rx="8" ry="6" fill={C.encre} /><circle cx="47.5" cy="78" r="2" fill={C.creme} /><Trait d="M27 37l14 3M73 37l-14 3" w={4} /></> },
 };
 
-export function Avatar({ id, className = '', nu = false }: { id: AvatarId; className?: string; nu?: boolean }) {
+/**
+ * Tête d'un joueur : son selfie s'il en a pris un, sinon son personnage.
+ * Chaque personnage n'appartient qu'à un seul joueur par salle, ce qui suffit pour retrouver la bonne photo.
+ */
+export function Avatar({ id, className = '', nu = false, dessin = false, photo }: { id: AvatarId; className?: string; nu?: boolean; dessin?: boolean; photo?: string | null }) {
   const t = TETES[id];
+  const partagee = useSyncExternalStore(net.subscribe, () => net.photoDe(id));
+  const image = dessin ? null : photo ?? partagee;
+  if (image) return <span className={`avatar selfie ${className}`}><img src={image} alt="" draggable={false} /></span>;
   return (
     <span className={`avatar ${nu ? 'nu' : ''} ${className}`} style={nu ? undefined : { background: t.fond }}>
       <Svg title={AVATAR_LABELS[id]}>{t.dessin}</Svg>

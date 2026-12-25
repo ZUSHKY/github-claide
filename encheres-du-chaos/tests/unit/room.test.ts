@@ -203,7 +203,7 @@ describe('pouvoirs', () => {
   });
   it('blocage : trois secondes sans pouvoir enchérir', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
-    t.p('A').powers = ['blocage'];
+    t.p('A').powers = ['blocage']; t.p('B').powers = [];
     t.say('A', { t: 'power', power: 'blocage', target: t.id('B') }).bid('B', 100);
     expect(t.g.auction!.history).toHaveLength(0);
     t.wait(3100).bid('B', 100);

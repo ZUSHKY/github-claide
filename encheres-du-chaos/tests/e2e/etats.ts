@@ -44,4 +44,16 @@ for (const [nom, id] of [['quiz', 'cinema-02'], ['texte', 'logique-05'], ['estim
   if (nom === 'oral') { t.until('ranks'); t.wait(2000); photo('classement', t); t.g.paused = true; photo('pause', t); t.say('Léa', { t: 'end' }); photo('podium', t); }
 }
 { const t = gagne(jusqua('humour-01')); t.say('Léa', { t: 'go' }).until('vote'); for (const n of NOMS.slice(1)) t.say(n, { t: 'vote', ok: true }); t.g.challenge!.difficulty = 3; t.p('Léa').powers = []; t.until('result'); photo('resultat-gagne', t); }
+for (const teams of [2, 4]) {
+  const t = table(teams === 2 ? 5 : 5); for (let i = 0; i < teams; i++) t.join(`Ami ${i}`, `m${i}`);
+  t.say('Léa', { t: 'settings', patch: { mode: 'equipes', teams, events: false } }); photo(`equipes-salon-${teams}`, t);
+  t.say('Léa', { t: 'start' }).wait(2500); photo(`equipes-intro-${teams}`, t);
+  t.p('Léa').powers = ['vol', 'miroir', 'sabotage']; t.next(defi('dessin-01')); t.bid('Zoé', 200).bid('Malik', 300); photo(`equipes-encheres-${teams}`, t);
+  t.until('ready'); photo(`equipes-pret-${teams}`, t); t.say('Malik', { t: 'go' }).wait(5000); photo(`equipes-dessin-${teams}`, t);
+  t.until('ranks').wait(1800); photo(`equipes-classement-${teams}`, t); t.say('Léa', { t: 'end' }).wait(4000); photo(`equipes-missions-${teams}`, t); t.until('podium'); photo(`equipes-podium-${teams}`, t);
+}
+{ const t = gagne(jusqua('cinema-02')); t.p('Léa').powers = ['moitie', 'temps', 'miroir']; t.say('Léa', { t: 'go' }).wait(4000).say('Léa', { t: 'power', power: 'moitie' }); photo('quiz-moitie', t); }
+{ const t = gagne(jusqua('humour-04')); t.p('Malik').powers = ['sabotage', 'vol']; photo('pret-sabotage', t); t.say('Léa', { t: 'end' }).wait(5000); photo('missions', t); }
+{ const t = jusqua('geo-01'); t.wait(500); for (const p of t.s.players) if (p.name !== 'Tom') p.photo = 1; photo('selfies-encheres', t); t.bid('Malik', 200); photo('selfies-encheres-2', t); t.until('ranks').wait(1800); photo('selfies-classement', t); t.say('Léa', { t: 'end' }).until('podium'); photo('selfies-podium', t); }
+{ const t = table(5); for (const p of t.s.players) if (p.name !== 'Tom') p.photo = 1; photo('selfies-salon', t); }
 writeFileSync(process.argv[2]!, JSON.stringify(out));

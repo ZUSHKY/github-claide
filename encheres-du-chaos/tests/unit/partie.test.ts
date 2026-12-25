@@ -6,11 +6,11 @@ import type { C2S, GameInput } from '../../src/shared/protocol.ts';
 import { matches } from '../../src/shared/text.ts';
 
 /** Joue des parties entières avec des joueurs aléatoires, déconnexions et messages absurdes compris. */
-function play(seed: number, n: number, format: FormatId, rough: boolean) {
+function play(seed: number, n: number, format: FormatId, rough: boolean, teams = 0) {
   const t = new Table(seed);
   const names = Array.from({ length: n }, (_, i) => `J${i}`);
   names.forEach((x) => t.join(x));
-  t.say('J0', { t: 'settings', patch: { format } }).say('J0', { t: 'start' });
+  t.say('J0', { t: 'settings', patch: { format, ...(teams ? { mode: 'equipes' as const, teams } : {}) } }).say('J0', { t: 'start' });
   const seen = { events: new Set<string>(), kinds: new Set<string>(), outcomes: new Set<string>(), used: [] as string[] };
   const r = t.rng;
   for (let i = 0; i < 60_000 && t.s.phase !== 'podium'; i++) {
@@ -30,7 +30,7 @@ function play(seed: number, n: number, format: FormatId, rough: boolean) {
         if (x) acts.push({ t: 'input', d: move(x, r) });
         acts.push({ t: 'choose', id: any }, { t: 'guess', text: r() < 0.1 ? g.word ?? 'x' : 'patate' });
       }
-      if (me.powers.length && r() < 0.05) acts.push({ t: 'power', power: me.powers[0]!, target: any });
+      if (me.powers.length && r() < 0.08) acts.push({ t: 'power', power: me.powers[Math.floor(r() * me.powers.length)]!, target: any });
       if (rough && r() < 0.02) acts.push({ t: 'input', d: { game: 'quiz' } as never }, { t: 'bid' } as never, { t: 'power', power: 'toString' } as never, { t: 'stroke' } as never, { t: 'inconnu' } as never);
       for (const a of acts) t.say(name, a);
     }
@@ -38,6 +38,7 @@ function play(seed: number, n: number, format: FormatId, rough: boolean) {
     if (g.challenge) seen.kinds.add(g.challenge.body.kind);
     if (g.result) seen.outcomes.add(g.result.outcome);
     for (const p of t.s.players) { expect(p.balance).toBeGreaterThanOrEqual(0); expect(Number.isInteger(p.balance)).toBe(true); expect(p.powers.length).toBeLessThanOrEqual(3); }
+    if (teams) for (const p of t.s.players) for (const q of t.s.players) if (!p.left && !q.left && p.team === q.team) expect(p.balance).toBe(q.balance);
     t.wait(Math.floor(r() * 700));
   }
   expect(t.s.phase).toBe('podium');
@@ -72,6 +73,10 @@ it('va jusqu’au podium dans tous les formats, de 2 à 16 joueurs', () => {
   expect([...events].sort()).toEqual(['aveugle', 'battle', 'bonus', 'inflation', 'interdit', 'jackpot']);
   expect(kinds.size).toBe(11);
   expect(outcomes.has('success') && outcomes.has('fail') && outcomes.has('battle')).toBe(true);
+}, 120_000);
+
+it('tient aussi en équipes, avec une cagnotte toujours commune', () => {
+  for (const [seed, n, teams] of [[1, 4, 2], [2, 5, 2], [3, 9, 3], [4, 16, 4], [5, 7, 4]] as const) for (const rough of [false, true]) play(seed * 100 + Number(rough), n, 'longue', rough, teams);
 }, 120_000);
 
 it('relance une partie avec le même groupe, sans reposer les mêmes défis', () => {

@@ -24,7 +24,8 @@ export class Salle extends DurableObject<Env> {
     ctx.blockConcurrencyWhile(async () => {
       const s = await ctx.storage.get<RoomState>('state');
       if (!s) return;
-      this.open(s);
+      const album = await ctx.storage.list<string>({ prefix: 'photo:' });
+      this.open(s, new Map([...album].map(([k, v]) => [k.slice(6), v])));
       const conns: Conn[] = [];
       for (const ws of ctx.getWebSockets()) {
         const a = ws.deserializeAttachment() as Attachment | null;
@@ -37,13 +38,14 @@ export class Salle extends DurableObject<Env> {
     });
   }
 
-  private open(s: RoomState): void {
+  private open(s: RoomState, photos = new Map<string, string>()): void {
     this.room = new Room(s, {
       now: Date.now, rng: cryptoRng,
       send: (id, m) => { try { this.sockets.get(id)?.send(JSON.stringify(m)); } catch { /* connexion déjà fermée */ } },
       close: (id) => { const ws = this.sockets.get(id); this.sockets.delete(id); try { ws?.close(4000); } catch { /* idem */ } },
+      photo: (id, d) => { void (d === null ? this.ctx.storage.delete(`photo:${id}`) : this.ctx.storage.put(`photo:${id}`, d)); },
       changed: (save) => { if (save) void this.ctx.storage.put('state', this.room!.s); this.arm(); },
-    });
+    }, photos);
   }
 
   /** Minuteur précis en mémoire, doublé d'une alarme durable si la salle est évincée entre-temps. */

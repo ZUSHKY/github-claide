@@ -12,7 +12,7 @@ function write(k: string, v: unknown): void {
 }
 function drop(k: string): void { memory.delete(k); try { localStorage.removeItem(k); } catch { /* idem */ } }
 
-export interface Profil { name: string; avatar: AvatarId }
+export interface Profil { name: string; avatar: AvatarId; photo?: string | null }
 export const profil = { get: () => read<Profil>('edc:profil'), set: (p: Profil) => write('edc:profil', p) };
 
 /** La place dans une salle : c'est ce jeton qui permet de retrouver son score après une coupure. */

@@ -19,7 +19,7 @@ export class Table {
     return new Room(s, {
       now: () => this.now, rng: this.rng,
       send: (id, m) => { const l = this.inbox.get(id) ?? []; l.push(JSON.parse(JSON.stringify(m)) as S2C); this.inbox.set(id, l); },
-      close: (id) => { this.closed.add(id); }, changed: () => {},
+      close: (id) => { this.closed.add(id); }, changed: () => {}, photo: () => {},
     });
   }
   /** Simule un redémarrage du serveur : seul l'état sauvegardé survit. */

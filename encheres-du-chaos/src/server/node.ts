@@ -21,7 +21,7 @@ mkdirSync(DATA, { recursive: true });
 const cadence = Number(process.env.CADENCE ?? 1);
 if (cadence > 0 && cadence < 1) for (const k of ['intro', 'event', 'reveal', 'revealMystery', 'hammer', 'result', 'ranks'] as const) (PHASE_MS as Record<string, number>)[k]! *= cadence;
 
-interface Live { room: Room; sockets: Map<string, WebSocket>; timer: NodeJS.Timeout | null; saving: NodeJS.Timeout | null }
+interface Live { room: Room; sockets: Map<string, WebSocket>; timer: NodeJS.Timeout | null; saving: NodeJS.Timeout | null; photosDirty: boolean }
 const rooms = new Map<string, Live>();
 
 function save(code: string, live: Live): void {
@@ -29,6 +29,7 @@ function save(code: string, live: Live): void {
   if (!rooms.has(code)) return;
   // Écriture puis renommage : un arrêt brutal ne laisse jamais un fichier à moitié écrit.
   const file = join(DATA, `${code}.json`);
+  if (live.photosDirty) { live.photosDirty = false; writeFileSync(join(DATA, `${code}.photos`), JSON.stringify([...live.room.photos])); }
   writeFileSync(`${file}.tmp`, JSON.stringify(live.room.s));
   renameSync(`${file}.tmp`, file);
 }
@@ -36,18 +37,22 @@ function save(code: string, live: Live): void {
 function open(state: RoomState): Live {
   const code = state.code;
   const sockets = new Map<string, WebSocket>();
-  const live: Live = { room: null as never, sockets, timer: null, saving: null };
+  const live: Live = { room: null as never, sockets, timer: null, saving: null, photosDirty: false };
   const arm = () => {
     if (live.timer) clearTimeout(live.timer);
     const at = live.room.nextDeadline();
     live.timer = at === null ? null : setTimeout(() => { live.timer = null; live.room.tick(); arm(); }, Math.max(0, at - Date.now()) + 2);
   };
+  const album = join(DATA, `${code}.photos`);
+  let photos = new Map<string, string>();
+  try { if (existsSync(album)) photos = new Map(JSON.parse(readFileSync(album, 'utf8')) as [string, string][]); } catch { /* selfies illisibles : on s'en passe */ }
   live.room = new Room(state, {
+    photo: () => { live.photosDirty = true; },
     now: Date.now, rng: cryptoRng,
     send: (id, m) => { const ws = sockets.get(id); if (ws?.readyState === 1) ws.send(JSON.stringify(m)); },
     close: (id) => { const ws = sockets.get(id); sockets.delete(id); ws?.close(4000); },
     changed: (hard) => { arm(); if (hard && !live.saving) live.saving = setTimeout(() => save(code, live), 400); },
-  });
+  }, photos);
   live.room.restore([]);
   rooms.set(code, live);
   return live;
@@ -65,6 +70,7 @@ function sweep(): void {
     if (l.saving) clearTimeout(l.saving);
     rooms.delete(code);
     rmSync(join(DATA, `${code}.json`), { force: true });
+    rmSync(join(DATA, `${code}.photos`), { force: true });
   }
 }
 setInterval(sweep, 10 * 60_000).unref();
@@ -108,7 +114,7 @@ const server = createServer((req, res) => {
   res.end(req.method === 'HEAD' ? undefined : readFileSync(file));
 });
 
-const wss = new WebSocketServer({ noServer: true, maxPayload: 16_384 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 32_768 });
 server.on('upgrade', (req, socket, head) => {
   const m = new URL(req.url ?? '/', 'http://x').pathname.match(/^\/ws\/([^/]+)$/);
   if (!m) { socket.destroy(); return; }

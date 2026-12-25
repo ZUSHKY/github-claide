@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AVATARS, AVATAR_LABELS, FORMATS, RULES, type FormatId, type AvatarId } from '../../shared/config.ts';
 import { CODE_LENGTH, isCode, normalizeCode } from '../../shared/text.ts';
 import type { Role } from '../../shared/protocol.ts';
@@ -10,6 +10,7 @@ import { Marteau, Marto, Pepette, Piece } from '../art/Marto.tsx';
 import { appel } from '../appel.ts';
 import { aller } from '../route.ts';
 import { son } from '../sound.ts';
+import { preparer } from '../selfie.ts';
 import { place, profil } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
 
@@ -80,6 +81,7 @@ export function Regles({ onClose }: { onClose: () => void }) {
         <li><span className="regle-img"><Marteau /></span><p><b>Vingt secondes pour enchérir.</b> Le plus offrant remporte le défi. Les autres enchérisseurs engagent {RULES.sideRate * 100} % de leur mise : ils les gagnent si le défi rate, les perdent s’il réussit. Passer sans avoir misé ne coûte rien.</p></li>
         <li><span className="regle-img"><Piece /></span><p><b>Le gagnant s’exécute.</b> Réussi : il récupère sa mise, plus la récompense, plus l’engagement des autres. Raté : il perd sa mise. Le jeu juge les quiz et les mini-jeux, le public vote pour le reste.</p></li>
         <li><span className="regle-img"><Icone id="couronne" /></span><p><b>Le plus riche gagne.</b> Entre-temps : cartes bonus, défis mystères et événements qui renversent la table.</p></li>
+        <li><span className="regle-img"><Icone id="mission" /></span><p><b>Ta mission secrète.</b> Un objectif que toi seul connais. Touche l’enveloppe en haut de l’écran pour le relire. Il rapporte des pièces à la fin.</p></li>
       </ol>
       <p className="note">Pièces 100 % virtuelles. Aucun achat, aucun argent réel.</p>
     </Modale>
@@ -87,30 +89,51 @@ export function Regles({ onClose }: { onClose: () => void }) {
 }
 
 /** Choix du pseudo et de l'avatar avant d'entrer dans une salle. */
-export function Entree({ code, pris, enCours, onGo }: { code: string; pris: AvatarId[]; enCours: boolean; onGo: (role: Role, name: string, avatar: AvatarId) => void }) {
+export function Entree({ code, pris, enCours, onGo }: { code: string; pris: AvatarId[]; enCours: boolean; onGo: (role: Role, name: string, avatar: AvatarId, photo: string | null) => void }) {
   const p = profil.get();
   const [name, setName] = useState(p?.name ?? '');
+  const [photo, setPhoto] = useState<string | null>(p?.photo ?? null);
   const [avatar, setAvatar] = useState<AvatarId>(() => (p && !pris.includes(p.avatar) ? p.avatar : AVATARS.filter((a) => !pris.includes(a))[Math.floor(Math.random() * (AVATARS.length - pris.length))] ?? AVATARS[0]));
   return (
     <main className="entree-salle">
       <Titre as="h1">Salle {code}</Titre>
-      <div className="moi"><Avatar id={avatar} key={avatar} /><span>{AVATAR_LABELS[avatar]}</span></div>
-      <form onSubmit={(e) => { e.preventDefault(); const n = name.trim(); if (!n) { toast('Choisis un pseudo.'); return; } profil.set({ name: n, avatar }); onGo('player', n, avatar); }}>
+      <div className="moi"><Avatar id={avatar} key={photo ? 'photo' : avatar} photo={photo} dessin={!photo} /><span>{photo ? 'Ta vraie tête' : AVATAR_LABELS[avatar]}</span></div>
+      <form onSubmit={(e) => { e.preventDefault(); const n = name.trim(); if (!n) { toast('Choisis un pseudo.'); return; } profil.set({ name: n, avatar, photo }); onGo('player', n, avatar, photo); }}>
         <input className="champ" value={name} maxLength={14} onChange={(e) => setName(e.target.value)} placeholder="Ton pseudo" aria-label="Ton pseudo" autoComplete="nickname" enterKeyHint="go" />
         <Btn className="grand" type="submit">{enCours ? 'Rejoindre la partie en cours' : 'Entrer'}</Btn>
-        <GrilleAvatars value={avatar} pris={pris} onPick={setAvatar} />
+        <Selfie photo={photo} onPhoto={setPhoto} />
+        {photo && <p className="note">Ta photo n’est visible que dans la salle, et disparaît avec elle.</p>}
+        <GrilleAvatars value={photo ? null : avatar} pris={pris} onPick={(a) => { setAvatar(a); setPhoto(null); }} />
         <div className="entree-autres">
-          <button type="button" className="lien" onClick={() => onGo('spectator', '', avatar)}>Regarder sans jouer</button>
+          <button type="button" className="lien" onClick={() => onGo('spectator', '', avatar, null)}>Regarder sans jouer</button>
           <button type="button" className="lien" onClick={() => aller(`/tv/${code}`)}>Afficher sur une télé</button>
         </div>
       </form>
     </main>
   );
 }
-export function GrilleAvatars({ value, pris, onPick }: { value: AvatarId; pris: AvatarId[]; onPick: (a: AvatarId) => void }) {
+/** Prendre un selfie, ou choisir une photo. Passe par l'appareil photo du téléphone : aucune autorisation à gérer. */
+export function Selfie({ photo, onPhoto }: { photo: string | null; onPhoto: (d: string | null) => void }) {
+  const camera = useRef<HTMLInputElement>(null), album = useRef<HTMLInputElement>(null);
+  const lire = async (f: File | undefined) => {
+    if (!f) return;
+    try { onPhoto(await preparer(f)); son.play('reussite'); } catch { toast('Cette photo n’a pas pu être lue. Essaies-en une autre.'); }
+  };
+  return (
+    <div className="selfie-choix">
+      <input ref={camera} type="file" accept="image/*" capture="user" hidden aria-label="Prendre un selfie" onChange={(e) => { void lire(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={album} type="file" accept="image/*" hidden aria-label="Choisir une photo" onChange={(e) => { void lire(e.target.files?.[0]); e.target.value = ''; }} />
+      <Btn ton="violet" type="button" icone="photo" onClick={() => camera.current?.click()}>{photo ? 'Refaire' : 'Selfie'}</Btn>
+      <Btn ton="nuit" type="button" onClick={() => album.current?.click()}>Ma galerie</Btn>
+      {photo && <Btn ton="orange" type="button" className="petit" icone="non" aria-label="Retirer la photo" onClick={() => onPhoto(null)} />}
+    </div>
+  );
+}
+
+export function GrilleAvatars({ value, pris, onPick }: { value: AvatarId | null; pris: AvatarId[]; onPick: (a: AvatarId) => void }) {
   return (
     <div className="grille-avatars" role="radiogroup" aria-label="Avatar">
-      {AVATARS.map((a) => <button key={a} type="button" role="radio" aria-checked={a === value} aria-label={AVATAR_LABELS[a]} disabled={pris.includes(a) && a !== value} onClick={() => onPick(a)}><Avatar id={a} /></button>)}
+      {AVATARS.map((a) => <button key={a} type="button" role="radio" aria-checked={a === value} aria-label={AVATAR_LABELS[a]} disabled={pris.includes(a) && a !== value} onClick={() => onPick(a)}><Avatar id={a} dessin /></button>)}
     </div>
   );
 }

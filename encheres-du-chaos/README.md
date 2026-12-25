@@ -25,6 +25,13 @@ Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 
 Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagnant touche 900 + 250 + 130 = 1 280 (net +380) et le rival perd 130. Échec : le gagnant perd 900 et le rival gagne 130. Les engagements sont arrondis à 5 pièces. Le taux se règle avec `sideRate` dans `src/shared/config.ts`.
 
+### Cartes, équipes, missions, selfies
+
+- **Onze cartes bonus** : assurance, temps bonus, double ou rien, changement de programme, espion, blocage, vol, sabotage, miroir, moitié-moitié, pactole. Deux au départ, puis une toutes les trois manches.
+- **Équipes** (2, 3 ou 4) : une seule cagnotte par équipe, un seul engagement par enchère. Au dessin, on devine pour les siens.
+- **Missions secrètes** : un objectif caché par joueur, révélé et payé juste avant le podium (`src/shared/missions.ts`).
+- **Selfies** : la photo est recadrée et réduite sur le téléphone (176 × 176, environ 10 ko) avant l'envoi. Elle n'est visible que dans la salle, et effacée avec elle (12 h après la dernière activité) ou dès que le joueur la retire ou quitte.
+
 ### Bon à savoir
 
 - **Sur une télé ou un ordinateur** : ouvrir `/tv/CODE`. Facultatif, tout se joue aussi sans écran commun.

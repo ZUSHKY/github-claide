@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { CATEGORIES, CATEGORY_IDS, FORMATS, DIFFICULTY, RULES, type CategoryId, type Difficulty } from '../../shared/config.ts';
+import { CATEGORIES, CATEGORY_IDS, FORMATS, DIFFICULTY, RULES, TEAMS, type CategoryId, type Difficulty } from '../../shared/config.ts';
 import type { RoomView, VoiceMode } from '../../shared/protocol.ts';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone, type IconeId } from '../art/Icone.tsx';
@@ -9,7 +9,8 @@ import { net } from '../net.ts';
 import { aller } from '../route.ts';
 import { maison, place, profil } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
-import { ChoixFormat, Regles, GrilleAvatars } from './Accueil.tsx';
+import { Blason, enEquipes } from '../ui/camps.tsx';
+import { ChoixFormat, Regles, GrilleAvatars, Selfie } from './Accueil.tsx';
 
 export const lienSalle = (code: string) => `${location.origin}/s/${code}`;
 export function Qr({ code, className = '' }: { code: string; className?: string }) {
@@ -48,6 +49,14 @@ export function Salon({ room }: { room: RoomView }) {
     if (pasPrets.length) setVue('lancer'); else net.send({ t: 'start' });
   };
   const vise = room.players.find((p) => p.id === cible);
+  const carte = (p: (typeof room.players)[number]) => (
+    <li key={p.id} className={`${p.connected ? '' : 'absent'} ${p.ready ? 'pret' : ''}`}>
+      <button type="button" disabled={p.id !== me?.id && !hote} aria-label={p.id === me?.id ? 'Changer mon profil' : `Options pour ${p.name}`} onClick={() => (p.id === me?.id ? setVue('profil') : setCible(p.id))}>
+        <Avatar id={p.avatar} />{p.isHost && <Icone id="couronne" className="insigne" />}
+        <b>{p.name}</b><small>{!p.connected ? 'Hors ligne' : p.isHost ? 'Hôte' : p.ready ? 'Prêt' : 'Pas prêt'}</small>
+      </button>
+    </li>
+  );
   return (
     <main className="salon">
       <section className="billet">
@@ -60,24 +69,26 @@ export function Salon({ room }: { room: RoomView }) {
 
       <section className="salon-joueurs">
         <header><Titre as="h2">Autour de la table</Titre><span className="jauge">{room.players.length}/{RULES.maxPlayers}</span></header>
-        <ul>
-          {room.players.map((p) => (
-            <li key={p.id} className={`${p.connected ? '' : 'absent'} ${p.ready ? 'pret' : ''}`}>
-              <button type="button" disabled={p.id !== me?.id && !hote} aria-label={p.id === me?.id ? 'Changer mon profil' : `Options pour ${p.name}`} onClick={() => (p.id === me?.id ? setVue('profil') : setCible(p.id))}>
-                <Avatar id={p.avatar} />{p.isHost && <Icone id="couronne" className="insigne" />}
-                <b>{p.name}</b><small>{!p.connected ? 'Hors ligne' : p.isHost ? 'Hôte' : p.ready ? 'Prêt' : 'Pas prêt'}</small>
-              </button>
-            </li>
-          ))}
-          {room.players.length < 4 && Array.from({ length: 4 - room.players.length }, (_, i) => <li key={`v${i}`} className="vide"><button type="button" onClick={() => void inviter(room.code)} aria-label="Inviter un joueur"><span className="avatar"><Icone id="plus" /></span><b>Place libre</b></button></li>)}
-        </ul>
+        {enEquipes(room) ? <div className="equipes">{TEAMS.slice(0, s.teams).map((t, i) => {
+          const membres = room.players.filter((p) => p.team === i);
+          return (
+            <section key={t.label} className={`equipe ton-${t.color}`}>
+              <header><Blason team={i} /><b>{t.label}</b>{me && me.team !== i && <Btn ton="creme" className="petit" onClick={() => net.send({ t: 'team', team: i })}>Rejoindre</Btn>}</header>
+              {membres.length ? <ul>{membres.map(carte)}</ul> : <p>Personne pour l’instant</p>}
+            </section>
+          );
+        })}{hote && <Btn ton="nuit" onClick={() => net.send({ t: 'shuffle' })}>Mélanger les équipes</Btn>}</div>
+          : <ul>
+            {room.players.map(carte)}
+            {room.players.length < 4 && Array.from({ length: 4 - room.players.length }, (_, i) => <li key={`v${i}`} className="vide"><button type="button" onClick={() => void inviter(room.code)} aria-label="Inviter un joueur"><span className="avatar"><Icone id="plus" /></span><b>Place libre</b></button></li>)}
+          </ul>}
         {(room.screens > 0 || room.spectators > 0) && <p className="note">{room.screens > 0 && `${room.screens} écran${room.screens > 1 ? 's' : ''} partagé${room.screens > 1 ? 's' : ''} connecté${room.screens > 1 ? 's' : ''}. `}{room.spectators > 0 && `${room.spectators} spectateur${room.spectators > 1 ? 's' : ''}.`}</p>}
       </section>
 
       <section className="resume">
         <button type="button" onClick={() => hote && setVue('reglages')} disabled={!hote}>
           <span><b>{FORMATS[s.format].rounds} manches</b>{FORMATS[s.format].about}</span>
-          <span><b>{s.categories.length === CATEGORY_IDS.length ? 'Toutes' : s.categories.length}</b>catégories</span>
+          <span><b>{enEquipes(room) ? `${s.teams} équipes` : 'Chacun pour soi'}</b>{s.categories.length === CATEGORY_IDS.length ? 'toutes catégories' : `${s.categories.length} catégories`}</span>
           <span><b>{VOIX.find((v) => v.id === s.voice)!.label}</b>{s.voice === 'appel' ? 'prévoir un appel' : s.voice === 'muet' ? 'sans oral' : 'tous les défis'}</span>
         </button>
         {hote && <div className="resume-actions">
@@ -101,7 +112,7 @@ export function Salon({ room }: { room: RoomView }) {
       {vue === 'maison' && <DefisMaison room={room} onClose={() => setVue(null)} />}
       {vue === 'profil' && me && <MonProfil room={room} onClose={() => setVue(null)} />}
       {vue === 'lancer' && <Modale titre="On n’attend personne ?" onClose={() => setVue(null)}><div className="centre"><Marto pose="choc" /><p>{pasPrets.map((p) => p.name).join(', ')} {pasPrets.length > 1 ? 'ne sont pas prêts' : 'n’est pas prêt'}.</p><Btn className="grand" onClick={() => { setVue(null); net.send({ t: 'start' }); }}>Lancer quand même</Btn><Btn ton="nuit" onClick={() => setVue(null)}>Attendre</Btn></div></Modale>}
-      {vise && <Modale titre={vise.name} onClose={() => setCible(null)}><div className="centre"><Avatar id={vise.avatar} className="gros" /><Btn ton="violet" disabled={!vise.connected} onClick={() => { net.send({ t: 'host', id: vise.id }); setCible(null); }}>Donner le rôle d’hôte</Btn><Btn ton="orange" onClick={() => { net.send({ t: 'kick', id: vise.id }); setCible(null); }}>Retirer de la salle</Btn></div></Modale>}
+      {vise && <Modale titre={vise.name} onClose={() => setCible(null)}><div className="centre"><Avatar id={vise.avatar} className="gros" /><Btn ton="violet" disabled={!vise.connected} onClick={() => { net.send({ t: 'host', id: vise.id }); setCible(null); }}>Donner le rôle d’hôte</Btn>{enEquipes(room) && TEAMS.slice(0, s.teams).map((t, i) => i !== vise.team && <Btn key={t.label} ton="nuit" onClick={() => { net.send({ t: 'team', team: i, id: vise.id }); setCible(null); }}>Envoyer chez {t.label}</Btn>)}{vise.photo > 0 && <Btn ton="nuit" onClick={() => { net.send({ t: 'photoDel', id: vise.id }); setCible(null); }}>Retirer sa photo</Btn>}<Btn ton="orange" onClick={() => { net.send({ t: 'kick', id: vise.id }); setCible(null); }}>Retirer de la salle</Btn></div></Modale>}
     </main>
   );
 }
@@ -110,11 +121,14 @@ function MonProfil({ room, onClose }: { room: RoomView; onClose: () => void }) {
   const me = room.players.find((p) => p.id === room.you!.id)!;
   const [name, setName] = useState(me.name);
   const [avatar, setAvatar] = useState(me.avatar);
+  const [photo, setPhoto] = useState<string | null>(me.photo ? net.photoDe(me.avatar) : null);
   return (
     <Modale titre="Mon profil" onClose={onClose}>
-      <form className="pile" onSubmit={(e) => { e.preventDefault(); net.send({ t: 'profile', name, avatar }); profil.set({ name: name.trim() || me.name, avatar }); onClose(); }}>
+      <form className="pile" onSubmit={(e) => { e.preventDefault(); net.send({ t: 'profile', name, avatar }); if (photo !== (me.photo ? net.photoDe(me.avatar) : null)) net.send({ t: 'photo', d: photo }); profil.set({ name: name.trim() || me.name, avatar, photo }); onClose(); }}>
         <input className="champ" value={name} maxLength={14} onChange={(e) => setName(e.target.value)} aria-label="Ton pseudo" />
-        <GrilleAvatars value={avatar} pris={room.players.filter((p) => p !== me).map((p) => p.avatar)} onPick={setAvatar} />
+        <div className="moi petit"><Avatar id={avatar} photo={photo} dessin={!photo} /></div>
+        <Selfie photo={photo} onPhoto={setPhoto} />
+        <GrilleAvatars value={photo ? null : avatar} pris={room.players.filter((p) => p !== me).map((p) => p.avatar)} onPick={(a) => { setAvatar(a); setPhoto(null); }} />
         <Btn type="submit" className="grand">Valider</Btn>
       </form>
     </Modale>
@@ -133,14 +147,18 @@ function Reglages({ room, onClose }: { room: RoomView; onClose: () => void }) {
       <div className="reglages">
         <h4>Nombre de manches</h4>
         <ChoixFormat value={s.format} onPick={(f) => patch({ format: f })} />
+        <h4>Mode</h4>
+        <div className="choix quatre">{([['solo', 2, 'Solo', 'couronne'], ['equipes', 2, '2 équipes', 'duel'], ['equipes', 3, '3 équipes', 'amis'], ['equipes', 4, '4 équipes', 'battle']] as const).map(([mode, teams, label, icone]) => <button type="button" key={label} aria-pressed={s.mode === mode && (mode === 'solo' || s.teams === teams)} onClick={() => patch({ mode, teams })}><Icone id={icone} /><b>{label}</b></button>)}</div>
+        <p className="note">{s.mode === 'solo' ? 'Chacun joue pour sa propre fortune.' : 'Chaque équipe partage une seule cagnotte. Au dessin, on devine pour les siens.'}</p>
         <h4>Vous jouez…</h4>
         <div className="choix trois">{VOIX.map((v) => <button type="button" key={v.id} aria-pressed={s.voice === v.id} onClick={() => patch({ voice: v.id })}><Icone id={v.icone} /><b>{v.label}</b></button>)}</div>
         <p className="note">{VOIX.find((v) => v.id === s.voice)!.texte}</p>
         <h4>Catégories <button type="button" className="lien" onClick={() => patch({ categories: s.categories.length === CATEGORY_IDS.length ? ['culture', 'rapidite', 'humour'] : [...CATEGORY_IDS] })}>{s.categories.length === CATEGORY_IDS.length ? 'En garder 3' : 'Toutes'}</button></h4>
         <div className="choix cats">{CATEGORY_IDS.map((c) => <button type="button" key={c} aria-pressed={s.categories.includes(c)} onClick={() => cat(c)}><Icone id={c} /><span>{CATEGORIES[c].label}</span></button>)}</div>
         <h4>Piment</h4>
-        <label className="bascule large"><input type="checkbox" checked={s.powers} onChange={(e) => patch({ powers: e.target.checked })} /><i /><span><b>Cartes bonus</b>Assurance, blocage, double ou rien…</span></label>
+        <label className="bascule large"><input type="checkbox" checked={s.powers} onChange={(e) => patch({ powers: e.target.checked })} /><i /><span><b>Cartes bonus</b>Vol, sabotage, miroir, blocage…</span></label>
         <label className="bascule large"><input type="checkbox" checked={s.events} onChange={(e) => patch({ events: e.target.checked })} /><i /><span><b>Événements</b>Toutes les 3 ou 4 manches, le chaos.</span></label>
+        <label className="bascule large"><input type="checkbox" checked={s.missions} onChange={(e) => patch({ missions: e.target.checked })} /><i /><span><b>Missions secrètes</b>Un objectif caché chacun, révélé à la fin.</span></label>
         <Btn className="grand" onClick={onClose}>C’est réglé</Btn>
       </div>
     </Modale>

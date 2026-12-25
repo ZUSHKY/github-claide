@@ -49,8 +49,8 @@ function Quiz({ d, actif, s }: P<'quiz'>) {
       <p className="question" key={q.q}>{q.q}</p>
       <div className="reponses">
         {q.choices.map((c, i) => {
-          const etat = correction || s.done ? (i === q.correct ? 'juste' : i === q.picked ? 'faux' : 'eteint') : i === choisi ? 'choisi' : '';
-          return <button type="button" key={`${q.q}${c}`} className={`reponse r${i} ${etat}`} disabled={!actif || correction || s.done || choisi !== null}
+          const etat = correction || s.done ? (i === q.correct ? 'juste' : i === q.picked ? 'faux' : 'eteint') : d.out.includes(i) ? 'raye' : i === choisi ? 'choisi' : '';
+          return <button type="button" key={`${q.q}${c}`} className={`reponse r${i} ${etat}`} disabled={!actif || correction || s.done || choisi !== null || d.out.includes(i)}
             onClick={() => { setChoisi(i); son.play('clic'); if (!envoyer({ game: 'quiz', idx: d.idx, choice: i })) setChoisi(null); }}><b>{'ABCD'[i]}</b><span>{c}</span></button>;
         })}
       </div>

@@ -18,6 +18,7 @@ if (!base) {
   serveur = spawn(process.execPath, ['dist/server/node.js'], { env: { ...process.env, PORT: '8799', CADENCE: process.env.CADENCE ?? '0.5', DATA_DIR: `/tmp/edc-e2e-${process.pid}` }, stdio: 'inherit' });
   await new Promise((r) => setTimeout(r, 900));
 }
+const EQUIPES = Number(process.env.EQUIPES ?? 0), PHOTO = new URL('../../public/og.jpg', import.meta.url).pathname;
 const erreurs = [];
 const ok = (c, m) => { console.log(`${c ? '  ok ' : ' RATÉ'} ${m}`); if (!c) erreurs.push(m); };
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -44,6 +45,11 @@ for (let i = 0; i < N; i++) {
   page.on('requestfailed', (r) => console.log('REQUÊTE', noms[i], r.url(), r.failure()?.errorText));
   await page.getByLabel('Ton pseudo').waitFor({ timeout: 15_000 }).catch(async (e) => { console.log(`${noms[i]} bloqué sur ${page.url()} : ${(await page.locator('body').innerText()).slice(0, 200)}`); throw e; });
   await page.getByLabel('Ton pseudo').fill(noms[i]);
+  if (i === 1) {
+    // Une vraie photo, prise en largeur : le jeu doit la recadrer et la réduire.
+    await page.getByLabel('Prendre un selfie').setInputFiles(PHOTO);
+    await page.locator('.moi .selfie img').waitFor();
+  }
   if (SHOTS && i === 1) await page.screenshot({ path: `${SHOTS}/01-entree.png` });
   await page.getByRole('button', { name: 'Entrer' }).click();
   await page.locator('.salon').waitFor();
@@ -55,6 +61,14 @@ await hote.locator(`.salon-joueurs li:not(.vide) >> nth=${N - 1}`).waitFor();
 ok(await hote.locator('.salon-joueurs li:not(.vide)').count() === N, `${N} joueurs visibles dans le salon de l’hôte`);
 let tv;
 if (TV) { const c = await browser.newContext({ viewport: { width: 1920, height: 1080 }, ignoreHTTPSErrors: true }); tv = await c.newPage(); surveiller(tv, 'TV'); await tv.goto(`${base}/tv/${code}`); await tv.locator('.salon-tv li').first().waitFor(); await tv.waitForTimeout(900); if (SHOTS) await tv.screenshot({ path: `${SHOTS}/02-tv-salon.png` }); }
+await hote.locator('.salon-joueurs .selfie img').first().waitFor({ timeout: 5000 }).then(() => ok(true, 'le selfie arrive chez les autres'), () => ok(false, 'le selfie arrive chez les autres'));
+if (EQUIPES) {
+  await hote.getByRole('button', { name: 'Réglages' }).click();
+  await hote.getByRole('button', { name: `${EQUIPES} équipes` }).click();
+  await hote.getByRole('button', { name: 'C’est réglé' }).click();
+  await joueurs[1].page.locator('.equipe').first().waitFor();
+  ok(await joueurs[1].page.locator('.equipe').count() === EQUIPES, `${EQUIPES} équipes affichées`);
+}
 for (const j of joueurs.slice(1)) await j.page.getByRole('button', { name: 'Je suis prêt' }).click();
 if (SHOTS) { await hote.waitForTimeout(500); await hote.screenshot({ path: `${SHOTS}/03-salon.png` }); await hote.getByRole('button', { name: 'Réglages' }).click(); await hote.waitForTimeout(500); await hote.screenshot({ path: `${SHOTS}/04-reglages.png` }); await hote.getByRole('button', { name: 'C’est réglé' }).click(); }
 await hote.getByRole('button', { name: 'Lancer la partie' }).click();
@@ -91,6 +105,7 @@ async function agir(j) {
       else if ($('.defi.dessin .saisie input') && hasard < 0.06) ecrire($('.saisie input'), any(['chat', 'maison', 'licorne']));
       else if ($('.defi.oral .btn') && hasard < 0.05) tap($('.defi.oral .btn'));
     }
+    if ($('.mini-carte.prete') && hasard > 0.4 && hasard < 0.43) { tap($('.mini-carte.prete')); setTimeout(() => { tap($('.modale .cibles-joueurs button') ?? $('.modale .btn.grand')); }, 250); }
     if (phase !== 'challenge' && hasard > 0.97) tap(any($$('.reactions button')));
   }, { hasard: Math.random() }).catch(() => {});
 }
@@ -126,7 +141,7 @@ for (;;) {
 }
 await hote.waitForTimeout(4000);
 ok(manches === MANCHES, `${MANCHES} manches jouées (${manches})`);
-for (const x of ['reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
+for (const x of ['missions', 'reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
 const podiums = await Promise.all(joueurs.map((j) => j.page.locator('.podium h1').textContent({ timeout: 5000 }).catch(() => 'absent')));
 ok(new Set(podiums).size === 1, `même podium sur tous les téléphones : « ${podiums[0]} »`);
 await hote.getByRole('button', { name: 'Rejouer ensemble' }).click();
