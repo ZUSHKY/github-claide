@@ -7,6 +7,7 @@ import logoS from '../assets/logo-768.webp';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone } from '../art/Icone.tsx';
 import { Marteau, Marto, Pepette, Piece } from '../art/Marto.tsx';
+import { appel } from '../appel.ts';
 import { aller } from '../route.ts';
 import { place, profil } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
@@ -24,11 +25,11 @@ export function Accueil() {
   async function creer() {
     setBusy(true);
     try {
-      const r = await fetch('/api/rooms', { method: 'POST' });
+      const r = await appel('/api/rooms', { method: 'POST' });
       const j = (await r.json()) as { code?: string; error?: string };
       if (!j.code) throw new Error(j.error);
       aller(`/s/${j.code}`);
-    } catch (e) { toast((e as Error).message || 'Impossible de joindre le serveur. Vérifie ta connexion.'); setBusy(false); }
+    } catch (e) { console.warn(e); toast('Impossible de joindre le serveur. Vérifie ta connexion et réessaie.'); setBusy(false); }
   }
   return (
     <main className="accueil">

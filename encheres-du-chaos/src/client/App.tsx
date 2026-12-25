@@ -9,6 +9,7 @@ import { Accueil, Entree, Logo } from './screens/Accueil.tsx';
 import { Partie } from './screens/Partie.tsx';
 import { Qr, Salon } from './screens/Salon.tsx';
 import { Avatar } from './art/Avatar.tsx';
+import { appel } from './appel.ts';
 import { newToken, place } from './store.ts';
 import { son } from './sound.ts';
 import { Btn, Titre, toast, Toasts } from './ui/commun.tsx';
@@ -42,15 +43,16 @@ function Salle({ code, ecran }: { code: string; ecran: boolean }) {
     const p = place.get(code);
     if (ecran) { net.open(code, 'screen', newToken()); setEtat('dedans'); return () => { net.close(); }; }
     if (p && p.role !== 'screen') { net.open(code, p.role, p.token); setEtat('dedans'); return () => { net.close(); }; }
-    setEtat('cherche');
-    fetch(`/api/rooms/${code}`).then(async (r) => {
+    if (!essai) setEtat('cherche');
+    let relance: number | undefined;
+    appel(`/api/rooms/${code}`).then(async (r) => {
       if (!vivant) return;
       if (r.status === 404) { setEtat('introuvable'); return; }
       const j = (await r.json()) as { phase: string; avatars: AvatarId[] };
       setPris(j.avatars);
       setEnCours(j.phase !== 'lobby' && j.phase !== 'podium'); setEtat('entree');
-    }).catch(() => vivant && setEtat('hors-ligne'));
-    return () => { vivant = false; net.close(); };
+    }).catch(() => { if (vivant) { setEtat('hors-ligne'); relance = window.setTimeout(() => setEssai((n) => n + 1), 4000); } });
+    return () => { vivant = false; clearTimeout(relance); net.close(); };
   }, [code, ecran, essai]);
 
   const pret = room !== null;
@@ -65,7 +67,7 @@ function Salle({ code, ecran }: { code: string; ecran: boolean }) {
   const entrer = (role: Role, name: string, avatar: AvatarId) => { net.open(code, role, newToken(), name, avatar); setEtat('dedans'); };
 
   if (etat === 'introuvable' || bye === 'gone') return <Impasse titre="Salle introuvable" texte="Ce code n’existe pas, ou la salle a expiré." />;
-  if (etat === 'hors-ligne') return <Impasse titre="Pas de réseau" texte="Impossible de joindre le serveur." action={['Réessayer', () => setEssai((n) => n + 1)]} />;
+  if (etat === 'hors-ligne') return <Impasse titre="Pas de réseau" texte="On réessaie tout seul dans quelques secondes." action={['Réessayer', () => setEssai((n) => n + 1)]} />;
   if (bye === 'kicked') return <Impasse titre="Tu as été retiré" texte="L’hôte t’a retiré de cette salle." />;
   if (bye === 'full') return <Impasse titre="Salle complète" texte="Il y a déjà 16 joueurs. Tu peux regarder." action={['Regarder la partie', () => { const n = newToken(); net.open(code, 'spectator', n); }]} />;
   if (bye === 'replaced') return <Impasse titre="Ouvert ailleurs" texte="Cette place est utilisée dans un autre onglet." action={['Jouer ici', () => setEssai((n) => n + 1)]} />;

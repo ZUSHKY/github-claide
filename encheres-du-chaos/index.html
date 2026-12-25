@@ -19,6 +19,15 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <style>html{background:#1B1235}</style>
+  <script>
+    // Un fichier du jeu manque (mise en ligne en cours, réseau faible) : on recharge, cinq fois au plus.
+    addEventListener('error', function (e) {
+      var t = e.target;
+      if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+      try { var n = +(sessionStorage.edcRecharge || 0); if (n > 4) return; sessionStorage.edcRecharge = n + 1; setTimeout(function () { location.reload(); }, 1200 + n * 1500); } catch (x) {}
+    }, true);
+    addEventListener('load', function () { setTimeout(function () { try { if (document.querySelector('#app *')) sessionStorage.removeItem('edcRecharge'); } catch (x) {} }, 3000); });
+  </script>
 </head>
 <body>
   <div id="app"></div>

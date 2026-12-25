@@ -38,6 +38,8 @@ for (let i = 0; i < N; i++) {
     await page.getByRole('button', { name: 'Créer une salle' }).click();
     await page.waitForURL(/\/s\//); code = page.url().split('/').pop();
   } else await page.goto(`${base}/s/${code}`);
+  page.on('requestfailed', (r) => console.log('REQUÊTE', noms[i], r.url(), r.failure()?.errorText));
+  await page.getByLabel('Ton pseudo').waitFor({ timeout: 15_000 }).catch(async (e) => { console.log(`${noms[i]} bloqué sur ${page.url()} : ${(await page.locator('body').innerText()).slice(0, 200)}`); throw e; });
   await page.getByLabel('Ton pseudo').fill(noms[i]);
   if (SHOTS && i === 1) await page.screenshot({ path: `${SHOTS}/01-entree.png` });
   await page.getByRole('button', { name: 'Entrer' }).click();

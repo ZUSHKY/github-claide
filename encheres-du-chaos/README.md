@@ -6,6 +6,8 @@ Party game multijoueur en ligne, de 2 à 16 joueurs, chacun sur son téléphone.
 Un défi apparaît, toute la table enchérit en direct, le plus offrant paie sa mise et doit s'exécuter. Le plus riche à la fin gagne.
 Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 
+**En ligne : https://encheres-du-chaos.tamblard003.workers.dev**
+
 ## Jouer
 
 1. Ouvrir le site, **Créer une salle**, choisir un pseudo et un avatar.
@@ -40,6 +42,8 @@ npm ci
 npx wrangler login     # ou : export CLOUDFLARE_API_TOKEN=…  (modèle « Edit Cloudflare Workers »)
 npm run deploy
 ```
+
+Depuis une session Claude Code (la clé y est ajoutée par le réseau), utiliser `npm run deploy:inline` : l'envoi habituel des fichiers y est refusé, ce script les embarque dans le Worker. Republier pendant une partie ne l'interrompt pas.
 
 ### Serveur Node (Render, Fly.io, Railway, VPS…)
 
