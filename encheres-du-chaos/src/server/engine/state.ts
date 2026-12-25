@@ -1,0 +1,54 @@
+import type { AvatarId, EventId, PowerId } from '../../shared/config.ts';
+import type { Challenge } from '../../shared/challenge.ts';
+import type { BidView, Phase, PlayerStats, ResultView, Settings } from '../../shared/protocol.ts';
+import type { Session } from './games.ts';
+
+export interface Player {
+  id: string; token: string; name: string; avatar: AvatarId; joinedAt: number;
+  ready: boolean; balance: number; powers: PowerId[]; stats: PlayerStats;
+  /** Dernière manche où le coup de pouce a été versé. */
+  rescueRound: number;
+  /** Parti volontairement ou exclu : ne compte plus, mais garde sa trace jusqu'à la fin de la partie. */
+  left: boolean;
+}
+
+export interface Auction {
+  blind: boolean; current: number; leaderId: string | null;
+  history: BidView[]; passed: string[]; eligible: string[];
+  extendedMs: number; blocked: Record<string, number>; blockedOnce: string[];
+}
+
+export interface Game {
+  round: number; totalRounds: number;
+  used: string[]; recentCategories: string[]; recentKinds: string[];
+  eventBag: EventId[]; nextEventRound: number; event: EventId | null;
+  challenge: Challenge | null; reward: number; baseReward: number;
+  spies: string[];
+  auction: Auction | null;
+  performerId: string | null; opponentId: string | null; bid: number;
+  insured: boolean; doubled: boolean; bonusMs: number;
+  sessions: Record<string, Session>;
+  votes: Record<string, boolean>; judgeId: string | null;
+  choices: Record<string, string>;
+  word: string | null; guesses: { id: string; text: string; ok: boolean }[];
+  result: ResultView | null;
+  previousRanks: Record<string, number>;
+  pauseAsked: boolean; paused: boolean;
+  awards: { id: string; title: string; text: string }[] | null;
+}
+
+export interface RoomState {
+  v: 1; code: string; createdAt: number; updatedAt: number;
+  hostId: string | null; hostLostAt: number | null;
+  players: Player[]; banned: string[];
+  settings: Settings; customs: Challenge[]; customAuthor: string | null;
+  /** Défis déjà vus par ce groupe, y compris lors des parties précédentes. */
+  seen: string[];
+  phase: Phase; phaseStartedAt: number; phaseEndsAt: number | null;
+  /** Plus personne en ligne : la partie est figée depuis cet instant. */
+  frozenAt: number | null;
+  game: Game | null; gamesPlayed: number;
+}
+
+export const emptyStats = (): PlayerStats =>
+  ({ bids: 0, biggestBid: 0, won: 0, success: 0, fail: 0, passes: 0, powers: 0, biggestGain: 0, votes: 0, spent: 0 });
