@@ -298,7 +298,7 @@ export function Podium({ room, g, me, qui, ecran }: Ctx) {
       <div className="marches">{ordre.map((p) => <div key={p.id} className={`marche p${p.rank}`}>{p.rank === 1 && <Icone id="couronne" className="sacre" />}<Avatar id={p.avatar} /><b>{p.name}</b><div className="bloc"><i>{p.rank}</i><Solde v={p.balance} /></div></div>)}</div>
       {reste.length > 0 && <ol className="reste">{reste.map((p) => <li key={p.id} className={p.id === me?.id ? 'moi' : ''}><i>{p.rank}</i><Avatar id={p.avatar} /><b>{p.name}</b><Solde v={p.balance} /></li>)}</ol>}
       {g.awards && g.awards.length > 0 && <ul className="prix">{g.awards.map((a) => <li key={a.title}><Avatar id={qui(a.id)?.avatar ?? 'bombe'} /><span><b>{a.title}</b>{qui(a.id)?.name}. {a.text}</span></li>)}</ul>}
-      {!ecran && (me?.isHost ? <Btn className="grand collant" onClick={() => net.send({ t: 'again' })}>Rejouer avec le même groupe</Btn> : <p className="note">L’hôte peut relancer une partie avec le même groupe.</p>)}
+      {!ecran && (me?.isHost ? <Btn className="grand collant" onClick={() => net.send({ t: 'again' })}>Rejouer ensemble</Btn> : <p className="note">L’hôte peut relancer une partie avec le même groupe.</p>)}
     </div>
   );
 }

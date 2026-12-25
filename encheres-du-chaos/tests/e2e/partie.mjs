@@ -124,7 +124,7 @@ ok(manches === 8, `8 manches jouées (${manches})`);
 for (const x of ['reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
 const podiums = await Promise.all(joueurs.map((j) => j.page.locator('.podium h1').textContent({ timeout: 5000 }).catch(() => 'absent')));
 ok(new Set(podiums).size === 1, `même podium sur tous les téléphones : « ${podiums[0]} »`);
-await hote.getByRole('button', { name: 'Rejouer avec le même groupe' }).click();
+await hote.getByRole('button', { name: 'Rejouer ensemble' }).click();
 await joueurs[1].page.locator('.salon').waitFor({ timeout: 5000 });
 await hote.locator('.salon').waitFor({ timeout: 5000 });
 ok(await hote.locator('.salon-joueurs li:not(.vide)').count() === N, 'tout le monde est de retour au salon');
