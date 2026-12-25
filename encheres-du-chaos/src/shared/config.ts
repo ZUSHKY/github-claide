@@ -15,6 +15,9 @@ export const RULES = {
   maxExtensionMs: 15_000,
   quickRaises: [25, 50, 100] as const,
 
+  /** Part de leur plus haute mise que les enchérisseurs battus perdent si le défi réussit, ou gagnent s'il rate. */
+  sideRate: 0.1,
+
   /** Pouvoirs */
   timeBonusMs: 10_000,
   blockMs: 3_000,
@@ -46,6 +49,9 @@ export const RULES = {
   challengeGraceMs: 500,
   countdownMs: 3_400,
 } as const;
+
+/** Engagement d'un enchérisseur battu, arrondi à 5 pièces. */
+export const sideStake = (bid: number): number => Math.max(5, Math.round((bid * RULES.sideRate) / 5) * 5);
 
 /** Durée des étapes, en millisecondes. */
 export const PHASE_MS = {
@@ -110,7 +116,7 @@ export const POWERS = {
   },
   double: {
     label: 'Double ou rien',
-    text: 'Double la récompense… ou la perte, dans la limite de ton solde.',
+    text: 'Double la récompense… ou la mise perdue, dans la limite de ton solde.',
     when: 'Après avoir remporté un défi, avant de te lancer.',
   },
   change: {

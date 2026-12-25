@@ -3,7 +3,7 @@
  * Le moteur ne connaît ni le réseau ni l'horloge : l'hébergeur (Node ou Cloudflare) les lui fournit via `Io`.
  */
 import {
-  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS,
+  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, sideStake,
   type AvatarId, type CategoryId, type Difficulty, type EventId, type FormatId, type PowerId,
 } from '../../shared/config.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
@@ -797,6 +797,21 @@ export class Room {
 
   // ─────────────────────────────── Résultats ───────────────────────────────
 
+  /** Les enchérisseurs battus et ce que chacun engage. */
+  private sides(g: Game): { id: string; stake: number }[] {
+    const best = new Map<string, number>();
+    for (const b of g.auction?.history ?? []) if (b.id !== g.performerId && this.player(b.id)) best.set(b.id, Math.max(best.get(b.id) ?? 0, b.amount));
+    return [...best].map(([id, amount]) => ({ id, stake: Math.min(sideStake(amount), this.player(id)!.balance) }));
+  }
+  /** Bilan du candidat, mise comprise, dans les deux cas. */
+  private stakes(g: Game): { win: number; lose: number } {
+    const balance = this.player(g.performerId)?.balance ?? 0;
+    return {
+      win: g.reward + (g.doubled ? g.baseReward : 0) + this.sides(g).reduce((n, x) => n + x.stake, 0),
+      lose: g.bid + (g.doubled ? Math.min(g.bid, balance) : 0) - (g.insured ? Math.floor(g.bid * RULES.insuranceRate) : 0),
+    };
+  }
+
   private refund(g: Game): void {
     const p = this.s.players.find((x) => x.id === g.performerId);
     if (p) p.balance += g.bid;
@@ -815,7 +830,7 @@ export class Room {
     const p = s.players.find((x) => x.id === g.performerId) ?? null;
     const payouts: Payout[] = [];
     const cards: ResultView['cards'] = [];
-    let net = 0;
+    let net = 0, pot = 0;
     const give = (id: string, delta: number, reason: string) => {
       const x = s.players.find((y) => y.id === id);
       if (!x || !delta) return;
@@ -824,9 +839,11 @@ export class Room {
     };
 
     if (outcome === 'success' && p) {
-      const gain = g.reward + (g.doubled ? g.baseReward : 0);
-      give(p.id, gain, g.doubled ? 'Double ou rien' : 'Récompense');
-      net = gain - g.bid;
+      // La mise est un pari : elle revient au gagnant, avec la récompense et la part des enchérisseurs battus.
+      this.refund(g);
+      for (const x of this.sides(g)) { give(x.id, -x.stake, 'Pari perdu'); pot += x.stake; }
+      net = g.reward + (g.doubled ? g.baseReward : 0) + pot;
+      give(p.id, net, 'Défi réussi');
       p.stats.success++; p.stats.biggestGain = Math.max(p.stats.biggestGain, net);
       const hit = g.guesses.find((x) => x.ok);
       if (hit) give(hit.id, RULES.guessBounty, 'Mot trouvé');
@@ -836,6 +853,7 @@ export class Room {
       p.stats.fail++;
       if (g.doubled) { const extra = Math.min(g.bid, p.balance); give(p.id, -extra, 'Double ou rien'); net -= extra; }
       if (g.insured) { const back = Math.floor(g.bid * RULES.insuranceRate); give(p.id, back, 'Assurance'); net += back; }
+      for (const x of this.sides(g)) give(x.id, x.stake, 'Pari gagné');
       if (g.opponentId) give(g.opponentId, RULES.duelBounty, 'Duel gagné');
     } else if (outcome === 'cancelled' && p) this.refund(g);
 
@@ -861,7 +879,7 @@ export class Room {
       }
     }
     g.result = {
-      outcome, performerId: g.performerId, opponentId: g.opponentId, bid: g.bid, reward: g.reward, net,
+      outcome, performerId: g.performerId, opponentId: g.opponentId, bid: g.bid, reward: g.reward, net, pot,
       answer: more.answer ?? null, note: more.note ?? null,
       votes: Object.keys(g.votes).length ? this.tally(g) : null, payouts, cards, scores,
     };
@@ -886,7 +904,7 @@ export class Room {
     best('La machine', (p) => p.stats.success, (n) => `${n} défi${s(n)} réussi${s(n)}`);
     best('Le coup du siècle', (p) => p.stats.biggestGain, (n) => `+${n} pièces en une manche`);
     best('Le plus courageux', (p) => p.stats.fail, (n) => `${n} défi${s(n)} raté${s(n)}, tête haute`);
-    best('Le bluffeur', (p) => p.stats.bids - p.stats.won * 2, () => 'A fait monter les prix sans jamais payer');
+    best('Le bluffeur', (p) => p.stats.bids - p.stats.won * 2, () => 'A fait monter les prix sans s’y coller');
     best('Le radin', (p) => p.stats.passes, (n) => `A passé ${n} fois`);
     best('Le tricheur légal', (p) => p.stats.powers, (n) => `${n} carte${s(n)} jouée${s(n)}`);
     return out.slice(0, 5);
@@ -960,6 +978,8 @@ export class Room {
       },
       performerId: g.performerId, opponentId: g.opponentId, bid: g.bid,
       insured: g.insured, doubled: g.doubled, bonusMs: g.bonusMs,
+      stakes: g.performerId && !g.result ? this.stakes(g) : null,
+      side: g.performerId && !g.result ? this.sides(g).find((x) => x.id === me)?.stake ?? 0 : 0,
       session: showSessions && mine ? viewOf(mine) : null,
       watch: showSessions && watched ? viewOf(watched) : null,
       live: showSessions ? Object.keys(g.sessions).map((id) => this.live(id, g)) : [],

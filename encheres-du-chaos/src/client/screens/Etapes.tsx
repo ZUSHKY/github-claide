@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EVENTS, POWERS, RULES } from '../../shared/config.ts';
+import { EVENTS, POWERS, RULES, sideStake } from '../../shared/config.ts';
 import type { GameView, LiveView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Avatar } from '../art/Avatar.tsx';
@@ -59,6 +59,7 @@ export function Encheres(ctx: Ctx) {
   const passer = () => { son.play('passe'); net.send({ t: 'pass', round: g.round }); };
   const solde = me?.balance ?? 0;
   const min = Math.max(a.current + 1, c.minBid);
+  const maMise = a.mine;
 
   return (
     <div className="encheres">
@@ -88,6 +89,7 @@ export function Encheres(ctx: Ctx) {
                     <Btn ton="nuit" muet disabled={!!tete} onClick={passer}>Passer</Btn>
                   </div>
                   {solde < min && !tete && <p className="etat">Trop cher pour toi, cette fois.</p>}
+                  {tete ? <p className="engage">Réussi : +{coins(c.reward)} ou plus. Raté : −{coins(a.current)}.</p> : maMise > 0 && <p className="engage">Déjà engagé : {sideStake(maMise)} pièces, à gagner ou à perdre.</p>}
                 </>}
       </section>}
       {!me && !ecran && <p className="note">Tu regardes la partie.</p>}
@@ -126,9 +128,12 @@ const AVANT: Record<string, string> = {
   drawGuess: 'Tu découvriras le mot au top départ. Interdit d’écrire des lettres ou de parler.', consensus: 'Une question va être posée au groupe : devine qui sera le plus cité.',
 };
 const Enjeu = ({ g }: { g: GameView }) => (
-  <div className="enjeu"><span>Mise <b>{coins(g.bid)}</b></span><span>À gagner <b>{coins(g.challenge!.reward + (g.doubled ? g.challenge!.baseReward : 0))}</b></span>
+  <div className="enjeu">{g.stakes && <><span>Réussi <b>+{coins(g.stakes.win)}</b></span><span>Raté <b className="moins">−{coins(g.stakes.lose)}</b></span></>}
     {(['insured', 'doubled'] as const).map((k) => g[k] && <em key={k}><Icone id={k === 'insured' ? 'assurance' : 'double'} />{POWERS[k === 'insured' ? 'assurance' : 'double'].label}</em>)}{g.bonusMs > 0 && <em><Icone id="temps" />+10 s</em>}</div>
 );
+
+/** Rappel aux enchérisseurs battus : ils ont eux aussi quelque chose à gagner ou à perdre. */
+const MonPari = ({ g }: { g: GameView }) => (g.side ? <p className="mon-pari">Tu as enchéri : <b>−{g.side}</b> si le défi réussit, <b>+{g.side}</b> s’il rate.</p> : null);
 
 export function Preparation({ room, g, me, qui, ecran }: Ctx) {
   const c = g.challenge!, moi = g.performerId === me?.id, w = qui(g.performerId), foe = qui(g.opponentId);
@@ -144,7 +149,8 @@ export function Preparation({ room, g, me, qui, ecran }: Ctx) {
         {(c.kind && AVANT[c.kind]) && <p className="note">{AVANT[c.kind]}</p>}
         {oral && room.settings.voice === 'appel' && <p className="note"><Icone id="appel" /> Active ton micro dans votre appel.</p>}
         <Btn className="grand" disabled={c.duel && !foe} onClick={() => net.send({ t: 'go' })}>C’est parti !</Btn>
-      </> : <p className="note">{foe?.id === me?.id && me ? 'Tiens-toi prêt : c’est toi l’adversaire !' : oral ? 'Ouvre bien les yeux et les oreilles : tu voteras ensuite.' : 'Ça commence dans un instant.'}</p>}
+      </> : <><MonPari g={g} />
+        <p className="note">{foe?.id === me?.id && me ? 'Tiens-toi prêt : c’est toi l’adversaire !' : oral ? 'Ouvre bien les yeux et les oreilles : tu voteras ensuite.' : 'Ça commence dans un instant.'}</p></>}
     </div>
   );
 }
@@ -248,7 +254,8 @@ export function Resultat(ctx: Ctx) {
   const { g, me, qui } = ctx;
   const r = g.result!, w = qui(r.performerId), moi = r.performerId === me?.id;
   const titre = r.outcome === 'success' ? (moi ? 'Bien joué !' : 'Défi réussi !') : r.outcome === 'fail' ? (moi ? 'Aïe aïe aïe…' : 'Défi raté !') : r.outcome === 'battle' ? 'Battle terminé !' : 'Défi annulé';
-  const autres = r.payouts.filter((p) => p.id !== r.performerId);
+  const tous = r.payouts.filter((p) => p.id !== r.performerId).sort((a, b) => Number(b.id === me?.id) - Number(a.id === me?.id) || Math.abs(b.delta) - Math.abs(a.delta));
+  const autres = tous.slice(0, 4), reste = tous.length - autres.length;
   const cartes = r.cards.filter((c) => c.id === me?.id);
   return (
     <div className={`resultat ${r.outcome}`}>
@@ -256,13 +263,14 @@ export function Resultat(ctx: Ctx) {
       {r.outcome === 'battle' && r.scores ? <ol className="scores">{r.scores.slice(0, 8).map((s, i) => { const gain = r.payouts.find((p) => p.id === s.id && p.reason !== 'Coup de pouce'); return <li key={s.id} style={{ animationDelay: `${i * 0.1}s` }}><Avatar id={qui(s.id)?.avatar ?? 'bombe'} /><b>{qui(s.id)?.name}</b><span>{s.label}</span><em>{gain ? `+${gain.delta}` : '0'}</em></li>; })}</ol>
         : <div className="resultat-duo">{r.outcome === 'success' ? <Pepette /> : r.outcome === 'fail' ? <Pepette triste /> : <Marto pose="choc" />}
           <div>{w && <Joueur p={w} />}{r.outcome !== 'cancelled' && <Solde v={r.net} signe className={`geant ${r.net < 0 ? 'perte' : ''}`} />}</div></div>}
-      {r.outcome === 'success' && <p className="note">Mise {coins(r.bid)}, récompense {coins(r.net + r.bid)}.</p>}
+      {r.outcome === 'success' && <p className="note">Mise de {coins(r.bid)} récupérée, récompense {coins(r.net - r.pot)}{r.pot > 0 && <>, et {coins(r.pot)} pris aux autres</>}.</p>}
       {r.note && <p className="ev-texte">{r.note}</p>}
       {r.answer && <p className="reponse-finale"><span>Réponse</span>{r.answer}</p>}
       {r.votes && <p className="votes"><Icone id="oui" />{r.votes.yes}<Icone id="non" />{r.votes.no}</p>}
       {r.scores && r.outcome !== 'battle' && <Live l={r.scores} ctx={ctx} />}
-      {r.outcome !== 'battle' && autres.length > 0 && <ul className="primes">{autres.map((p, i) => <li key={i}><Avatar id={qui(p.id)?.avatar ?? 'bombe'} /><b>{qui(p.id)?.name}</b><span>{p.reason}</span><em>+{p.delta}</em></li>)}</ul>}
       {cartes.length > 0 && <p className="nouvelle-carte"><Icone id={cartes[0]!.power} />Nouvelle carte : <b>{POWERS[cartes[0]!.power].label}</b></p>}
+      {r.outcome !== 'battle' && autres.length > 0 && <ul className="primes">{autres.map((p, i) => <li key={i}><Avatar id={qui(p.id)?.avatar ?? 'bombe'} /><b>{qui(p.id)?.name}</b><span>{p.reason}</span><em className={p.delta < 0 ? 'moins' : ''}>{p.delta > 0 ? '+' : '−'}{Math.abs(p.delta)}</em></li>)}</ul>}
+      {r.outcome !== 'battle' && reste > 0 && <p className="note">et {reste} autre{reste > 1 ? 's' : ''}</p>}
     </div>
   );
 }

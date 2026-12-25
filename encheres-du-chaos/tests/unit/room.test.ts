@@ -42,14 +42,32 @@ describe('salon', () => {
 });
 
 describe('enchères', () => {
-  it('l’exemple du cahier des charges : mise 250, récompense 400, bénéfice 150', () => {
+  it('réussite : mise rendue, récompense, et 10 % des mises battues', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
     t.bid('A', 100).bid('B', 250).say('A', { t: 'pass', round: 1 }).say('C', { t: 'pass', round: 1 }).until('ready');
     expect(t.p('B').balance).toBe(750);
     expect(t.p('A').balance).toBe(1000);
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: true }).say('C', { t: 'vote', ok: true }).until('result');
-    expect(t.p('B').balance).toBe(1150);
-    expect(t.g.result!.net).toBe(150);
+    expect(t.p('B').balance).toBe(1410);
+    expect(t.g.result!).toMatchObject({ net: 410, pot: 10 });
+    expect([t.p('A').balance, t.p('C').balance]).toEqual([990, 1000]);
+  });
+  it('miser 900 pour une récompense de 250 rapporte toujours en cas de réussite', () => {
+    const play = (ok: boolean) => {
+      const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 250 });
+      t.bid('A', 400).bid('B', 500).bid('A', 850).bid('B', 900).until('ready');
+      expect(t.view('B').game!.stakes).toEqual({ win: 335, lose: 900 });
+      expect([t.view('A').game!.side, t.view('C').game!.side]).toEqual([85, 0]);
+      t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok }).say('C', { t: 'vote', ok }).until('result');
+      return ['A', 'B', 'C'].map((n) => t.p(n).balance);
+    };
+    expect(play(true)).toEqual([915, 1335, 1000]);
+    expect(play(false)).toEqual([1085, 100, 1000]);
+  });
+  it('un défi annulé ne coûte rien à personne', () => {
+    const t = new Table().auction(['A', 'B', 'C'], ORAL);
+    t.bid('A', 300).bid('B', 600).until('ready').say('A', { t: 'skip' });
+    expect(t.s.players.map((p) => p.balance)).toEqual([1000, 1000, 1000]);
   });
   it('à montant égal, le premier reçu gagne et le second est refusé', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
@@ -172,7 +190,7 @@ describe('pouvoirs', () => {
   });
   it('double ou rien : double le gain, ou la perte dans la limite du solde', () => {
     const a = won('double'); a.say('B', { t: 'power', power: 'double' }); vote(a, true);
-    expect(a.p('B').balance).toBe(800 + 800);
+    expect(a.p('B').balance).toBe(1000 + 800);
     const b = won('double'); b.p('B').balance = 120; b.say('B', { t: 'power', power: 'double' }); vote(b, false);
     expect(b.g.result!.payouts[0]!.delta).toBe(-120);
     expect(b.p('B').balance).toBe(RULES.rescueFloor);

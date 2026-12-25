@@ -3,7 +3,7 @@
 > Mise gros, bluffe bien, assume tes défis.
 
 Party game multijoueur en ligne, de 2 à 16 joueurs, chacun sur son téléphone. Un simple lien suffit : ni installation, ni compte.
-Un défi apparaît, toute la table enchérit en direct, le plus offrant paie sa mise et doit s'exécuter. Le plus riche à la fin gagne.
+Un défi apparaît, toute la table enchérit en direct, le plus offrant doit s'exécuter. Le plus riche à la fin gagne.
 Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 
 **En ligne : https://encheres-du-chaos.zushky.workers.dev**
@@ -14,6 +14,18 @@ Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 2. **Inviter** (lien, code à 5 caractères ou QR code).
 3. Régler la partie : 8, 15 ou 25 manches, catégories, « même pièce / en appel / sans se parler », cartes bonus, événements, défis maison.
 4. **Lancer la partie**.
+
+### Les gains
+
+| | Défi réussi | Défi raté |
+| --- | --- | --- |
+| Gagnant de l'enchère | récupère sa mise + récompense + engagement des autres | perd sa mise |
+| Autres enchérisseurs | perdent 10 % de leur plus haute mise | gagnent 10 % de leur plus haute mise |
+| Ceux qui n'ont pas enchéri | rien | rien |
+
+Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagnant touche 900 + 250 + 85 = 1 235 (net +335) et le rival perd 85. Échec : le gagnant perd 900 et le rival gagne 85. Le taux se règle avec `sideRate` dans `src/shared/config.ts`.
+
+### Bon à savoir
 
 - **Sur une télé ou un ordinateur** : ouvrir `/tv/CODE`. Facultatif, tout se joue aussi sans écran commun.
 - **À distance** : certains défis se jouent à voix haute. Lancez un appel à côté (WhatsApp, FaceTime, Discord…), ou choisissez « Sans se parler » pour retirer ces défis.

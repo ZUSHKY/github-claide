@@ -15,7 +15,7 @@ function jusqua(id: string, seed = 7) {
   t.p('Malik').balance = 1450; t.p('Tom').balance = 380; t.p('Léa').powers = ['assurance', 'double', 'temps']; t.p('Malik').powers = ['blocage'];
   t.next(defi(id)); return t;
 }
-const gagne = (t: Table) => t.bid('Zoé', 125).bid('Léa', 250).until('ready');
+const gagne = (t: Table) => t.bid('Zoé', 125).bid('Malik', 200).bid('Léa', 250).until('ready');
 {
   const t = table(3); photo('salon', t); t.join('Tom').join('Inès'); for (const n of NOMS.slice(1, 4)) t.say(n, { t: 'ready', v: true }); photo('salon-plein', t);
   for (let i = 0; i < 11; i++) t.join(`Joueur ${i}`, `p${i}`); photo('salon-16', t); t.say('Léa', { t: 'start' }).until('auction'); t.bid('Malik', 200); photo('encheres-16', t); t.until('ranks'); t.wait(1800); photo('classement-16', t);
@@ -28,7 +28,7 @@ for (const e of ['inflation', 'aveugle', 'bonus', 'interdit', 'jackpot', 'battle
 }
 { const t = jusqua('mystere-08'); t.g.auction = null; t.s.phase = 'reveal'; photo('annonce-mystere', t); }
 { const t = jusqua('humour-02'); t.g.auction = null; t.s.phase = 'reveal'; photo('annonce', t); }
-{ const t = jusqua('cinema-02'); t.wait(3000); photo('encheres-vides', t); t.bid('Malik', 175); t.wait(800); photo('encheres', t); t.say('Malik', { t: 'power', power: 'blocage', target: t.id('Léa') }); photo('encheres-bloque', t); t.wait(3500).bid('Léa', 325); photo('encheres-tete', t); t.until('hammer'); t.wait(1500); photo('adjuge', t); }
+{ const t = jusqua('cinema-02'); t.wait(3000); photo('encheres-vides', t); t.bid('Léa', 75).bid('Malik', 175); t.wait(800); photo('encheres', t); t.say('Malik', { t: 'power', power: 'blocage', target: t.id('Léa') }); photo('encheres-bloque', t); t.wait(3500).bid('Léa', 325); photo('encheres-tete', t); t.until('hammer'); t.wait(1500); photo('adjuge', t); }
 { const t = jusqua('sport-04'); t.wait(20_100); photo('personne', t); }
 for (const [nom, id] of [['quiz', 'cinema-02'], ['texte', 'logique-05'], ['estimation', 'estim-03'], ['ordre', 'musique-07'], ['cibles', 'rapide-02'], ['reflexe', 'rapide-04'], ['sequence', 'memoire-02'], ['calcul', 'logique-02'], ['taps', 'rapide-06'], ['paires', 'memoire-06'], ['paires-petit', 'memoire-04'], ['oral', 'humour-04'], ['dessin', 'dessin-02'], ['dessin-libre', 'dessin-06'], ['consensus', 'amis-01'], ['duel', 'duel-03'], ['duel-oral', 'duel-07']] as const) {
   const t = gagne(jusqua(id)); photo(`pret-${nom}`, t);

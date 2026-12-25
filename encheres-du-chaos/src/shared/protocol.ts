@@ -94,6 +94,8 @@ export interface Payout { id: string; delta: number; reason: string }
 export interface ResultView {
   outcome: Outcome; performerId: string | null; opponentId: string | null;
   bid: number; reward: number; /** gain net du joueur, mise comprise */ net: number;
+  /** Pièces prises aux enchérisseurs battus et versées au gagnant. */
+  pot: number;
   answer: string | null; note: string | null;
   votes: { yes: number; no: number } | null;
   payouts: Payout[];
@@ -110,6 +112,10 @@ export interface GameView {
   auction: AuctionView | null;
   performerId: string | null; opponentId: string | null; bid: number;
   insured: boolean; doubled: boolean; bonusMs: number;
+  /** Ce que le candidat gagne ou perd, mise comprise, selon le résultat. */
+  stakes: { win: number; lose: number } | null;
+  /** Mon engagement si j'ai enchéri sans remporter le défi. */
+  side: number;
   session: SessionView | null;
   watch: SessionView | null;
   live: LiveView[];
