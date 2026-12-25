@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { CATEGORIES, CATEGORY_IDS, FORMATS, DIFFICULTY, RULES, TEAMS, type CategoryId, type Difficulty } from '../../shared/config.ts';
 import type { RoomView, VoiceMode } from '../../shared/protocol.ts';
@@ -7,9 +7,10 @@ import { Icone, type IconeId } from '../art/Icone.tsx';
 import { Marto } from '../art/Marto.tsx';
 import { net } from '../net.ts';
 import { aller } from '../route.ts';
-import { maison, place, profil } from '../store.ts';
+import { maison, place, profil, reglesLues } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
 import { Blason, enEquipes } from '../ui/camps.tsx';
+import { Tutoriel } from './Tutoriel.tsx';
 import { ChoixFormat, Regles, GrilleAvatars, Selfie } from './Accueil.tsx';
 
 export const lienSalle = (code: string) => `${location.origin}/s/${code}`;
@@ -38,14 +39,28 @@ const VOIX: { id: VoiceMode; label: string; texte: string; icone: IconeId }[] = 
 
 export function Salon({ room }: { room: RoomView }) {
   const [vue, setVue] = useState<'qr' | 'reglages' | 'maison' | 'regles' | 'profil' | 'lancer' | 'options' | null>(null);
+  /** Règles à parcourir avant d'être prêt (ou, pour l'hôte, avant de lancer). */
+  const [tuto, setTuto] = useState<'pret' | 'lancer' | 'attente' | null>(null);
+  const lit = tuto !== null || vue === 'regles';
+  useEffect(() => { net.send({ t: 'reading', v: lit }); }, [lit]);
   const [cible, setCible] = useState<string | null>(null);
   const me = room.players.find((p) => p.id === room.you?.id);
   const hote = me?.isHost ?? false;
   const la = room.players.filter((p) => p.connected);
   const pasPrets = la.filter((p) => !p.ready);
   const s = room.settings;
+  const pret = () => { if (!me!.ready && !reglesLues.get()) setTuto('pret'); else net.send({ t: 'ready', v: !me!.ready }); };
+  const finTuto = () => {
+    reglesLues.set();
+    if (tuto === 'pret') net.send({ t: 'ready', v: true });
+    if (tuto === 'lancer') demarrer();
+    setTuto(null);
+  };
   const lancer = () => {
-    if (la.length < RULES.minPlayers) { toast('Il faut au moins 2 joueurs. Partage le lien !'); return; }
+    if (la.length < RULES.minPlayers) { if (reglesLues.get()) toast('Il faut au moins 2 joueurs. Partage le lien !'); else setTuto('attente'); return; }
+    if (reglesLues.get()) demarrer(); else setTuto('lancer');
+  };
+  const demarrer = () => {
     if (pasPrets.length) setVue('lancer'); else net.send({ t: 'start' });
   };
   const vise = room.players.find((p) => p.id === cible);
@@ -53,7 +68,7 @@ export function Salon({ room }: { room: RoomView }) {
     <li key={p.id} className={`${p.connected ? '' : 'absent'} ${p.ready ? 'pret' : ''}`}>
       <button type="button" disabled={p.id !== me?.id && !hote} aria-label={p.id === me?.id ? 'Changer mon profil' : `Options pour ${p.name}`} onClick={() => (p.id === me?.id ? setVue('profil') : setCible(p.id))}>
         <Avatar id={p.avatar} />{p.isHost && <Icone id="couronne" className="insigne" />}
-        <b>{p.name}</b><small>{!p.connected ? 'Hors ligne' : p.isHost ? 'Hôte' : p.ready ? 'Prêt' : 'Pas prêt'}</small>
+        <b>{p.name}</b><small>{!p.connected ? 'Hors ligne' : p.reading ? 'Lit les règles' : p.isHost ? 'Hôte' : p.ready ? 'Prêt' : 'Pas prêt'}</small>
       </button>
     </li>
   );
@@ -100,18 +115,19 @@ export function Salon({ room }: { room: RoomView }) {
 
       <div className="pied">
         {!me ? <p className="note">Tu regardes la partie. L’hôte va bientôt la lancer.</p>
-          : hote ? <Btn className="grand" onClick={lancer} aria-disabled={la.length < 2}>{la.length < 2 ? 'En attente de joueurs' : pasPrets.length ? `Lancer (${pasPrets.length} pas prêt${pasPrets.length > 1 ? 's' : ''})` : 'Lancer la partie'}</Btn>
-            : <Btn className="grand" ton={me.ready ? 'violet' : 'or'} onClick={() => net.send({ t: 'ready', v: !me.ready })}>{me.ready ? 'Prêt ! En attente de l’hôte' : 'Je suis prêt'}</Btn>}
+          : hote ? <Btn className="grand" onClick={lancer} aria-disabled={la.length < 2 && reglesLues.get()}>{la.length < 2 ? (reglesLues.get() ? 'En attente de joueurs' : 'Lire les règles en attendant') : pasPrets.length ? `Lancer (${pasPrets.length} pas prêt${pasPrets.length > 1 ? 's' : ''})` : 'Lancer la partie'}</Btn>
+            : <Btn className="grand" ton={me.ready ? 'violet' : 'or'} onClick={pret}>{me.ready ? 'Prêt ! En attente de l’hôte' : 'Je suis prêt'}</Btn>}
         <div className="pied-liens"><button type="button" className="lien" onClick={() => setVue('regles')}>Comment on joue ?</button><button type="button" className="lien" onClick={() => setVue('options')}>Son et sortie</button></div>
       </div>
 
       {vue === 'qr' && <Modale titre="Rejoindre la salle" onClose={() => setVue(null)}><div className="bloc-qr"><Qr code={room.code} /><strong>{room.code}</strong><p>Scanne ce code avec l’appareil photo du téléphone.</p><Btn icone="partage" onClick={() => void inviter(room.code)}>Partager le lien</Btn><Btn ton="nuit" icone="tele" onClick={() => aller(`/tv/${room.code}`)}>Utiliser cet appareil comme télé</Btn></div></Modale>}
       {vue === 'options' && <Modale titre="Son et sortie" onClose={() => setVue(null)}><div className="pile"><ReglageSon /><p className="note">Par défaut, un seul appareil joue la musique : la télé, sinon le téléphone de l’hôte.</p><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Quitter la salle</Btn></div></Modale>}
-      {vue === 'regles' && <Regles onClose={() => setVue(null)} />}
+      {tuto && <Tutoriel settings={s} bouton={tuto === 'pret' ? 'J’ai compris, je suis prêt !' : tuto === 'lancer' ? 'J’ai compris, on y va !' : 'J’ai compris !'} onFini={finTuto} />}
+      {vue === 'regles' && <Regles settings={s} onClose={() => setVue(null)} />}
       {vue === 'reglages' && <Reglages room={room} onClose={() => setVue(null)} />}
       {vue === 'maison' && <DefisMaison room={room} onClose={() => setVue(null)} />}
       {vue === 'profil' && me && <MonProfil room={room} onClose={() => setVue(null)} />}
-      {vue === 'lancer' && <Modale titre="On n’attend personne ?" onClose={() => setVue(null)}><div className="centre"><Marto pose="choc" /><p>{pasPrets.map((p) => p.name).join(', ')} {pasPrets.length > 1 ? 'ne sont pas prêts' : 'n’est pas prêt'}.</p><Btn className="grand" onClick={() => { setVue(null); net.send({ t: 'start' }); }}>Lancer quand même</Btn><Btn ton="nuit" onClick={() => setVue(null)}>Attendre</Btn></div></Modale>}
+      {vue === 'lancer' && <Modale titre="On n’attend personne ?" onClose={() => setVue(null)}><div className="centre"><Marto pose="choc" /><p>{pasPrets.map((p) => p.name).join(', ')} {pasPrets.length > 1 ? 'ne sont pas prêts' : 'n’est pas prêt'}.{pasPrets.some((p) => p.reading) && ' Il reste des règles à lire : laisse-leur une minute.'}</p><Btn className="grand" onClick={() => { setVue(null); net.send({ t: 'start' }); }}>Lancer quand même</Btn><Btn ton="nuit" onClick={() => setVue(null)}>Attendre</Btn></div></Modale>}
       {vise && <Modale titre={vise.name} onClose={() => setCible(null)}><div className="centre"><Avatar id={vise.avatar} className="gros" /><Btn ton="violet" disabled={!vise.connected} onClick={() => { net.send({ t: 'host', id: vise.id }); setCible(null); }}>Donner le rôle d’hôte</Btn>{enEquipes(room) && TEAMS.slice(0, s.teams).map((t, i) => i !== vise.team && <Btn key={t.label} ton="nuit" onClick={() => { net.send({ t: 'team', team: i, id: vise.id }); setCible(null); }}>Envoyer chez {t.label}</Btn>)}{vise.photo > 0 && <Btn ton="nuit" onClick={() => { net.send({ t: 'photoDel', id: vise.id }); setCible(null); }}>Retirer sa photo</Btn>}<Btn ton="orange" onClick={() => { net.send({ t: 'kick', id: vise.id }); setCible(null); }}>Retirer de la salle</Btn></div></Modale>}
     </main>
   );

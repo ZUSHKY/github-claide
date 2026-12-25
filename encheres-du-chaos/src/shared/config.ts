@@ -61,7 +61,7 @@ export const sideStake = (bid: number): number => Math.max(5, Math.round((bid * 
 
 /** Durée des étapes, en millisecondes. */
 export const PHASE_MS = {
-  intro: 6_000,
+  intro: 14_000,
   event: 5_500,
   reveal: 6_500,
   revealMystery: 9_000,

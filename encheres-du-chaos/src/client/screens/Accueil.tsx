@@ -1,18 +1,18 @@
 import { useRef, useState } from 'react';
-import { AVATARS, AVATAR_LABELS, FORMATS, RULES, type FormatId, type AvatarId } from '../../shared/config.ts';
+import { AVATARS, AVATAR_LABELS, FORMATS, type FormatId, type AvatarId } from '../../shared/config.ts';
 import { CODE_LENGTH, isCode, normalizeCode } from '../../shared/text.ts';
-import type { Role } from '../../shared/protocol.ts';
+import type { Role, Settings } from '../../shared/protocol.ts';
 import logo from '../assets/logo.webp';
 import logoS from '../assets/logo-768.webp';
 import { Avatar } from '../art/Avatar.tsx';
-import { Icone } from '../art/Icone.tsx';
-import { Marteau, Marto, Pepette, Piece } from '../art/Marto.tsx';
+import { Marto, Pepette } from '../art/Marto.tsx';
 import { appel } from '../appel.ts';
 import { aller } from '../route.ts';
 import { son } from '../sound.ts';
 import { preparer } from '../selfie.ts';
-import { place, profil } from '../store.ts';
+import { place, profil, reglesLues } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
+import { Tutoriel } from './Tutoriel.tsx';
 
 export const Logo = ({ className = '' }: { className?: string }) => (
   <img className={`logo ${className}`} src={logo} srcSet={`${logoS} 768w, ${logo} 1536w`} sizes="(max-width: 700px) 92vw, 640px" width="1536" height="1024" alt="Les Enchères du Chaos" />
@@ -73,19 +73,9 @@ export function ChoixFormat({ value, disabled, onPick }: { value?: FormatId; dis
   );
 }
 
-export function Regles({ onClose }: { onClose: () => void }) {
-  return (
-    <Modale titre="Comment on joue ?" onClose={onClose} className="regles">
-      <ol>
-        <li><span className="regle-img"><Icone id="mystere" /></span><p><b>Un défi apparaît.</b> Quiz, dessin, réflexes, impro… Chacun a sa récompense, et tout le monde commence avec 1 000 pièces.</p></li>
-        <li><span className="regle-img"><Marteau /></span><p><b>Vingt secondes pour enchérir.</b> Le plus offrant remporte le défi. Les autres enchérisseurs engagent {RULES.sideRate * 100} % de leur mise : ils les gagnent si le défi rate, les perdent s’il réussit. Passer sans avoir misé ne coûte rien.</p></li>
-        <li><span className="regle-img"><Piece /></span><p><b>Le gagnant s’exécute.</b> Réussi : il récupère sa mise, plus la récompense, plus l’engagement des autres. Raté : il perd sa mise. Le jeu juge les quiz et les mini-jeux, le public vote pour le reste.</p></li>
-        <li><span className="regle-img"><Icone id="couronne" /></span><p><b>Le plus riche gagne.</b> Entre-temps : cartes bonus, défis mystères et événements qui renversent la table.</p></li>
-        <li><span className="regle-img"><Icone id="mission" /></span><p><b>Ta mission secrète.</b> Un objectif que toi seul connais. Touche l’enveloppe en haut de l’écran pour le relire. Il rapporte des pièces à la fin.</p></li>
-      </ol>
-      <p className="note">Pièces 100 % virtuelles. Aucun achat, aucun argent réel.</p>
-    </Modale>
-  );
+/** Les règles à la demande : on peut les fermer à tout moment. */
+export function Regles({ settings = null, onClose }: { settings?: Settings | null; onClose: () => void }) {
+  return <Tutoriel settings={settings} bouton="J’ai compris !" onFini={() => { reglesLues.set(); onClose(); }} onClose={onClose} />;
 }
 
 /** Choix du pseudo et de l'avatar avant d'entrer dans une salle. */

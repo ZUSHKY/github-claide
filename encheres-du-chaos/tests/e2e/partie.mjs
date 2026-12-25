@@ -69,9 +69,18 @@ if (EQUIPES) {
   await joueurs[1].page.locator('.equipe').first().waitFor();
   ok(await joueurs[1].page.locator('.equipe').count() === EQUIPES, `${EQUIPES} équipes affichées`);
 }
-for (const j of joueurs.slice(1)) await j.page.getByRole('button', { name: 'Je suis prêt' }).click();
+/** Parcourt les règles carte par carte, comme à la première partie. */
+const lireRegles = async (p, fin) => { for (let i = 0; i < 12 && !(await p.getByRole('button', { name: fin }).isVisible()); i++) { await p.locator('.tuto').getByRole('button', { name: 'Suivant' }).click(); await p.waitForTimeout(60); } await p.getByRole('button', { name: fin }).click(); };
+for (const [k, j] of joueurs.slice(1).entries()) {
+  await j.page.getByRole('button', { name: 'Je suis prêt' }).click();
+  await j.page.locator('.tuto').waitFor();
+  if (k === 0) ok(await hote.getByText('Lit les règles').first().waitFor({ timeout: 4000 }).then(() => true, () => false), 'l’hôte voit qui lit les règles');
+  await lireRegles(j.page, 'J’ai compris, je suis prêt !');
+}
+await hote.locator('.salon-joueurs .pret').nth(N - 1).waitFor({ timeout: 5000 }).then(() => ok(true, 'tout le monde est prêt après les règles'), () => ok(false, 'tout le monde est prêt après les règles'));
 if (SHOTS) { await hote.waitForTimeout(500); await hote.screenshot({ path: `${SHOTS}/03-salon.png` }); await hote.getByRole('button', { name: 'Réglages' }).click(); await hote.waitForTimeout(500); await hote.screenshot({ path: `${SHOTS}/04-reglages.png` }); await hote.getByRole('button', { name: 'C’est réglé' }).click(); }
 await hote.getByRole('button', { name: 'Lancer la partie' }).click();
+await lireRegles(hote, 'J’ai compris, on y va !');
 
 /** Un tour de jeu pour un joueur : regarde l'écran et touche quelque chose de sensé. */
 async function agir(j) {
@@ -83,6 +92,7 @@ async function agir(j) {
     const partie = $('.partie'); if (!partie) return;
     const phase = [...partie.classList].find((c) => c.startsWith('phase-'))?.slice(6);
     const any = (l) => l[Math.floor(Math.random() * l.length)];
+    if (phase === 'intro' && hasard < 0.2) tap($('.intro .btn.grand'));
     if (phase === 'auction') {
       if ($('.cadran')) { tap($$('.pupitre .btn.grand')[0]); return; }
       if (hasard < 0.09) tap(any($$('.rapides .btn'))); else if (hasard > 0.95) tap($$('.secondaires .btn')[1]);

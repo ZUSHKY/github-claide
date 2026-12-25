@@ -32,6 +32,10 @@ Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagna
 - **Missions secrètes** : un objectif caché par joueur, révélé et payé juste avant le podium (`src/shared/missions.ts`).
 - **Selfies** : la photo est recadrée et réduite sur le téléphone (176 × 176, environ 10 ko) avant l'envoi. Elle n'est visible que dans la salle, et effacée avec elle (12 h après la dernière activité) ou dès que le joueur la retire ou quitte.
 
+### Les règles
+
+Au premier « Je suis prêt », les règles défilent en cartes (`src/client/screens/Tutoriel.tsx`), adaptées aux réglages de la salle. Chaque appareil ne les voit qu'une fois ; augmenter `REGLES` dans `src/client/store.ts` les fait revoir à tout le monde après un vrai changement.
+
 ### Bon à savoir
 
 - **Sur une télé ou un ordinateur** : ouvrir `/tv/CODE`. Facultatif, tout se joue aussi sans écran commun.

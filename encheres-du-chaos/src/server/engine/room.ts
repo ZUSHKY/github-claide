@@ -49,6 +49,7 @@ export class Room {
   private strokes: StrokeMsg[] = [];
   private liveAt: number | null = null;
   private lastReact = new Map<string, number>();
+  private reading = new Set<string>();
 
   constructor(public s: RoomState, private io: Io, public photos = new Map<string, string>()) {
     // Une salle ouverte avant une mise à jour du jeu reçoit les réglages apparus depuis.
@@ -139,6 +140,7 @@ export class Room {
     const c = this.conns.get(connId);
     if (!c) return;
     this.conns.delete(connId);
+    if (c.playerId && !this.online(c.playerId)) this.reading.delete(c.playerId);
     const now = this.io.now();
     if (c.playerId && c.playerId === this.s.hostId && !this.online(c.playerId)) this.s.hostLostAt = now;
     if (this.inGame() && !this.anyoneOnline() && this.s.frozenAt === null) this.s.frozenAt = now;
@@ -369,7 +371,12 @@ export class Room {
         return this.push();
       }
       case 'shuffle': if (s.phase === 'lobby' && this.teamMode) { this.fillTeams(true); this.push(); } return;
-      case 'ready': if (s.phase === 'lobby') { p.ready = m.v === true; this.push(); } return;
+      case 'reading': if (s.phase === 'lobby' && this.reading.has(p.id) !== (m.v === true)) { if (m.v) this.reading.add(p.id); else this.reading.delete(p.id); this.push(false); } return;
+      case 'ready':
+        if (s.phase === 'lobby') { p.ready = m.v === true; this.reading.delete(p.id); this.push(); }
+        // Pendant l'introduction : « j'ai lu ma mission ». Quand tout le monde l'a dit, on n'attend plus.
+        else if (s.phase === 'intro' && !p.ready) { p.ready = true; this.recheck(); this.push(); }
+        return;
       case 'settings': return this.changeSettings(m.patch);
       case 'customAdd': return this.addCustom(p, m);
       case 'customDel': s.customs = s.customs.filter((c) => c.id !== m.id); return this.push();
@@ -479,6 +486,7 @@ export class Room {
       this.fillTeams();
       if (this.sidesOf(this.present()).length < 2) return 'Il faut au moins deux équipes avec un joueur connecté.';
     }
+    this.reading.clear();
     // Les places vides ne bloquent pas la partie : un absent pourra revenir et retrouver la sienne.
     const totalRounds = FORMATS[s.settings.format].rounds;
     for (const p of this.active()) {
@@ -900,6 +908,7 @@ export class Room {
   private recheck(): void {
     const { s } = this, g = s.game, now = this.io.now();
     if (!g || s.frozenAt !== null) return;
+    if (s.phase === 'intro' && this.present().every((p) => p.ready)) this.shorten(now + 600);
     if (s.phase === 'auction' && this.auctionOver(g)) this.shorten(now + 1100);
     else if (s.phase === 'vote') {
       const v = this.voters(g);
@@ -1111,7 +1120,7 @@ export class Room {
     return {
       code: s.code, now, phase: s.phase, phaseStartedAt: s.phaseStartedAt, phaseEndsAt: s.phaseEndsAt, hostId: s.hostId,
       players: this.active().map((p) => ({
-        id: p.id, name: p.name, avatar: p.avatar, connected: this.online(p.id), ready: p.ready || p.id === s.hostId,
+        id: p.id, name: p.name, avatar: p.avatar, connected: this.online(p.id), ready: p.ready || (s.phase === 'lobby' && p.id === s.hostId), reading: this.reading.has(p.id),
         balance: p.balance, cards: p.powers.length, isHost: p.id === s.hostId, rank: ranks[p.id]!, team: p.team, photo: p.photo,
       })),
       spectators: roles.filter((r) => r === 'spectator').length, screens: roles.filter((r) => r === 'screen').length,

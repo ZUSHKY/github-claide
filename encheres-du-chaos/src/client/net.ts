@@ -130,7 +130,7 @@ class Net {
   }
   send = (m: C2S) => {
     if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify(m)); return true; }
-    if (m.t !== 'sync' && m.t !== 'stroke') this.onError.forEach((f) => f('Connexion perdue, on te reconnecte…'));
+    if (!['sync', 'stroke', 'reading'].includes(m.t)) this.onError.forEach((f) => f('Connexion perdue, on te reconnecte…'));
     return false;
   };
 }

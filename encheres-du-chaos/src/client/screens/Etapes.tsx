@@ -15,13 +15,15 @@ import { allie, camps, enEquipes, TeteCamp, type Camp } from '../ui/camps.tsx';
 import { CarteMission, type Ctx } from './Partie.tsx';
 import { Logo } from './Accueil.tsx';
 
-export function Intro({ room, g }: Ctx) {
+export function Intro({ room, g, me, ecran }: Ctx) {
+  const attendus = room.players.filter((p) => p.connected && !p.ready).length;
   const m = room.you?.mission;
   return (
     <div className="intro">
       {m ? <><Titre as="h2">Ta mission secrète</Titre><CarteMission m={m} /></> : <Logo />}
       <div className="intro-duo"><Marto pose="annonce" /><p className="parole">Bienvenue ! {g.totalRounds} manches, 1 000 pièces {enEquipes(room) ? 'par équipe' : 'chacun'}. {m ? 'Et chut : ta mission, tu la gardes pour toi.' : 'Le plus riche rafle tout.'}</p></div>
       <ul className="defile">{room.players.map((p, i) => <li key={p.id} style={{ animationDelay: `${0.7 + i * 0.12}s` }}><Avatar id={p.avatar} /><b>{p.name}</b></li>)}</ul>
+      {me && !ecran && (me.ready ? <p className="note">{attendus ? `On attend encore ${attendus} joueur${attendus > 1 ? 's' : ''}…` : 'C’est parti !'}</p> : <Btn className="grand" onClick={() => net.send({ t: 'ready', v: true })}>{m ? 'Mission reçue !' : 'C’est parti !'}</Btn>)}
     </div>
   );
 }

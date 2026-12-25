@@ -30,6 +30,8 @@ export interface PlayerStats {
 export interface PlayerView {
   id: string; name: string; avatar: AvatarId; connected: boolean; ready: boolean;
   balance: number; cards: number; isHost: boolean; rank: number;
+  /** En train de parcourir les règles, dans le salon. */
+  reading: boolean;
   team: number | null;
   /** Numéro de version du selfie, 0 si le joueur garde son personnage. */
   photo: number;
@@ -168,6 +170,7 @@ export type C2S =
   | { t: 'sync'; c: number }
   | { t: 'profile'; name?: string; avatar?: AvatarId }
   | { t: 'ready'; v: boolean }
+  | { t: 'reading'; v: boolean }
   | { t: 'settings'; patch: Partial<Settings> }
   | { t: 'customAdd'; title: string; text: string; category: CategoryId; difficulty: Difficulty; seconds: number }
   | { t: 'customDel'; id: string }

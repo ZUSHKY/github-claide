@@ -13,6 +13,7 @@ import { Btn, Meche, Modale, ReglageSon, Solde, toast, useNow } from '../ui/comm
 import { allie, Blason, camps, TeteCamp } from '../ui/camps.tsx';
 import { gerbe, pluie } from '../ui/particules.ts';
 import { Adjuge, Annonce, Classement, Defi, Encheres, Evenement, Intro, Missions, Podium, Preparation, Resultat, Vote } from './Etapes.tsx';
+import { Regles } from './Accueil.tsx';
 import { inviter, Qr } from './Salon.tsx';
 
 export interface Ctx { room: RoomView; g: GameView; me: PlayerView | undefined; qui: (id: string | null | undefined) => PlayerView | undefined; ecran: boolean }
@@ -98,11 +99,14 @@ export const CarteMission = ({ m }: { m: { text: string; reward: number; done: b
 function Menu({ room, g, me, ecran, onClose }: Ctx & { onClose: () => void }) {
   const hote = me?.isHost;
   const [sur, setSur] = useState<'fin' | 'partir' | string | null>(null);
+  const [regles, setRegles] = useState(false);
   const fini = room.phase === 'podium';
+  if (regles) return <Regles settings={room.settings} onClose={onClose} />;
   return (
     <Modale titre={`Salle ${room.code}`} onClose={onClose}>
       <div className="pile menu">
         <ReglageSon />
+        <Btn ton="violet" onClick={() => setRegles(true)}>Relire les règles</Btn>
         <Btn ton="violet" icone="partage" onClick={() => void inviter(room.code)}>Inviter quelqu’un</Btn>
         {hote && !fini && <>
           <h4>Hôte</h4>

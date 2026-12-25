@@ -40,6 +40,21 @@ describe('salon', () => {
     t.wait(2000);
     expect(t.s.hostId).toBe(t.id('B'));
   });
+  it('montre qui lit les règles, jusqu’à ce qu’il soit prêt', () => {
+    const t = new Table().join('A').join('B').say('B', { t: 'reading', v: true });
+    const b = () => t.view('A').players.find((p) => p.name === 'B')!;
+    expect([b().reading, b().ready]).toEqual([true, false]);
+    t.say('B', { t: 'ready', v: true });
+    expect([b().reading, b().ready]).toEqual([false, true]);
+  });
+  it('l’introduction attend que chacun ait lu sa mission, 14 secondes au plus', () => {
+    const t = new Table().join('A').join('B').say('A', { t: 'start' }).say('A', { t: 'ready', v: true }).wait(5000);
+    expect(t.s.phase).toBe('intro');
+    t.say('B', { t: 'ready', v: true }).wait(700);
+    expect(t.s.phase).toBe('reveal');
+    const u = new Table().join('A').join('B').say('A', { t: 'start' }).wait(14_100);
+    expect(u.s.phase).toBe('reveal');
+  });
   it('un joueur exclu ne peut pas revenir', () => {
     const t = new Table().join('A').join('B');
     t.say('A', { t: 'kick', id: t.id('B') }).join('B', 'B2');

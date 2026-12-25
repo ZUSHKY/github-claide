@@ -23,6 +23,10 @@ export const place = {
   drop: (code: string) => { drop(`edc:place:${code}`); drop('edc:derniere'); },
   last: () => { const l = read<{ code: string; at: number }>('edc:derniere'); return l && Date.now() - l.at < 6 * 3600_000 ? l.code : null; },
 };
+/** Version des règles déjà lues sur cet appareil. À augmenter quand elles changent vraiment : tout le monde les reverra une fois. */
+const REGLES = 1;
+export const reglesLues = { get: () => read<number>('edc:regles') === REGLES, set: () => write('edc:regles', REGLES) };
+
 export interface PrefSon { volume: number; muet: boolean; musique: boolean | null }
 export const prefSon = { get: () => read<PrefSon>('edc:son') ?? { volume: 0.7, muet: false, musique: null }, set: (p: PrefSon) => write('edc:son', p) };
 
