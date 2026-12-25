@@ -10,9 +10,9 @@ Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 
 ## Jouer
 
-1. Ouvrir le site, **Créer une salle**, choisir un pseudo et un avatar.
+1. Ouvrir le site, **Créer une salle**, choisir le nombre de manches (4, 8, 12 ou 16), puis un pseudo et un avatar.
 2. **Inviter** (lien, code à 5 caractères ou QR code).
-3. Régler la partie : 8, 15 ou 25 manches, catégories, « même pièce / en appel / sans se parler », cartes bonus, événements, défis maison.
+3. Régler la partie : 4, 8, 12 ou 16 manches, catégories, « même pièce / en appel / sans se parler », cartes bonus, événements, défis maison.
 4. **Lancer la partie**.
 
 ### Les gains

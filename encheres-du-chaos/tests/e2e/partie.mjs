@@ -10,6 +10,7 @@ let pw;
 try { pw = await import('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
 const { chromium, devices } = pw.default ?? pw;
 
+const MANCHES = Number(process.env.MANCHES ?? 8);
 const N = Number(process.env.JOUEURS ?? 4), SHOTS = process.env.SHOTS, TV = process.env.TV !== '0';
 let base = process.env.BASE, serveur;
 if (!base) {
@@ -36,6 +37,8 @@ for (let i = 0; i < N; i++) {
     await page.goto(base);
     if (SHOTS) { await page.waitForTimeout(1300); await page.screenshot({ path: `${SHOTS}/00-accueil.png` }); }
     await page.getByRole('button', { name: 'Créer une salle' }).click();
+    if (SHOTS) { await page.waitForTimeout(600); await page.screenshot({ path: `${SHOTS}/00-manches.png` }); }
+    await page.getByRole('button', { name: `${MANCHES} manches` }).click();
     await page.waitForURL(/\/s\//); code = page.url().split('/').pop();
   } else await page.goto(`${base}/s/${code}`);
   page.on('requestfailed', (r) => console.log('REQUÊTE', noms[i], r.url(), r.failure()?.errorText));
@@ -122,7 +125,7 @@ for (;;) {
   await new Promise((r) => setTimeout(r, 90));
 }
 await hote.waitForTimeout(4000);
-ok(manches === 8, `8 manches jouées (${manches})`);
+ok(manches === MANCHES, `${MANCHES} manches jouées (${manches})`);
 for (const x of ['reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
 const podiums = await Promise.all(joueurs.map((j) => j.page.locator('.podium h1').textContent({ timeout: 5000 }).catch(() => 'absent')));
 ok(new Set(podiums).size === 1, `même podium sur tous les téléphones : « ${podiums[0]} »`);

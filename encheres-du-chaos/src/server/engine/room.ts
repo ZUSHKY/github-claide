@@ -3,8 +3,8 @@
  * Le moteur ne connaît ni le réseau ni l'horloge : l'hébergeur (Node ou Cloudflare) les lui fournit via `Io`.
  */
 import {
-  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, sideStake,
-  type AvatarId, type CategoryId, type Difficulty, type EventId, type FormatId, type PowerId,
+  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, sideStake, isFormat,
+  type AvatarId, type CategoryId, type Difficulty, type EventId, type PowerId,
 } from '../../shared/config.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
@@ -31,10 +31,10 @@ export interface Conn { id: string; role: Role; token: string; playerId: string 
 const LIVE_EVERY_MS = 250;
 const NEEDS_HOST = new Set(['settings', 'customAdd', 'customDel', 'start', 'kick', 'host', 'pause', 'skip', 'end', 'again']);
 
-export function newRoom(code: string, now: number): RoomState {
+export function newRoom(code: string, now: number, format?: unknown): RoomState {
   return {
     v: 1, code, createdAt: now, updatedAt: now, hostId: null, hostLostAt: null, players: [], banned: [],
-    settings: { format: 'rapide', categories: [...CATEGORY_IDS], voice: 'ensemble', powers: true, events: true },
+    settings: { format: isFormat(format) ? format : 'rapide', categories: [...CATEGORY_IDS], voice: 'ensemble', powers: true, events: true },
     customs: [], customAuthor: null, seen: [],
     phase: 'lobby', phaseStartedAt: now, phaseEndsAt: null, frozenAt: null, game: null, gamesPlayed: 0,
   };
@@ -323,7 +323,7 @@ export class Room {
     const { s } = this;
     if (s.phase !== 'lobby') return 'La configuration se change dans le salon.';
     const o = s.settings, x = patch ?? {};
-    if (x.format && Object.hasOwn(FORMATS, x.format)) o.format = x.format as FormatId;
+    if (isFormat(x.format)) o.format = x.format;
     if (x.voice && ['ensemble', 'appel', 'muet'].includes(x.voice)) o.voice = x.voice;
     if (typeof x.powers === 'boolean') o.powers = x.powers;
     if (typeof x.events === 'boolean') o.events = x.events;

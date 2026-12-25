@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AVATARS, AVATAR_LABELS, RULES, type AvatarId } from '../../shared/config.ts';
+import { AVATARS, AVATAR_LABELS, FORMATS, RULES, type FormatId, type AvatarId } from '../../shared/config.ts';
 import { CODE_LENGTH, isCode, normalizeCode } from '../../shared/text.ts';
 import type { Role } from '../../shared/protocol.ts';
 import logo from '../assets/logo.webp';
@@ -9,6 +9,7 @@ import { Icone } from '../art/Icone.tsx';
 import { Marteau, Marto, Pepette, Piece } from '../art/Marto.tsx';
 import { appel } from '../appel.ts';
 import { aller } from '../route.ts';
+import { son } from '../sound.ts';
 import { place, profil } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
 
@@ -20,12 +21,13 @@ export function Accueil() {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [regles, setRegles] = useState(false);
+  const [choix, setChoix] = useState(false);
   const last = place.last();
 
-  async function creer() {
+  async function creer(format: FormatId) {
     setBusy(true);
     try {
-      const r = await appel('/api/rooms', { method: 'POST' });
+      const r = await appel(`/api/rooms?format=${format}`, { method: 'POST' });
       const j = (await r.json()) as { code?: string; error?: string };
       if (!j.code) throw new Error(j.error);
       aller(`/s/${j.code}`);
@@ -40,7 +42,7 @@ export function Accueil() {
       <div className="accueil-scene" aria-hidden="true"><Marto pose="salut" /><Pepette /></div>
       <section className="accueil-actions">
         {last && <Btn ton="orange" className="grand" onClick={() => aller(`/s/${last}`)}>Reprendre la partie {last}</Btn>}
-        <Btn className="grand" disabled={busy} onClick={creer}>{busy ? 'Ouverture…' : 'Créer une salle'}</Btn>
+        <Btn className="grand" onClick={() => setChoix(true)}>Créer une salle</Btn>
         <form className="rejoindre" onSubmit={(e) => { e.preventDefault(); if (isCode(code)) aller(`/s/${code}`); else toast(`Le code comporte ${CODE_LENGTH} caractères.`); }}>
           <input value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} placeholder="CODE" aria-label="Code de la salle" autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" />
           <Btn ton="violet" type="submit">Rejoindre</Btn>
@@ -50,8 +52,23 @@ export function Accueil() {
           <ReglageSon />
         </div>
       </section>
+      {choix && <Modale titre={busy ? 'On ouvre la salle…' : 'Combien de manches ?'} onClose={() => setChoix(false)}>
+        <ChoixFormat disabled={busy} onPick={(f) => void creer(f)} />
+        <p className="note">Durée estimée, le temps de rire et de discuter. L’hôte peut encore changer dans le salon.</p>
+      </Modale>}
       {regles && <Regles onClose={() => setRegles(false)} />}
     </main>
+  );
+}
+
+/** Les quatre durées de partie, à la création de la salle comme dans les réglages. */
+export function ChoixFormat({ value, disabled, onPick }: { value?: FormatId; disabled?: boolean; onPick: (f: FormatId) => void }) {
+  return (
+    <div className="choix formats">{(Object.keys(FORMATS) as FormatId[]).map((f) => (
+      <button type="button" key={f} disabled={disabled} aria-pressed={value === f} aria-label={`${FORMATS[f].rounds} manches, ${FORMATS[f].about}`} onClick={() => { son.play('clic'); onPick(f); }}>
+        <strong>{FORMATS[f].rounds}</strong><span>manches</span><small>{FORMATS[f].about}</small>
+      </button>
+    ))}</div>
   );
 }
 

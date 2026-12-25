@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { newRoom } from '../../src/server/engine/room.ts';
 import { ORAL, Table } from './table.ts';
-import { RULES } from '../../src/shared/config.ts';
+import { FORMATS, RULES } from '../../src/shared/config.ts';
 
 describe('salon', () => {
   it('donne une place par appareil et des pseudos uniques', () => {
@@ -9,6 +10,11 @@ describe('salon', () => {
     expect(t.closed.has('Léa')).toBe(true);
     t.room.connect('c', { t: 'hello', role: 'player', token: 'x'.repeat(20), name: 'léa' });
     expect(t.s.players[1]!.name).toBe('léa 2');
+  });
+  it('crée la salle avec le nombre de manches choisi', () => {
+    expect(newRoom('AAAAA', 0, 'eclair').settings.format).toBe('eclair');
+    expect(newRoom('AAAAA', 0, 'toString').settings.format).toBe('rapide');
+    expect(Object.values(FORMATS).map((f) => f.rounds)).toEqual([4, 8, 12, 16]);
   });
   it('refuse le 17e joueur', () => {
     const t = new Table();

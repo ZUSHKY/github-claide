@@ -86,7 +86,7 @@ const server = createServer((req, res) => {
     created.set(ip, [...recent, Date.now()]);
     let code = makeCode(cryptoRng);
     while (rooms.has(code)) code = makeCode(cryptoRng);
-    save(code, open(newRoom(code, Date.now())));
+    save(code, open(newRoom(code, Date.now(), url.searchParams.get('format'))));
     return json(res, 201, { code });
   }
   const api = url.pathname.match(/^\/api\/rooms\/([^/]+)$/);

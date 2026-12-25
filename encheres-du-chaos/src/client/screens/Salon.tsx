@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { CATEGORIES, CATEGORY_IDS, FORMATS, DIFFICULTY, RULES, type CategoryId, type Difficulty, type FormatId } from '../../shared/config.ts';
+import { CATEGORIES, CATEGORY_IDS, FORMATS, DIFFICULTY, RULES, type CategoryId, type Difficulty } from '../../shared/config.ts';
 import type { RoomView, VoiceMode } from '../../shared/protocol.ts';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone, type IconeId } from '../art/Icone.tsx';
@@ -9,7 +9,7 @@ import { net } from '../net.ts';
 import { aller } from '../route.ts';
 import { maison, place, profil } from '../store.ts';
 import { Btn, Modale, ReglageSon, Titre, toast } from '../ui/commun.tsx';
-import { Regles, GrilleAvatars } from './Accueil.tsx';
+import { ChoixFormat, Regles, GrilleAvatars } from './Accueil.tsx';
 
 export const lienSalle = (code: string) => `${location.origin}/s/${code}`;
 export function Qr({ code, className = '' }: { code: string; className?: string }) {
@@ -76,7 +76,7 @@ export function Salon({ room }: { room: RoomView }) {
 
       <section className="resume">
         <button type="button" onClick={() => hote && setVue('reglages')} disabled={!hote}>
-          <span><b>{FORMATS[s.format].label}</b>{FORMATS[s.format].rounds} manches</span>
+          <span><b>{FORMATS[s.format].rounds} manches</b>{FORMATS[s.format].about}</span>
           <span><b>{s.categories.length === CATEGORY_IDS.length ? 'Toutes' : s.categories.length}</b>catégories</span>
           <span><b>{VOIX.find((v) => v.id === s.voice)!.label}</b>{s.voice === 'appel' ? 'prévoir un appel' : s.voice === 'muet' ? 'sans oral' : 'tous les défis'}</span>
         </button>
@@ -131,8 +131,8 @@ function Reglages({ room, onClose }: { room: RoomView; onClose: () => void }) {
   return (
     <Modale titre="Régler la partie" onClose={onClose}>
       <div className="reglages">
-        <h4>Durée</h4>
-        <div className="choix trois">{(Object.keys(FORMATS) as FormatId[]).map((f) => <button type="button" key={f} aria-pressed={s.format === f} onClick={() => patch({ format: f })}><b>{FORMATS[f].label}</b><span>{FORMATS[f].rounds} manches</span><small>{FORMATS[f].about}</small></button>)}</div>
+        <h4>Nombre de manches</h4>
+        <ChoixFormat value={s.format} onPick={(f) => patch({ format: f })} />
         <h4>Vous jouez…</h4>
         <div className="choix trois">{VOIX.map((v) => <button type="button" key={v.id} aria-pressed={s.voice === v.id} onClick={() => patch({ voice: v.id })}><Icone id={v.icone} /><b>{v.label}</b></button>)}</div>
         <p className="note">{VOIX.find((v) => v.id === s.voice)!.texte}</p>

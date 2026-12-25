@@ -67,11 +67,14 @@ export const PHASE_MS = {
   ranks: 6_000,
 } as const;
 
+/** Durée annoncée : environ 2 min 30 par manche, le temps de rire et de discuter. */
 export const FORMATS = {
+  eclair: { label: 'Éclair', rounds: 4, about: '≈ 10 min' },
   rapide: { label: 'Rapide', rounds: 8, about: '≈ 20 min' },
-  classique: { label: 'Classique', rounds: 15, about: '≈ 40 min' },
-  longue: { label: 'Longue', rounds: 25, about: '≈ 1 h 10' },
+  classique: { label: 'Classique', rounds: 12, about: '≈ 30 min' },
+  longue: { label: 'Longue', rounds: 16, about: '≈ 40 min' },
 } as const;
+export const isFormat = (x: unknown): x is keyof typeof FORMATS => typeof x === 'string' && Object.hasOwn(FORMATS, x);
 export type FormatId = keyof typeof FORMATS;
 
 export type Difficulty = 1 | 2 | 3;

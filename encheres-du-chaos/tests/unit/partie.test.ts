@@ -63,7 +63,7 @@ function move(x: { data: any }, r: () => number): GameInput {
 
 it('va jusqu’au podium dans tous les formats, de 2 à 16 joueurs', () => {
   const events = new Set<string>(), kinds = new Set<string>(), outcomes = new Set<string>();
-  for (const [seed, n, f] of [[1, 2, 'rapide'], [2, 3, 'classique'], [3, 5, 'longue'], [4, 8, 'longue'], [5, 16, 'longue'], [6, 4, 'rapide'], [7, 6, 'longue'], [8, 10, 'longue']] as const) {
+  for (const [seed, n, f] of [[9, 3, 'eclair'], [1, 2, 'rapide'], [2, 3, 'classique'], [3, 5, 'longue'], [4, 8, 'longue'], [5, 16, 'longue'], [6, 4, 'rapide'], [7, 6, 'longue'], [8, 10, 'longue'], [10, 7, 'longue'], [11, 5, 'longue']] as const) {
     for (const rough of [false, true]) {
       const { seen } = play(seed * 10 + Number(rough), n, f, rough);
       seen.events.forEach((e) => events.add(e)); seen.kinds.forEach((e) => kinds.add(e)); seen.outcomes.forEach((e) => outcomes.add(e));

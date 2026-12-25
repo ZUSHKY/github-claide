@@ -73,9 +73,9 @@ export class Salle extends DurableObject<Env> {
     this.fire();
   }
 
-  async create(code: string): Promise<boolean> {
+  async create(code: string, format: string | null): Promise<boolean> {
     if (this.room) return false;
-    this.open(newRoom(code, Date.now()));
+    this.open(newRoom(code, Date.now(), format));
     await this.ctx.storage.put('state', this.room!.s);
     this.arm();
     return true;
@@ -132,7 +132,7 @@ export default {
     if (url.pathname === '/api/rooms' && req.method === 'POST') {
       for (let i = 0; i < 6; i++) {
         const code = makeCode(cryptoRng);
-        if (await salle(code).create(code)) return json(201, { code });
+        if (await salle(code).create(code, url.searchParams.get('format'))) return json(201, { code });
       }
       return json(503, { error: 'Impossible de créer une salle, réessaie.' });
     }
