@@ -10,6 +10,7 @@ import { Partie } from './screens/Partie.tsx';
 import { Qr, Salon } from './screens/Salon.tsx';
 import { Avatar } from './art/Avatar.tsx';
 import { appel } from './appel.ts';
+import { verifierVersion } from './maj.ts';
 import { Blason } from './ui/camps.tsx';
 import { newToken, place } from './store.ts';
 import { son } from './sound.ts';
@@ -23,6 +24,16 @@ export function App() {
   useEffect(() => { net.onError.add(refus); return () => { net.onError.delete(refus); }; }, []);
   useEffect(() => { document.documentElement.classList.toggle('mode-tv', ecran); }, [ecran]);
   useEffect(() => { if (!m) { net.close(); son.track('salon'); } }, [m === null]);
+  const { room } = useNet();
+  const calme = !room || room.phase === 'lobby';
+  useEffect(() => {
+    if (!calme) return;
+    const f = () => void verifierVersion();
+    f();
+    const t = setInterval(f, 45_000);
+    document.addEventListener('visibilitychange', f);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); };
+  }, [calme]);
   return (
     <>
       <div className="fond" aria-hidden="true"><i /><u /></div>

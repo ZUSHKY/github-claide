@@ -67,7 +67,9 @@ npx wrangler login     # ou : export CLOUDFLARE_API_TOKEN=…  (modèle « Edit 
 npm run deploy
 ```
 
-Depuis une session Claude Code (la clé y est ajoutée par le réseau), utiliser `npm run deploy:inline` : l'envoi habituel des fichiers y est refusé, ce script les embarque dans le Worker et range les sons dans un espace KV gratuit. Republier pendant une partie ne l'interrompt pas.
+Depuis une session Claude Code (la clé y est ajoutée par le réseau), utiliser `npm run deploy:inline` : l'envoi habituel des fichiers y est refusé, ce script les embarque dans le Worker et range les sons dans un espace KV gratuit. Republier pendant une partie ne l'interrompt pas, sauf si `v` change dans `state.ts` : éviter alors les heures de jeu.
+
+Les pages déjà ouvertes se mettent à jour seules : au salon dès qu'une nouvelle version est en ligne, et même en pleine partie si `PROTOCOLE` (`src/shared/protocol.ts`) a changé. L'augmenter à chaque changement de message ou de règle.
 
 ### Serveur Node (Render, Fly.io, Railway, VPS…)
 

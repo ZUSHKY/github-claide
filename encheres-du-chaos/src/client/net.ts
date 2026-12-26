@@ -2,6 +2,8 @@
 import { useSyncExternalStore } from 'react';
 import type { AvatarId } from '../shared/config.ts';
 import type { C2S, Fx, Role, RoomView, S2C, SessionView, StrokeMsg } from '../shared/protocol.ts';
+import { PROTOCOLE } from '../shared/protocol.ts';
+import { majForcee } from './maj.ts';
 import { place } from './store.ts';
 
 type Status = 'idle' | 'connecting' | 'online' | 'lost';
@@ -100,6 +102,8 @@ class Net {
   private receive(m: S2C) {
     switch (m.t) {
       case 'welcome': this.tries = 0; this.set({ epoch: this.snap.epoch + 1 }); if (this.hello) place.set(this.code, { token: this.hello.token, role: m.role, at: Date.now() });
+        // Après l'enregistrement de la place : on la retrouve en revenant.
+        if (m.protocole !== PROTOCOLE) { majForcee(m.protocole); break; }
         if (this.selfie) { this.send({ t: 'photo', d: this.selfie }); this.selfie = null; }
         break;
       case 'photo': if (m.d) this.photos.set(m.id, m.d); else this.photos.delete(m.id); this.set({}); break;

@@ -55,19 +55,20 @@ export function Marto({ pose = 'salut', className = '' }: { pose?: Pose; classNa
   );
 }
 
-/** Pépette, la pièce : elle danse quand on gagne, elle pleure quand on perd. */
+const ETOILE = 'M80 12Q86 12 89 19L103 52L139 56Q149 58 142 66L115 91L123 126Q124 136 115 131L80 112L45 131Q36 136 37 126L45 91L18 66Q11 58 21 56L57 52L71 19Q74 12 80 12Z';
+/** Stella, l'étoile des points : elle danse quand on gagne, elle pleure quand on perd. */
 export function Pepette({ triste = false, className = '' }: { triste?: boolean; className?: string }) {
+  const bras = triste ? 'M32 78Q12 94 16 120M128 78Q148 94 144 120' : 'M30 62Q8 54 10 28M130 62Q152 54 150 28';
   return (
     <Svg v="0 0 160 170" className={`pepette ${triste ? 'triste' : ''} ${className}`}>
-      <Trait d={triste ? 'M26 88Q8 104 14 128M134 88Q152 104 146 128' : 'M26 82Q4 70 8 42M134 82Q156 70 152 42'} w={13} /><Trait d={triste ? 'M26 88Q8 104 14 128M134 88Q152 104 146 128' : 'M26 82Q4 70 8 42M134 82Q156 70 152 42'} w={6} c={C.orF} />
-      <Gant x={triste ? 14 : 8} y={triste ? 134 : 32} a={triste ? 185 : -8} s={0.62} poing={triste} /><Gant x={triste ? 146 : 152} y={triste ? 134 : 32} a={triste ? 175 : 8} s={0.62} poing={triste} />
-      <Trait d="M64 136v22h-12M96 136v22h12" w={11} /><Trait d="M64 136v20M96 136v20" w={5} c={C.orF} />
-      <Forme d={rond(84, 82, 60)} fill={C.orF} shade={C.orangeF} w={5} />
-      <Forme d={rond(76, 80, 60)} fill={C.or} shade={C.orF} light={C.orC} w={5} dx={-5} dy={-5} />
-      <circle cx="76" cy="80" r="45" fill="none" stroke={C.orF} strokeWidth="4" /><path d="M36 66q8-26 32-32" fill="none" stroke={C.creme} strokeWidth="6" strokeLinecap="round" />
+      <Trait d={bras} w={13} /><Trait d={bras} w={6} c={C.orF} />
+      <Gant x={triste ? 16 : 10} y={triste ? 126 : 18} a={triste ? 185 : -8} s={0.62} poing={triste} /><Gant x={triste ? 144 : 150} y={triste ? 126 : 18} a={triste ? 175 : 8} s={0.62} poing={triste} />
+      <Trait d="M64 122v34h-12M96 122v34h12" w={11} /><Trait d="M64 122v32M96 122v32" w={5} c={C.orF} />
+      <Forme d={ETOILE} fill={C.or} shade={C.orF} light={C.orC} w={5} dx={-7} dy={-7} />
+      <path d="M40 66L62 63L70 42" fill="none" stroke={C.creme} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
       {triste
-        ? <><Trait d="M50 58l14-6M102 58l-14-6" w={5} /><Oeil x={60} y={74} r={10} dy={4} dx={0} /><Oeil x={92} y={74} r={10} dy={4} dx={0} /><Trait d="M62 106q14-13 28 0" w={5} /><path className="larme" d="M50 86q-7 11 0 16q7-5 0-16Z" fill={C.creme} stroke={C.encre} strokeWidth="2.6" /></>
-        : <><Oeil x={60} y={70} r={11} /><Oeil x={92} y={70} r={11} /><Sourire x={76} y={90} w={40} h={23} /></>}
+        ? <><Trait d="M56 62l12-5M104 62l-12-5" w={5} /><Oeil x={65} y={76} r={9} dy={4} dx={0} /><Oeil x={95} y={76} r={9} dy={4} dx={0} /><Trait d="M68 102q12-11 24 0" w={5} /><path className="larme" d="M56 88q-6 10 0 14q6-4 0-14Z" fill={C.creme} stroke={C.encre} strokeWidth="2.6" /></>
+        : <><Oeil x={65} y={74} r={10} /><Oeil x={95} y={74} r={10} /><Sourire x={80} y={91} w={32} h={18} /></>}
     </Svg>
   );
 }
@@ -103,14 +104,4 @@ export function Eclat({ className = '' }: { className?: string }) {
     return `${(Math.cos(a) * k).toFixed(1)} ${(Math.sin(a) * k).toFixed(1)}`;
   }).join('L');
   return <Svg v="-110 -110 220 220" className={className}><path d={`M${pointes(12, 104, 58)}Z`} fill={C.orange} stroke={C.encre} strokeWidth="5" strokeLinejoin="round" /><path d={`M${pointes(12, 78, 44)}Z`} fill={C.or} /><path d={`M${pointes(12, 52, 28)}Z`} fill={C.creme} /></Svg>;
-}
-/** Pièce couronnée. */
-export function Piece({ className = '' }: { className?: string }) {
-  return (
-    <Svg v="0 0 44 44" className={`piece ${className}`}>
-      <circle cx="23.5" cy="23.5" r="18" fill={C.orF} stroke={C.encre} strokeWidth="4" /><circle cx="20.5" cy="20.5" r="17.5" fill={C.or} stroke={C.encre} strokeWidth="3.4" />
-      <circle cx="20.5" cy="20.5" r="12.5" fill="none" stroke={C.orF} strokeWidth="2.4" /><path d="M13.5 25.5L12 15.5L17 19.5L20.5 13L24 19.5L29 15.5L27.5 25.5Q20.5 27.5 13.5 25.5Z" fill={C.orF} />
-      <path d="M8 16q3-7 9-9.500" fill="none" stroke={C.creme} strokeWidth="2.600" strokeLinecap="round" />
-    </Svg>
-  );
 }

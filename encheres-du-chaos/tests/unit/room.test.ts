@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newRoom } from '../../src/server/engine/room.ts';
 import { ORAL, Table } from './table.ts';
 import { FORMATS, RULES } from '../../src/shared/config.ts';
+import { PROTOCOLE } from '../../src/shared/protocol.ts';
 import { AUDACE, exigence, pointsAt } from '../../src/shared/audace.ts';
 import { CHALLENGES } from '../../src/shared/challenges/index.ts';
 import { createSession } from '../../src/server/engine/games.ts';
@@ -19,6 +20,10 @@ describe('salon', () => {
     expect(newRoom('AAAAA', 0, 'eclair').settings.format).toBe('eclair');
     expect(newRoom('AAAAA', 0, 'toString').settings.format).toBe('rapide');
     expect(Object.values(FORMATS).map((f) => f.rounds)).toEqual([4, 8, 12, 16]);
+  });
+  it('annonce la version du dialogue, pour que les pages dépassées se rechargent', () => {
+    const t = new Table().join('A');
+    expect(t.inbox.get('A')!.find((m) => m.t === 'welcome')).toMatchObject({ protocole: PROTOCOLE });
   });
   it('refuse le 17e joueur', () => {
     const t = new Table();

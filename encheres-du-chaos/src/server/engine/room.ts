@@ -9,6 +9,7 @@ import {
 import { AUDACE, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
+import { PROTOCOLE } from '../../shared/protocol.ts';
 import type {
   C2S, ChallengeView, Fx, GameView, LiveView, Outcome, Payout, Phase, ResultView, Role, RoomView, S2C, Settings, StrokeMsg,
 } from '../../shared/protocol.ts';
@@ -87,7 +88,7 @@ export class Room {
       this.replaceOlder(token, role);
       const conn: Conn = { id: connId, role, token, playerId: null };
       this.conns.set(connId, conn);
-      this.io.send(connId, { t: 'welcome', id: connId, role });
+      this.io.send(connId, { t: 'welcome', id: connId, role, protocole: PROTOCOLE });
       this.sendPhotos(connId); this.sendStrokes(connId);
       this.push(false);
       return conn;
@@ -125,7 +126,7 @@ export class Room {
     if (!this.s.hostId || !this.player(this.s.hostId)) this.s.hostId = p.id;
     if (this.s.hostId === p.id) this.s.hostLostAt = null;
     else this.checkHost(now);
-    this.io.send(connId, { t: 'welcome', id: p.id, role: 'player' });
+    this.io.send(connId, { t: 'welcome', id: p.id, role: 'player', protocole: PROTOCOLE });
     this.sendPhotos(connId); this.sendStrokes(connId);
     this.push();
     return conn;

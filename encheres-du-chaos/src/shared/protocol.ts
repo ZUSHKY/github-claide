@@ -195,7 +195,7 @@ export type C2S =
   | { t: 'photo'; d: string | null } | { t: 'photoDel'; id: string };
 
 export type S2C =
-  | { t: 'welcome'; id: string; role: Role }
+  | { t: 'welcome'; id: string; role: Role; protocole: number }
   | { t: 'state'; s: RoomView }
   | { t: 'session'; s: SessionView }
   | { t: 'sync'; c: number; now: number }
@@ -204,6 +204,12 @@ export type S2C =
   | { t: 'photo'; id: string; d: string | null }
   | { t: 'error'; msg: string }
   | { t: 'bye'; reason: 'kicked' | 'replaced' | 'full' | 'gone' | 'left' };
+
+/**
+ * À augmenter dès qu'un message change de forme ou qu'une règle change de sens.
+ * Une page restée ouverte avec un autre numéro se recharge aussitôt, même en pleine partie, et retrouve sa place.
+ */
+export const PROTOCOLE = 3;
 
 export const MAX_MESSAGE_BYTES = 8_192;
 /** Seul un selfie peut dépasser la taille ordinaire. */

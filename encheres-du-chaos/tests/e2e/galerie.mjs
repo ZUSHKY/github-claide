@@ -18,6 +18,7 @@ const srv = createServer((q, r) => { const u = q.url.split('?')[0]; let f = join
 const base = `http://localhost:${srv.address().port}`;
 const b = await chromium.launch();
 const ecrans = [['a', 0, { width: 390, height: 664 }], ['b', 1, { width: 360, height: 740 }], ['p', 0, { width: 320, height: 568 }], ['tv', 2, { width: 1280, height: 720 }]];
+const PROTOCOLE = Number(/PROTOCOLE = (\d+)/.exec(readFileSync('src/shared/protocol.ts', 'utf8'))[1]);
 const soucis = [];
 await Promise.all(ecrans.map(async ([suffixe, i, viewport]) => {
   const ctx = await b.newContext({ viewport, hasTouch: suffixe !== 'tv', isMobile: suffixe !== 'tv' });
@@ -25,10 +26,10 @@ await Promise.all(ecrans.map(async ([suffixe, i, viewport]) => {
   const p = await ctx.newPage();
   p.on('pageerror', (e) => soucis.push(`${suffixe} ${e.message}`));
   for (const e of etats) {
-    const vue = e.vues[i];
+    const vue = { ...e.vues[i], protocole: PROTOCOLE };
     await p.goto(`${base}/${suffixe === 'tv' ? 'tv' : 's'}/TEST2`);
     await p.waitForFunction(() => window.__ws?.onmessage);
-    await p.evaluate((s) => { const w = window.__ws; w.onopen(); const dit = (m) => w.onmessage({ data: JSON.stringify(m) }); dit({ t: 'welcome', id: s.you.id, role: s.you.role }); for (const [k, j] of s.players.entries()) if (j.photo) { const cv = document.createElement('canvas'); cv.width = cv.height = 176; const c = cv.getContext('2d'); c.fillStyle = ['#c9a27e', '#7a5236', '#e0b796', '#a57450'][k % 4]; c.fillRect(0, 0, 176, 176); c.fillStyle = '#26324a'; c.fillRect(0, 130, 176, 46); c.fillStyle = ['#f0c9a4', '#a4734c', '#f7d9c0', '#c98f62'][k % 4]; c.beginPath(); c.ellipse(88, 84, 46, 58, 0, 0, 7); c.fill(); c.fillStyle = '#2b1a10'; c.fillRect(66, 74, 10, 8); c.fillRect(100, 74, 10, 8); c.fillRect(72, 112, 32, 5); c.beginPath(); c.ellipse(88, 40, 50, 26, 0, 0, 7); c.fill(); dit({ t: 'photo', id: j.id, d: cv.toDataURL('image/jpeg', .8) }); }
+    await p.evaluate((s) => { const w = window.__ws; w.onopen(); const dit = (m) => w.onmessage({ data: JSON.stringify(m) }); dit({ t: 'welcome', id: s.you.id, role: s.you.role, protocole: s.protocole }); for (const [k, j] of s.players.entries()) if (j.photo) { const cv = document.createElement('canvas'); cv.width = cv.height = 176; const c = cv.getContext('2d'); c.fillStyle = ['#c9a27e', '#7a5236', '#e0b796', '#a57450'][k % 4]; c.fillRect(0, 0, 176, 176); c.fillStyle = '#26324a'; c.fillRect(0, 130, 176, 46); c.fillStyle = ['#f0c9a4', '#a4734c', '#f7d9c0', '#c98f62'][k % 4]; c.beginPath(); c.ellipse(88, 84, 46, 58, 0, 0, 7); c.fill(); c.fillStyle = '#2b1a10'; c.fillRect(66, 74, 10, 8); c.fillRect(100, 74, 10, 8); c.fillRect(72, 112, 32, 5); c.beginPath(); c.ellipse(88, 40, 50, 26, 0, 0, 7); c.fill(); dit({ t: 'photo', id: j.id, d: cv.toDataURL('image/jpeg', .8) }); }
       dit({ t: 'state', s }); if (s.game?.challenge?.kind?.startsWith('draw')) dit({ t: 'strokes', all: Array.from({ length: 3 }, (_, k) => ({ c: k, w: 1, n: true, p: Array.from({ length: 60 }, (_, j) => Math.round(500 + (120 + k * 90) * (j % 2 ? Math.sin(j / 9) : Math.cos(j / 9)))) })) }); }, vue);
     await p.waitForTimeout(350);
     // Saute à la fin des animations d'entrée au lieu de les attendre.

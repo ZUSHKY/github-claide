@@ -34,7 +34,7 @@ function espaceSons() {
   return id;
 }
 const kv = essai ? '0'.repeat(32) : espaceSons();
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 // Les .woff ne servent qu'à des navigateurs qui ne savent pas lancer le jeu de toute façon.
 const files = readdirSync(CLIENT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && types[extname(f.name)]).map((f) => join(f.parentPath, f.name).slice(CLIENT.length).replaceAll('\\', '/'));
 files.forEach((f, i) => copyFileSync(join(CLIENT, f), join(OUT, `f${i}.bin`)));
