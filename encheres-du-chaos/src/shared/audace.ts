@@ -18,6 +18,8 @@ export const AUDACE = {
   temps: 0.0625,
   /** Un échec coûte la moitié des points visés, sans descendre sous zéro. */
   echec: 0.5,
+  /** Même sans une étoile, on peut toujours viser autant qu'au départ : personne n'est jamais hors jeu. */
+  viseMin: 500,
 } as const;
 
 /** Dernière manche tranquille : ensuite, tout se corse. */
@@ -35,6 +37,9 @@ export function departAt(round: number, total: number): number {
 const a5 = (n: number) => Math.round(n / 5) * 5;
 export const pointsAt = (base: number, cran: number): number => a5(base * (1 + AUDACE.points * Math.max(0, cran)));
 export const lossOf = (points: number): number => a5(points * AUDACE.echec);
+
+/** On ne risque jamais plus que ses étoiles : comme un échec coûte la moitié, on vise au plus le double de son score. */
+export const viseMax = (balance: number): number => Math.max(AUDACE.viseMin, balance / AUDACE.echec);
 
 export interface Exigence { seconds: number; goal?: number; texte: string }
 

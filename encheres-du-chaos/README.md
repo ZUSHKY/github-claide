@@ -22,6 +22,7 @@ Pas d'argent dans le jeu : seulement des points. Tout le monde part avec 500 poi
 - À chaque manche, chacun a **3 mises**, jamais plus, y compris à l'aveugle (où une mise permet de changer d'avis). Une mise monte de 1, 2 ou 3 crans (8 au maximum). Elles reviennent à la manche suivante.
 - **Un cran = +25 % de points et un défi plus dur** : moins de temps (jusqu'à moitié moins), plus de taps, plus de cibles, une plus longue séquence…
 - Le plus audacieux à la fin du chrono relève le défi. **Réussi** : il marque les points. **Raté** : il en perd la moitié, sans jamais descendre sous zéro.
+- **On ne risque jamais plus que ses étoiles** : on peut viser au plus le double de son score (`viseMax`). Deux garde-fous pour que personne ne soit hors jeu : 500 points sont toujours permis, et le cran de départ est ouvert à tous.
 - Les autres ne gagnent et ne perdent rien.
 - **À la moitié de la partie, ça se corse** : plus aucun défi facile, de plus en plus de défis « Chaos », et les enchères démarrent au cran 1, puis 2, puis 3 (`departAt` dans `src/shared/audace.ts`, `poids` dans `src/server/engine/deck.ts`).
 

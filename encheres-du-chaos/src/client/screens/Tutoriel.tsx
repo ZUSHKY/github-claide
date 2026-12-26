@@ -49,7 +49,7 @@ function etapes(s: Settings | null): Etape[] {
     { id: 'enchere', titre: 'Qui ose ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
       texte: <>Un défi apparaît. « Je le fais en 40 secondes ! » « Moi en 35 ! » Le <b>plus audacieux</b> au bout de 20 secondes doit le relever.</> },
     { id: 'gains', titre: 'Plus dur, plus de points', image: <Exemple />,
-      texte: <>Tu promets un <b>exploit</b>, pas tes étoiles. Tu ne perds jamais plus que ce que tu as.</> },
+      texte: <>Tu promets un <b>exploit</b>, pas tes étoiles. Mais tu ne peux pas risquer plus que ce que tu as.</> },
     { id: 'essais', titre: `${AUDACE.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
       texte: <>Chaque joueur a <b>3 mises</b>, de 1, 2 ou 3 crans chacune. Elles <b>reviennent à chaque manche</b> : tout le monde peut toujours jouer.</> },
     { id: 'defi', titre: 'Réussis ton défi', image: <div className="tuto-icones"><Icone id="culture" /><Icone id="dessin" /><Icone id="humour" /><Icone id="rapidite" /></div>,

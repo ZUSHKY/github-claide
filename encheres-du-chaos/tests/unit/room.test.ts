@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newRoom } from '../../src/server/engine/room.ts';
 import { ORAL, Table } from './table.ts';
 import { FORMATS, RULES } from '../../src/shared/config.ts';
+import { coins } from '../../src/shared/text.ts';
 import { PROTOCOLE } from '../../src/shared/protocol.ts';
 import { AUDACE, departAt, exigence, pointsAt } from '../../src/shared/audace.ts';
 import { CHALLENGES } from '../../src/shared/challenges/index.ts';
@@ -111,19 +112,41 @@ describe('surenchères d’audace', () => {
   it('jamais sous zéro, et zéro point n’empêche jamais de surenchérir', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
     t.p('B').balance = 0;
-    t.bid('A', 1).bid('B', 4).until('ready');
+    t.bid('A', 0).bid('B', 1).until('ready');
     expect(t.g.performerId).toBe(t.id('B'));
-    expect(t.view('B').game!.stakes).toEqual({ win: 800, lose: 0 });
+    expect(t.view('B').game!.stakes).toEqual({ win: 500, lose: 0 });
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: false }).say('C', { t: 'vote', ok: false }).until('result');
     expect(t.p('B').balance).toBe(0);
   });
-  it('avec 800 étoiles et 2 000 points à gagner, on ne peut jamais perdre plus que 800', () => {
-    const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 1000 });
-    t.p('B').balance = 800;
-    t.bid('A', 1).bid('B', 4).until('ready');
-    expect(t.view('B').game!.stakes).toEqual({ win: 2000, lose: 800 });
+  it('on ne risque jamais plus que ses étoiles : avec 800, on vise 1 600 au plus', () => {
+    const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 800 });
+    t.p('B').balance = 800; t.p('A').balance = 5000;
+    t.bid('A', 2).bid('B', 5);
+    expect(t.errors('B')).toEqual([`Pas assez d’étoiles : tu peux viser ${coins(1600)} points au maximum.`]);
+    t.bid('B', 4);
+    expect(t.g.auction!.leaderId).toBe(t.id('B'));
+    t.until('ready');
+    expect(t.view('B').game!.stakes).toEqual({ win: 1600, lose: 800 });
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: false }).say('C', { t: 'vote', ok: false }).until('result');
     expect(t.p('B').balance).toBe(0);
+  });
+  it('sans une étoile : 500 points restent permis, et le départ est toujours ouvert', () => {
+    const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 400 });
+    t.p('A').balance = 5000; t.p('B').balance = 0;
+    t.bid('A', 0).bid('B', 2).bid('B', 1);
+    expect([t.g.auction!.current, t.g.auction!.leaderId]).toEqual([1, t.id('B')]);
+    const u = new Table().auction(['A', 'B'], { ...ORAL, reward: 1600 });
+    u.p('B').balance = 0; u.bid('B', 0);
+    expect(u.g.auction!.leaderId).toBe(u.id('B'));
+  });
+  it('à l’aveugle, la limite tient aussi ; et l’enchère se ferme quand plus personne ne peut suivre', () => {
+    const t = new Table().auction(['A', 'B', 'C'], ORAL);
+    t.g.auction!.blind = true; t.bid('A', 8).bid('A', 6);
+    expect(t.view('A').game!.auction!.mine).toBe(6);
+    const u = new Table().auction(['A', 'B', 'C'], ORAL);
+    u.p('A').balance = 5000; u.p('B').balance = u.p('C').balance = 0;
+    u.bid('A', 1).wait(1200);
+    expect(u.s.phase).toBe('hammer');
   });
   it('trois mises par manche, rechargés à la suivante', () => {
     const t = new Table().auction(['A', 'B'], ORAL);
@@ -147,7 +170,7 @@ describe('surenchères d’audace', () => {
   });
   it('à l’aveugle aussi : trois mises, la dernière remplace les autres', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
-    t.g.auction!.blind = true;
+    t.riches(); t.g.auction!.blind = true;
     t.bid('A', 2).bid('A', 2).bid('A', 7).bid('A', 4).bid('A', 8);
     expect(t.errors('A')).toEqual(['C’est déjà ton choix secret.', 'Tu as utilisé tes 3 mises pour cette manche.']);
     expect(t.view('A').game!.auction!.mine).toBe(4);
@@ -200,13 +223,14 @@ describe('surenchères d’audace', () => {
   });
   it('s’arrête net au cran maximal', () => {
     const t = new Table().auction(['A', 'B'], ORAL);
-    t.bid('A', 2).bid('B', 5).bid('A', 8).wait(1200);
+    t.riches().bid('A', 2).bid('B', 5).bid('A', 8).wait(1200);
     expect(t.s.phase).toBe('hammer');
     expect(t.g.cran).toBe(8);
   });
   it('prolonge dans les 3 dernières secondes, sans dépasser 15 secondes au total', () => {
     const t = new Table(); const noms = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
     t.auction(noms, ORAL);
+    t.riches();
     const planned = t.s.phaseEndsAt!;
     t.bid('A', 0);
     expect(t.s.phaseEndsAt).toBe(planned);
@@ -231,7 +255,7 @@ describe('surenchères d’audace', () => {
   });
   it('à l’aveugle, le choix des autres n’arrive jamais sur mon téléphone', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
-    t.g.auction!.blind = true;
+    t.riches(); t.g.auction!.blind = true;
     t.bid('A', 5).bid('B', 7);
     const a = t.view('C').game!.auction!;
     expect([a.current, a.leaderId, a.history, a.mine]).toEqual([-1, null, [], null]);

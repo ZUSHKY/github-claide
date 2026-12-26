@@ -62,6 +62,8 @@ export class Table {
     this.g.reward = this.g.baseReward = this.g.challenge.reward;
     return this.until('auction');
   }
+  /** Assez d'étoiles pour que la limite de risque n'entre pas en jeu. */
+  riches() { for (const p of this.s.players) p.balance = 9000; return this; }
   bid(n: string, cran: number) { return this.say(n, { t: 'bid', round: this.g.round, cran }); }
 }
 export const ORAL = { body: { kind: 'oral' as const, instructions: 'Fais un truc' } };

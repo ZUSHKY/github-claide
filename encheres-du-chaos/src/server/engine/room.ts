@@ -6,7 +6,7 @@ import {
   AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, isFormat,
   type AvatarId, type CategoryId, type Difficulty, type EventId, type PowerId,
 } from '../../shared/config.ts';
-import { AUDACE, departAt, miTemps, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
+import { AUDACE, departAt, miTemps, exigence, lossOf, pointsAt, viseMax } from '../../shared/audace.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
 import { PROTOCOLE } from '../../shared/protocol.ts';
@@ -14,7 +14,7 @@ import type {
   C2S, ChallengeView, Fx, GameView, LiveView, Outcome, Payout, Phase, ResultView, Role, RoomView, S2C, Settings, StrokeMsg,
 } from '../../shared/protocol.ts';
 import { MISSION_IDS, MISSIONS, missionNeed, missionText, TARGETED, type MissionId } from '../../shared/missions.ts';
-import { cleanName, cleanText, matches, normalize, distance } from '../../shared/text.ts';
+import { cleanName, cleanText, coins, matches, normalize, distance } from '../../shared/text.ts';
 import { drawChallenge, kindKey } from './deck.ts';
 import { answerOf, applyInput, compare, createSession, finalize, isSuccess, scoreLabel, specOf, viewOf, type GameSpec } from './games.ts';
 import { drawPower, POWER_EFFECTS } from './powers.ts';
@@ -700,6 +700,7 @@ export class Room {
     if (cran < depart) return `Les enchères démarrent au cran ${depart}.`;
     // La règle d'or, à découvert comme à l'aveugle : trois mises par personne et par manche.
     if ((a.used[p.id] ?? 0) >= AUDACE.essais) return `Tu as utilisé tes ${AUDACE.essais} mises pour cette manche.`;
+    if (!this.peutViser(g, p, cran)) return `Pas assez d’étoiles : tu peux viser ${coins(viseMax(p.balance))} points au maximum.`;
     if (a.blind) {
       const avant = a.history.findIndex((b) => b.id === p.id);
       if (a.history[avant]?.cran === cran) return 'C’est déjà ton choix secret.';
@@ -748,6 +749,11 @@ export class Room {
     this.push();
   }
 
+  /** Assez d'étoiles pour ce cran ? Le cran de départ, lui, est ouvert à tous. */
+  private peutViser(g: Game, p: Player, cran: number): boolean {
+    return cran <= this.depart(g) || pointsAt(g.reward, cran) <= viseMax(p.balance);
+  }
+
   /** Quelqu'un peut-il encore changer l'issue de l'enchère ? */
   private auctionOver(g: Game): boolean {
     const a = g.auction!;
@@ -755,7 +761,8 @@ export class Room {
     const leader = this.player(a.leaderId);
     return !this.present().some((p) =>
       a.eligible.includes(p.id) && !a.passed.includes(p.id)
-      && (a.blind ? !a.history.some((b) => b.id === p.id) : !(leader && this.sameTeam(leader, p)) && (a.used[p.id] ?? 0) < AUDACE.essais));
+      && (a.blind ? !a.history.some((b) => b.id === p.id) : !(leader && this.sameTeam(leader, p)) && (a.used[p.id] ?? 0) < AUDACE.essais
+        && this.peutViser(g, p, a.current < 0 ? this.depart(g) : a.current + 1)));
   }
 
   private toHammer(): void {

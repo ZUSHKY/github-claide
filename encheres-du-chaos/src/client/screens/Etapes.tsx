@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AUDACE, lossOf } from '../../shared/audace.ts';
+import { AUDACE, lossOf, viseMax } from '../../shared/audace.ts';
 import { EVENTS, POWERS, RULES } from '../../shared/config.ts';
 import type { GameView, LiveView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
@@ -86,6 +86,9 @@ export function Encheres(ctx: Ctx) {
   const texte = (n: number) => (pareil ? null : c.crans[n]!.texte) ?? `cran ${n}`;
   const court = (n: number) => texte(n).replace(/^(en|sous) (?=\d)/, '').replace('suite de', 'suite');
   const gain = (n: number) => `+${coins(c.crans[n]!.points)}`;
+  // Le cran de départ est ouvert à tous ; au-dessus, il faut assez d'étoiles pour couvrir un échec.
+  const assez = (n: number) => n <= depart || c.crans[n]!.points <= viseMax(me?.balance ?? 0);
+  const plafond = c.crans.reduce((m, _, n) => (assez(n) ? n : m), depart), vise = Math.min(secret, plafond);
   const perte = me ? Math.min(lossOf(ici.points), me.balance) : 0;
 
   return (
@@ -102,12 +105,12 @@ export function Encheres(ctx: Ctx) {
         {exclu ? <p className="etat">Cette manche est réservée aux derniers du classement.</p>
           : passe ? <p className="etat">Tu as passé. Regarde-les s’enflammer.</p>
             : a.blind ? (a.mine !== null && !(change && essais) ? <><p className="etat scelle"><Icone id="cadenas" /><b>{texte(a.mine)}, {gain(a.mine)} à gagner</b></p>{essais > 0 && <div className="secondaires essais-ligne"><div><Essais n={essais} /><span>{essais} mise{essais > 1 ? 's' : ''}</span></div><Btn ton="nuit" onClick={() => { setSecret(a.mine!); setChange(true); }}>Changer</Btn></div>}</> : <>
-              <div className="cadran"><Btn ton="violet" aria-label="Un cran de moins" disabled={secret <= depart} onClick={() => setSecret(Math.max(depart, secret - 1))}>−</Btn><output><b>{court(secret)}</b>{gain(secret)} à gagner</output><Btn ton="violet" aria-label="Un cran de plus" disabled={secret >= max} onClick={() => setSecret(Math.min(max, secret + 1))}>+</Btn></div>
-              <Echelle n={secret} max={max} />
-              <div className="secondaires sceller"><Btn disabled={secret === a.mine} onClick={() => { bid(secret); setChange(false); }}>Sceller mon audace</Btn>{a.mine === null ? <Btn ton="nuit" muet onClick={passer}>Passer</Btn> : <Btn ton="nuit" onClick={() => setChange(false)}>Garder</Btn>}</div></>)
+              <div className="cadran"><Btn ton="violet" aria-label="Un cran de moins" disabled={vise <= depart} onClick={() => setSecret(Math.max(depart, vise - 1))}>−</Btn><output><b>{court(vise)}</b>{gain(vise)} {vise === plafond && plafond < max ? 'au max' : 'à gagner'}</output><Btn ton="violet" aria-label="Un cran de plus" disabled={vise >= plafond} onClick={() => setSecret(Math.min(plafond, vise + 1))}>+</Btn></div>
+              <Echelle n={vise} max={max} />
+              <div className="secondaires sceller"><Btn disabled={vise === a.mine} onClick={() => { bid(vise); setChange(false); }}>Sceller</Btn>{a.mine === null ? <Btn ton="nuit" muet onClick={passer}>Passer</Btn> : <Btn ton="nuit" onClick={() => setChange(false)}>Garder</Btn>}</div></>)
               : <>
                 <div className={`rapides ${bloque > 0 ? 'gele' : ''}`}>
-                  {choix.map((n) => n <= max ? <Btn key={n} muet disabled={!!tete || bloque > 0 || !essais} onClick={() => bid(n)}><b className={taille(court(n), 4)}>{court(n)}</b><small><Point />{gain(n)}</small></Btn> : <span key={n} className="cran-vide" />)}
+                  {choix.map((n) => n <= max ? <Btn key={n} muet disabled={!!tete || bloque > 0 || !essais || !assez(n)} onClick={() => bid(n)}><b className={taille(court(n), 4)}>{court(n)}</b>{assez(n) || tete ? <small><Point />{gain(n)}</small> : <small className="cher">Pas assez d’étoiles</small>}</Btn> : <span key={n} className="cran-vide" />)}
                   {bloque > 0 && <p className="gel"><Icone id="blocage" />Bloqué {Math.ceil(bloque / 1000)} s</p>}
                 </div>
                 {tete ? <p className="engage">Réussi <b>+{coins(ici.points)}</b> Raté <b className="moins">{perte ? `−${coins(perte)}` : '0'}</b></p>
