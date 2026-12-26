@@ -20,6 +20,18 @@ export const AUDACE = {
   echec: 0.5,
 } as const;
 
+/** Dernière manche tranquille : ensuite, tout se corse. */
+export const miTemps = (total: number): number => Math.floor(total / 2);
+
+/**
+ * Cran auquel démarrent les enchères : 0 dans la première moitié, puis 1, 2 et enfin 3.
+ * Le défi est donc plus dur avant même la première surenchère, et rapporte d'autant plus.
+ */
+export function departAt(round: number, total: number): number {
+  const mi = miTemps(total);
+  return round <= mi ? 0 : Math.max(1, Math.floor((3 * (round - mi)) / (total - mi)));
+}
+
 const a5 = (n: number) => Math.round(n / 5) * 5;
 export const pointsAt = (base: number, cran: number): number => a5(base * (1 + AUDACE.points * Math.max(0, cran)));
 export const lossOf = (points: number): number => a5(points * AUDACE.echec);

@@ -19,7 +19,7 @@ const DATA = resolve(process.env.DATA_DIR ?? 'data/rooms');
 mkdirSync(DATA, { recursive: true });
 // Pour les tests : raccourcit les étapes d'animation (CADENCE=0.3), sans toucher aux enchères ni aux défis.
 const cadence = Number(process.env.CADENCE ?? 1);
-if (cadence > 0 && cadence < 1) for (const k of ['intro', 'event', 'reveal', 'revealMystery', 'hammer', 'result', 'ranks'] as const) (PHASE_MS as Record<string, number>)[k]! *= cadence;
+if (cadence > 0 && cadence < 1) for (const k of ['intro', 'cap', 'event', 'reveal', 'revealMystery', 'hammer', 'result', 'ranks'] as const) (PHASE_MS as Record<string, number>)[k]! *= cadence;
 
 interface Live { room: Room; sockets: Map<string, WebSocket>; timer: NodeJS.Timeout | null; saving: NodeJS.Timeout | null; photosDirty: boolean }
 const rooms = new Map<string, Live>();

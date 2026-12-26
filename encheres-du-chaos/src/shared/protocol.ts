@@ -2,7 +2,7 @@ import type { AvatarId, CategoryId, Difficulty, EventId, FormatId, GameId, Power
 import type { ChallengeBody, Validation } from './challenge.ts';
 
 export type Phase =
-  | 'lobby' | 'intro' | 'event' | 'reveal' | 'auction' | 'hammer' | 'ready'
+  | 'lobby' | 'intro' | 'cap' | 'event' | 'reveal' | 'auction' | 'hammer' | 'ready'
   | 'challenge' | 'vote' | 'judge' | 'result' | 'ranks' | 'missions' | 'podium';
 
 export type Role = 'player' | 'spectator' | 'screen';
@@ -42,6 +42,8 @@ export interface ChallengeView {
   seconds: number | null; reward: number; baseReward: number;
   /** Cran d'audace atteint, -1 si personne ne s'est encore lancé. */
   cran: number;
+  /** Cran auquel les enchères démarrent : il monte dans la seconde moitié de la partie. */
+  depart: number;
   /** Points et exigence à chaque cran, de 0 au maximum. Exigence inconnue pour un défi mystère. */
   crans: { points: number; texte: string | null }[];
   kind: ChallengeBody['kind'] | null; validation: Validation | null;
@@ -209,7 +211,7 @@ export type S2C =
  * À augmenter dès qu'un message change de forme ou qu'une règle change de sens.
  * Une page restée ouverte avec un autre numéro se recharge aussitôt, même en pleine partie, et retrouve sa place.
  */
-export const PROTOCOLE = 3;
+export const PROTOCOLE = 4;
 
 export const MAX_MESSAGE_BYTES = 8_192;
 /** Seul un selfie peut dépasser la taille ordinaire. */

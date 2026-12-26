@@ -56,4 +56,8 @@ for (const teams of [2, 4]) {
 { const t = gagne(jusqua('humour-04')); t.p('Malik').powers = ['sabotage', 'vol']; photo('pret-sabotage', t); t.say('Léa', { t: 'end' }).wait(5000); photo('missions', t); }
 { const t = jusqua('geo-01'); t.wait(500); for (const p of t.s.players) if (p.name !== 'Tom') p.photo = 1; photo('selfies-encheres', t); t.bid('Malik', 2); photo('selfies-encheres-2', t); t.until('ranks').wait(1800); photo('selfies-classement', t); t.say('Léa', { t: 'end' }).until('podium'); photo('selfies-podium', t); }
 { const t = table(5); for (const p of t.s.players) if (p.name !== 'Tom') p.photo = 1; photo('selfies-salon', t); }
+{ const t = jusqua('cinema-02'); t.g.round = t.g.totalRounds / 2; t.until('cap'); t.wait(1800); photo('cap', t); t.g.round = t.g.totalRounds; t.next(defi('geo-13')); photo('corse-vides', t); t.bid('Malik', 4); photo('corse', t); }
+for (const [n, id] of [['taps', 'rapide-06'], ['reflexe', 'rapide-04'], ['suite', 'memoire-02'], ['duel', 'duel-03'], ['mystere', 'mystere-08']] as const) { const t = jusqua(id); t.bid('Malik', 2); photo(`gain-${n}`, t); }
+{ const t = jusqua('humour-02'); t.g.reward = 1000; t.p('Léa').balance = 800; t.bid('Malik', 1).bid('Léa', 4); photo('gain-800', t); }
+{ const t = jusqua('humour-02'); t.g.auction!.blind = true; t.g.event = 'aveugle'; t.bid('Léa', 4); photo('aveugle-scelle', t); }
 writeFileSync(process.argv[2]!, JSON.stringify(out));

@@ -22,7 +22,7 @@ function Exemple() {
       <p>« Cite 10 pays d’Afrique »</p>
       <div className="exemple-audace">
         <Btn ton="violet" aria-label="Moins d’audace" disabled={n <= 0} onClick={() => setN(n - 1)}>−</Btn>
-        <output key={n}><b><Point />{coins(pts)}</b><span>{exigence(defi, n).texte}</span></output>
+        <output key={n}><b>{exigence(defi, n).texte}</b><span><Point />+{coins(pts)}</span></output>
         <Btn ton="orange" aria-label="Plus d’audace" disabled={n >= AUDACE.max} onClick={() => { son.play('enchere'); setN(n + 1); }}>+</Btn>
       </div>
       <Echelle n={n} max={AUDACE.max} />
@@ -49,9 +49,9 @@ function etapes(s: Settings | null): Etape[] {
     { id: 'enchere', titre: 'Qui ose ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
       texte: <>Un défi apparaît. « Je le fais en 40 secondes ! » « Moi en 35 ! » Le <b>plus audacieux</b> au bout de 20 secondes doit le relever.</> },
     { id: 'gains', titre: 'Plus dur, plus de points', image: <Exemple />,
-      texte: <>Monte les crans pour voir ! Si tu rates, tu perds la moitié, <b>jamais sous zéro</b>.</> },
-    { id: 'essais', titre: `${AUDACE.essais} essais par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
-      texte: <>Chaque essai monte de 1, 2 ou 3 crans. Ils <b>reviennent à chaque manche</b> : tout le monde peut toujours jouer.</> },
+      texte: <>Tu promets un <b>exploit</b>, pas tes étoiles. Tu ne perds jamais plus que ce que tu as.</> },
+    { id: 'essais', titre: `${AUDACE.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
+      texte: <>Chaque joueur a <b>3 mises</b>, de 1, 2 ou 3 crans chacune. Elles <b>reviennent à chaque manche</b> : tout le monde peut toujours jouer.</> },
     { id: 'defi', titre: 'Réussis ton défi', image: <div className="tuto-icones"><Icone id="culture" /><Icone id="dessin" /><Icone id="humour" /><Icone id="rapidite" /></div>,
       texte: <>Le jeu juge les quiz et les mini-jeux. Pour l’impro et le reste, <b>vous votez en secret</b>. Soyez honnêtes !</> },
     (!s || s.powers) && { id: 'cartes', titre: 'Joue tes cartes', image: <Planche items={POWER_IDS.map((id) => ({ id, nom: POWERS[id].label, texte: POWERS[id].text }))} />,

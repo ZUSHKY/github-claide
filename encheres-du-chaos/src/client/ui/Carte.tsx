@@ -10,7 +10,7 @@ export const Flammes = ({ n }: { n: number | null }) => (
 
 /** La carte de défi. `mini` : version couchée affichée pendant les enchères. */
 export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?: boolean; corps?: string }) {
-  const cat = CATEGORIES[c.category];
+  const cat = CATEGORIES[c.category], cran = Math.max(c.depart, c.cran);
   return (
     <article className={`carte-defi ton-${cat.color} ${mini ? 'mini' : ''} ${c.hidden ? 'cachee' : ''}`} key={c.id}>
       <div className="carte-face">
@@ -20,9 +20,9 @@ export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?:
           <h3>{c.title}</h3>
           <p>{corps ?? (c.spied && c.instructions ? c.instructions : c.brief)}</p>
           <div className="carte-infos">
-            <span className="gain"><Point /><b>{coins(c.crans[Math.max(0, c.cran)]!.points)}</b>{c.reward !== c.baseReward && c.cran < 1 && <s>{coins(c.baseReward)}</s>}</span>
+            <span className="gain"><Point /><b>+{coins(c.crans[cran]!.points)}</b>{c.reward !== c.baseReward && cran < 1 && <s>{coins(c.baseReward)}</s>}</span>
             <span><Flammes n={c.difficulty} /></span>
-            <span className="info-txt">{c.crans[Math.max(0, c.cran)]!.texte ?? '? s'}</span>
+            <span className="info-txt">{c.crans[cran]!.texte ?? '? s'}</span>
             <span className="info-txt">{c.validation === null ? 'Jugement : ?' : c.validation === 'vote' ? 'Vote du public' : 'Jugé par le jeu'}</span>
           </div>
         </div>

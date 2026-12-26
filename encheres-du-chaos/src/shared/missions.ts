@@ -8,7 +8,7 @@ export const MISSIONS = {
   silence: { reward: 150, text: 'Ne surenchéris pas pendant # manches de suite.' },
   cartes: { reward: 150, text: 'Joue # cartes bonus.' },
   bluff: { reward: 250, text: 'Surenchéris au moins 2 fois sur un défi, sans le remporter.' },
-  sage: { reward: 200, text: 'Remporte un défi au cran 0 ou 1.' },
+  sage: { reward: 200, text: 'Remporte un défi au cran de départ, ou juste au-dessus.' },
   souffle: { reward: 200, text: 'Remporte un défi que @ voulait aussi.' },
   pousse: { reward: 250, text: 'Surenchéris contre @ et laisse-lui le défi au cran 4 ou plus.' },
 } as const;

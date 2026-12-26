@@ -6,7 +6,7 @@ import {
   AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, isFormat,
   type AvatarId, type CategoryId, type Difficulty, type EventId, type PowerId,
 } from '../../shared/config.ts';
-import { AUDACE, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
+import { AUDACE, departAt, miTemps, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
 import { PROTOCOLE } from '../../shared/protocol.ts';
@@ -260,7 +260,7 @@ export class Room {
     }
     if (!winner) return;
     this.note(winner, outcome === 'success' ? 'reussi' : 'rate');
-    if (g.cran <= 1) this.note(winner, 'sage');
+    if (g.cran <= this.depart(g) + 1) this.note(winner, 'sage');
     if (winner.mission?.target && tries(winner.mission.target)) this.note(winner, 'souffle');
   }
 
@@ -558,6 +558,7 @@ export class Room {
     if (!g) { this.s.phaseEndsAt = null; return; }
     switch (this.s.phase) {
       case 'intro': return this.beginRound();
+      case 'cap': return this.toReveal();
       case 'event': return g.event === 'battle' ? this.startBattle() : this.toReveal();
       case 'reveal': return this.toAuction();
       case 'auction': return this.toHammer();
@@ -618,12 +619,19 @@ export class Room {
     g.event = this.drawEvent(g);
     if (g.event !== 'battle') this.setChallenge(g, this.draw_(g, g.event === 'jackpot' ? { difficulty: 3, noMystery: true } : {}));
     if (g.event === 'bonus') for (const side of this.sidesOf(this.active())) this.credit(side[0]!, RULES.bonusPoints);
-    if (g.event) this.enter('event', PHASE_MS.event);
+    if (this.tournant(g)) this.enter('cap', PHASE_MS.cap);
+    else if (g.event) this.enter('event', PHASE_MS.event);
     else this.toReveal();
   }
 
+  /** Cran de départ des enchères de cette manche. */
+  private depart(g: Game): number { return departAt(g.round, g.totalRounds); }
+  /** Première manche de la seconde moitié : on annonce que ça se corse. */
+  private tournant(g: Game): boolean { return g.round === miTemps(g.totalRounds) + 1; }
+
   private drawEvent(g: Game): EventId | null {
-    if (!this.s.settings.events || g.round < g.nextEventRound) return null;
+    // L'annonce de mi-partie se suffit : l'événement prévu attend la manche suivante.
+    if (this.tournant(g) || !this.s.settings.events || g.round < g.nextEventRound) return null;
     g.nextEventRound = g.round + int(this.io.rng, RULES.eventEveryMin, RULES.eventEveryMax);
     const n = this.sidesOf(this.active()).length;
     const ok = (e: EventId) => e !== 'interdit' || n >= 3 || (this.teamMode && n >= 2);
@@ -688,16 +696,22 @@ export class Room {
     if (a.passed.includes(p.id)) return 'Tu as déjà passé.';
     if ((a.blocked[p.id] ?? 0) > now) return 'Tu es bloqué !';
     if (typeof cran !== 'number' || !Number.isInteger(cran) || cran < 0 || cran > AUDACE.max) return 'Surenchère invalide.';
+    const depart = this.depart(g);
+    if (cran < depart) return `Les enchères démarrent au cran ${depart}.`;
+    // La règle d'or, à découvert comme à l'aveugle : trois mises par personne et par manche.
+    if ((a.used[p.id] ?? 0) >= AUDACE.essais) return `Tu as utilisé tes ${AUDACE.essais} mises pour cette manche.`;
     if (a.blind) {
-      if (a.history.some((b) => b.id === p.id)) return 'Ton choix secret est déjà scellé.';
+      const avant = a.history.findIndex((b) => b.id === p.id);
+      if (a.history[avant]?.cran === cran) return 'C’est déjà ton choix secret.';
+      // Changer d'avis remplace le choix scellé, et coûte une mise.
+      if (avant >= 0) a.history.splice(avant, 1);
     } else {
-      if ((a.used[p.id] ?? 0) >= AUDACE.essais) return `Tu as utilisé tes ${AUDACE.essais} essais pour cette manche.`;
       if (a.leaderId === p.id) return 'Tu es déjà en tête.';
       const leader = this.player(a.leaderId);
       if (leader && this.sameTeam(leader, p)) return 'Ton équipe est déjà en tête.';
       if (cran <= a.current) return 'Quelqu’un a été plus rapide : l’audace est montée.';
-      // Avant la première surenchère, on peut prendre le défi tel quel (cran 0) ou se lancer jusqu'au cran 2.
-      if (cran - a.current > Math.max(...AUDACE.pas)) return `Un essai monte de ${Math.max(...AUDACE.pas)} crans au maximum.`;
+      // Avant la première surenchère, on peut prendre le défi tel quel (cran de départ) ou monter de 1 ou 2.
+      if (cran - (a.current < 0 ? depart - 1 : a.current) > Math.max(...AUDACE.pas)) return `Une mise monte de ${Math.max(...AUDACE.pas)} crans au maximum.`;
     }
     if (!a.history.length && !a.blind) this.note(p, 'ouvre');
     if (!a.blind && a.current >= 0 && cran - a.current >= 3) this.note(p, 'saut');
@@ -846,14 +860,14 @@ export class Room {
     g.recentKinds.push(game);
     let spec: GameSpec, ms: number;
     if (game === 'quiz') {
-      const quizzes = CHALLENGES.filter((c) => c.body.kind === 'quiz' && !g.used.includes(c.id));
+      const quizzes = CHALLENGES.filter((c) => c.body.kind === 'quiz' && !g.used.includes(c.id) && (!this.depart(g) || c.difficulty > 1));
       const picked = shuffle(rng, quizzes.length >= 5 ? quizzes : CHALLENGES.filter((c) => c.body.kind === 'quiz')).slice(0, 5);
       // Ces quiz ne ressortiront pas dans la partie : leurs questions viennent d'être vues.
       g.used.push(...picked.map((c) => c.id));
       spec = { game, need: 5, questions: picked.map((c) => pick(rng, c.body.kind === 'quiz' ? c.body.questions : [])) };
       ms = 60_000;
     } else {
-      const level = game === 'sequence' ? 3 : 2;
+      const level = game === 'sequence' || this.depart(g) ? 3 : 2;
       spec = { game, level }; ms = { targets: 20, calc: 30, taps: 10, pairs: 45, sequence: 60, reflex: 40 }[game] * 1000;
     }
     const start = this.io.now() + RULES.countdownMs;
@@ -1140,7 +1154,7 @@ export class Room {
         current: a.blind && s.phase === 'auction' ? -1 : a.current,
         leaderId: a.blind && s.phase === 'auction' ? null : a.leaderId,
         mine: a.blind ? a.history.find((b) => b.id === me)?.cran ?? null : null,
-        essais: Object.fromEntries(a.eligible.map((id) => [id, a.blind ? 1 : AUDACE.essais - (a.used[id] ?? 0)])),
+        essais: Object.fromEntries(a.eligible.map((id) => [id, AUDACE.essais - (a.used[id] ?? 0)])),
         history: a.blind && s.phase === 'auction' ? [] : a.history.slice(-12),
         bidders: [...new Set(a.history.map((b) => b.id))],
         passed: a.passed, eligible: a.eligible, extendedMs: a.extendedMs, blocked: a.blocked,
@@ -1165,12 +1179,13 @@ export class Room {
     const c = g.challenge;
     if (!c) return null;
     const { phase } = this.s;
-    const secret = c.category === 'mystere' && ['event', 'reveal', 'auction'].includes(phase);
+    const secret = c.category === 'mystere' && ['cap', 'event', 'reveal', 'auction'].includes(phase);
     const spied = secret && me !== null && g.spies.includes(me);
     const a = g.auction, montre = !(a?.blind && phase === 'auction');
     const cran = g.cran >= 0 ? g.cran : montre ? a?.current ?? -1 : -1;
+    const depart = this.depart(g);
     const shared = {
-      id: `${g.round}-${g.used.length}`, category: c.category, reward: g.reward, baseReward: g.baseReward, spied, cran,
+      id: `${g.round}-${g.used.length}`, category: c.category, reward: g.reward, baseReward: g.baseReward, spied, cran, depart,
       crans: Array.from({ length: AUDACE.max + 1 }, (_, n) => ({ points: pointsAt(g.reward, n), texte: secret && !spied ? null : exigence(c, n).texte })),
     };
     if (secret && !spied) {
@@ -1178,7 +1193,7 @@ export class Room {
     }
     const instructions = 'instructions' in c.body ? c.body.instructions : undefined;
     return {
-      ...shared, title: c.title, brief: c.brief, difficulty: c.difficulty, seconds: exigence(c, cran).seconds, kind: c.body.kind,
+      ...shared, title: c.title, brief: c.brief, difficulty: c.difficulty, seconds: exigence(c, Math.max(cran, depart)).seconds, kind: c.body.kind,
       validation: validationOf(c.body), hidden: false, duel: isDuel(c.body),
       ...(instructions ? { instructions } : {}), ...(c.author ? { author: c.author } : {}),
     };

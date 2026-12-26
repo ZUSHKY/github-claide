@@ -151,7 +151,7 @@ for (;;) {
 }
 await hote.waitForTimeout(4000);
 ok(manches === MANCHES, `${MANCHES} manches jouées (${manches})`);
-for (const x of ['missions', 'reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
+for (const x of ['missions', 'cap', 'reveal', 'auction', 'hammer', 'challenge', 'result', 'ranks', 'podium']) ok(etapes.has(x), `étape ${x} vue`);
 const podiums = await Promise.all(joueurs.map((j) => j.page.locator('.podium h1').textContent({ timeout: 5000 }).catch(() => 'absent')));
 ok(new Set(podiums).size === 1, `même podium sur tous les téléphones : « ${podiums[0]} »`);
 await hote.getByRole('button', { name: 'Rejouer ensemble' }).click();

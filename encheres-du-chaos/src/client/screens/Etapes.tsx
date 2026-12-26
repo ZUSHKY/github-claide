@@ -29,6 +29,19 @@ export function Intro({ room, g, me, ecran }: Ctx) {
   );
 }
 
+/** Moitié de la partie : à partir d'ici, plus de défis faciles et des enchères qui démarrent plus haut. */
+export function Cap({ g }: Ctx) {
+  return (
+    <div className="evenement ev-cap">
+      <span className="rayons" /><p className="bandeau">Moitié de la partie</p>
+      <div className="ev-icone"><Eclat /><Icone id="feu" /></div>
+      <Titre as="h1">Ça se corse !</Titre>
+      <p className="ev-texte">Fini les défis faciles. Plus dur… et plus de points à prendre !</p>
+      <Echelle n={g.challenge!.depart} />
+    </div>
+  );
+}
+
 export function Evenement({ g }: Ctx) {
   const e = g.event!;
   const texte = e === 'interdit' ? 'Seuls les derniers du classement peuvent enchérir. Les autres regardent.' : EVENTS[e].text;
@@ -37,7 +50,7 @@ export function Evenement({ g }: Ctx) {
       <span className="rayons" /><p className="bandeau">Événement spécial</p>
       <div className="ev-icone"><Eclat /><Icone id={e} /></div>
       <Titre as="h1">{EVENTS[e].label}</Titre><p className="ev-texte">{texte}</p>
-      {e === 'jackpot' && <Solde v={RULES.jackpotReward} className="geant" />}
+      {e === 'jackpot' && <Solde v={g.challenge!.crans[g.challenge!.depart]!.points} signe className="geant" />}
     </div>
   );
 }
@@ -49,49 +62,57 @@ export function Annonce({ g }: Ctx) {
 
 // ─────────────────────────────── Enchères ───────────────────────────────
 
-const Essais = ({ n }: { n: number }) => <span className="essais-restants" role="img" aria-label={`${n} essai${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}`}>{[0, 1, 2].map((i) => <Icone key={i} id="eclair" className={i < n ? '' : 'eteint'} />)}</span>;
+const Essais = ({ n }: { n: number }) => <span className="essais-restants" role="img" aria-label={`${n} mise${n > 1 ? 's' : ''} restante${n > 1 ? 's' : ''}`}>{[0, 1, 2].map((i) => <Icone key={i} id="eclair" className={i < n ? '' : 'eteint'} />)}</span>;
+
+const taille = (t: string, max = 7) => (t.length > max ? 'long' : '');
 
 export function Encheres(ctx: Ctx) {
   const { room, g, me, qui, ecran } = ctx;
   const a = g.auction!, c = g.challenge!;
   const now = useNow(200);
-  const [secret, setSecret] = useState(2);
+  const [secret, setSecret] = useState(Math.max(2, g.challenge!.depart));
+  const [change, setChange] = useState(false);
   const chef = qui(a.leaderId);
   const passe = me && a.passed.includes(me.id), exclu = me && !a.eligible.includes(me.id), tete = me && a.leaderId !== null && allie(room, me, chef);
   const bloque = me ? Math.max(0, (a.blocked[me.id] ?? 0) - now) : 0;
   const essais = me ? a.essais[me.id] ?? 0 : 0;
-  const cran = Math.max(0, a.current), ici = c.crans[cran]!, max = c.crans.length - 1;
+  const depart = c.depart, cran = Math.max(depart, a.current), ici = c.crans[cran]!, max = c.crans.length - 1;
   const bid = (n: number) => { net.send({ t: 'bid', round: g.round, cran: n }); };
   const passer = () => { son.play('passe'); net.send({ t: 'pass', round: g.round }); };
-  // Le premier peut prendre le défi tel quel ; ensuite, chaque essai monte de 1, 2 ou 3 crans.
-  const choix = AUDACE.pas.map((p) => a.current + p);
-  const texte = (n: number) => c.crans[n]!.texte ?? `cran ${n}`;
+  // Le premier peut prendre le défi au cran de départ ; ensuite, chaque essai monte de 1, 2 ou 3 crans.
+  const choix = AUDACE.pas.map((p) => (a.current < 0 ? depart - 1 : a.current) + p);
+  // On s'engage sur un exploit, pas sur ses étoiles : l'exploit d'abord, le gain ensuite, toujours avec un « + ».
+  const pareil = c.crans.every((x) => x.texte === c.crans[0]!.texte);
+  const texte = (n: number) => (pareil ? null : c.crans[n]!.texte) ?? `cran ${n}`;
+  const court = (n: number) => texte(n).replace(/^(en|sous) (?=\d)/, '').replace('suite de', 'suite');
+  const gain = (n: number) => `+${coins(c.crans[n]!.points)}`;
+  const perte = me ? Math.min(lossOf(ici.points), me.balance) : 0;
 
   return (
     <div className="encheres">
       <CarteDefi c={c} mini={!ecran} />
       <section className={`mise-actuelle ${chef ? 'active' : ''} ${tete ? 'mienne' : ''}`} key={a.current}>
         {a.blind ? <><Icone id="aveugle" /><div><span>Audaces secrètes</span><strong>{a.bidders.length ? `${a.bidders.length} scellée${a.bidders.length > 1 ? 's' : ''}` : 'Aucune'}</strong></div></>
-          : chef ? <><Avatar id={chef.avatar} /><div><span>{a.leaderId === me?.id ? 'Tu t’y colles…' : tete ? `${chef.name} s’y colle pour vous` : `${chef.name} s’y colle…`}</span><strong><Point />{coins(ici.points)}</strong><em>{texte(cran)}</em></div><Echelle n={a.current} max={max} /></>
-            : <><Marto pose="annonce" /><div><span>Qui ose ?</span><strong><Point />{coins(ici.points)}</strong><em>{texte(0)}</em></div></>}
+          : chef ? <><Avatar id={chef.avatar} /><div><span>{a.leaderId === me?.id ? 'Tu t’y colles…' : tete ? `${chef.name} s’y colle pour vous` : `${chef.name} s’y colle…`}</span><strong className={taille(texte(cran))}>{texte(cran)}</strong><em><Point />{gain(cran)}</em></div><Echelle n={a.current} max={max} /></>
+            : <><Marto pose="annonce" /><div><span>Qui ose ?</span><strong className={taille(texte(depart))}>{texte(depart)}</strong><em><Point />{gain(depart)} à gagner</em></div>{depart > 0 && <Echelle n={depart} max={max} />}</>}
       </section>
       {ecran && !a.blind && <ul className="historique">{[...a.history].reverse().slice(0, 5).map((b) => <li key={b.at + b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} /><b>{qui(b.id)?.name}</b><span>{texte(b.cran)}</span></li>)}</ul>}
 
       {me && !ecran && <section className="pupitre">
         {exclu ? <p className="etat">Cette manche est réservée aux derniers du classement.</p>
           : passe ? <p className="etat">Tu as passé. Regarde-les s’enflammer.</p>
-            : a.blind ? (a.mine !== null ? <p className="etat scelle"><Icone id="cadenas" />Ton audace est scellée : <b>{coins(c.crans[a.mine]!.points)} points, {texte(a.mine)}</b></p> : <>
-              <div className="cadran"><Btn ton="violet" aria-label="Un cran de moins" disabled={secret <= 0} onClick={() => setSecret(Math.max(0, secret - 1))}>−</Btn><output><b><Point />{coins(c.crans[secret]!.points)}</b>{texte(secret)}</output><Btn ton="violet" aria-label="Un cran de plus" disabled={secret >= max} onClick={() => setSecret(Math.min(max, secret + 1))}>+</Btn></div>
+            : a.blind ? (a.mine !== null && !(change && essais) ? <><p className="etat scelle"><Icone id="cadenas" /><b>{texte(a.mine)}, {gain(a.mine)} à gagner</b></p>{essais > 0 && <div className="secondaires essais-ligne"><div><Essais n={essais} /><span>{essais} mise{essais > 1 ? 's' : ''}</span></div><Btn ton="nuit" onClick={() => { setSecret(a.mine!); setChange(true); }}>Changer</Btn></div>}</> : <>
+              <div className="cadran"><Btn ton="violet" aria-label="Un cran de moins" disabled={secret <= depart} onClick={() => setSecret(Math.max(depart, secret - 1))}>−</Btn><output><b>{court(secret)}</b>{gain(secret)} à gagner</output><Btn ton="violet" aria-label="Un cran de plus" disabled={secret >= max} onClick={() => setSecret(Math.min(max, secret + 1))}>+</Btn></div>
               <Echelle n={secret} max={max} />
-              <div className="secondaires sceller"><Btn onClick={() => bid(secret)}>Sceller mon audace</Btn><Btn ton="nuit" muet onClick={passer}>Passer</Btn></div></>)
+              <div className="secondaires sceller"><Btn disabled={secret === a.mine} onClick={() => { bid(secret); setChange(false); }}>Sceller mon audace</Btn>{a.mine === null ? <Btn ton="nuit" muet onClick={passer}>Passer</Btn> : <Btn ton="nuit" onClick={() => setChange(false)}>Garder</Btn>}</div></>)
               : <>
                 <div className={`rapides ${bloque > 0 ? 'gele' : ''}`}>
-                  {choix.map((n) => n <= max ? <Btn key={n} muet disabled={!!tete || bloque > 0 || !essais} onClick={() => bid(n)}><b>{coins(c.crans[n]!.points)}</b><small>{texte(n)}</small></Btn> : <span key={n} className="cran-vide" />)}
+                  {choix.map((n) => n <= max ? <Btn key={n} muet disabled={!!tete || bloque > 0 || !essais} onClick={() => bid(n)}><b className={taille(court(n), 4)}>{court(n)}</b><small><Point />{gain(n)}</small></Btn> : <span key={n} className="cran-vide" />)}
                   {bloque > 0 && <p className="gel"><Icone id="blocage" />Bloqué {Math.ceil(bloque / 1000)} s</p>}
                 </div>
-                {tete ? <p className="engage">Réussi <b>+{coins(ici.points)}</b> Raté <b className="moins">−{coins(lossOf(ici.points))}</b></p>
+                {tete ? <p className="engage">Réussi <b>+{coins(ici.points)}</b> Raté <b className="moins">{perte ? `−${coins(perte)}` : '0'}</b></p>
                   : <div className="secondaires essais-ligne">
-                    <div><Essais n={essais} /><span>{essais ? `${essais} essai${essais > 1 ? 's' : ''}` : 'Plus d’essai'}</span></div>
+                    <div><Essais n={essais} /><span>{essais ? `${essais} mise${essais > 1 ? 's' : ''}` : 'Plus de mise'}</span></div>
                     <Btn ton="nuit" muet onClick={passer}>Passer</Btn>
                   </div>}
               </>}
@@ -108,7 +129,7 @@ export function Adjuge({ g, qui, me }: Ctx) {
     <div className="adjuge">
       <div className="frappe"><Eclat /><Socle /><Marteau /></div>
       <Titre as="h1">{w.id === me?.id ? 'C’est pour toi !' : 'Adjugé !'}</Titre>
-      <div className="gagnant"><Avatar id={w.avatar} /><div><b>{w.name}</b><span>doit s’exécuter : {g.challenge!.crans[g.cran]!.texte ?? `cran ${g.cran}`}</span></div><Solde v={g.stakes?.win ?? 0} className="geant" /></div>
+      <div className="gagnant"><Avatar id={w.avatar} /><div><b>{w.name}</b><span>doit s’exécuter : {g.challenge!.crans[g.cran]!.texte ?? `cran ${g.cran}`}</span></div><Solde v={g.stakes?.win ?? 0} signe className="geant" /></div>
       {g.auction?.blind && <ul className="revele">{[...g.auction.history].sort((a, b) => b.cran - a.cran).map((b) => <li key={b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} />cran {b.cran}</li>)}</ul>}
     </div>
   );

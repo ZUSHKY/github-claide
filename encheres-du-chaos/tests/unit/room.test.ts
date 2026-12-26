@@ -3,8 +3,9 @@ import { newRoom } from '../../src/server/engine/room.ts';
 import { ORAL, Table } from './table.ts';
 import { FORMATS, RULES } from '../../src/shared/config.ts';
 import { PROTOCOLE } from '../../src/shared/protocol.ts';
-import { AUDACE, exigence, pointsAt } from '../../src/shared/audace.ts';
+import { AUDACE, departAt, exigence, pointsAt } from '../../src/shared/audace.ts';
 import { CHALLENGES } from '../../src/shared/challenges/index.ts';
+import { drawChallenge } from '../../src/server/engine/deck.ts';
 import { createSession } from '../../src/server/engine/games.ts';
 import { seeded } from '../../src/server/engine/rng.ts';
 
@@ -116,15 +117,71 @@ describe('surenchères d’audace', () => {
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: false }).say('C', { t: 'vote', ok: false }).until('result');
     expect(t.p('B').balance).toBe(0);
   });
-  it('trois essais par manche, rechargés à la suivante', () => {
+  it('avec 800 étoiles et 2 000 points à gagner, on ne peut jamais perdre plus que 800', () => {
+    const t = new Table().auction(['A', 'B', 'C'], { ...ORAL, reward: 1000 });
+    t.p('B').balance = 800;
+    t.bid('A', 1).bid('B', 4).until('ready');
+    expect(t.view('B').game!.stakes).toEqual({ win: 2000, lose: 800 });
+    t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: false }).say('C', { t: 'vote', ok: false }).until('result');
+    expect(t.p('B').balance).toBe(0);
+  });
+  it('trois mises par manche, rechargés à la suivante', () => {
     const t = new Table().auction(['A', 'B'], ORAL);
     t.bid('A', 0).bid('B', 1).bid('A', 2).bid('B', 3).bid('A', 4).bid('B', 5);
     expect(t.view('A').game!.auction!.essais).toEqual({ [t.id('A')]: 0, [t.id('B')]: 0 });
     t.bid('A', 6);
     expect(t.g.auction!.current).toBe(5);
-    expect(t.errors('A')).toEqual(['Tu as utilisé tes 3 essais pour cette manche.']);
+    expect(t.errors('A')).toEqual(['Tu as utilisé tes 3 mises pour cette manche.']);
     t.until('ready').say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: true }).until('ranks').until('auction');
     expect(Object.values(t.view('A').game!.auction!.essais)).toEqual([3, 3]);
+  });
+  it('quitter puis revenir ne redonne pas de mises', () => {
+    const t = new Table().auction(['A', 'B', 'C'], ORAL);
+    t.bid('A', 0).bid('B', 1).bid('A', 2).bid('B', 3).bid('A', 4).bid('B', 5);
+    t.leave('A').wait(300).join('A').bid('A', 6);
+    t.reboot(); t.join('A').join('B').join('C').bid('A', 6);
+    expect(t.g.auction!.current).toBe(5);
+    t.say('A', { t: 'leave' }).join('A', 'A2'); t.room.message('A2', { t: 'bid', round: 1, cran: 6 });
+    expect(t.g.auction!.current).toBeLessThan(6);
+    expect(t.g.auction!.used[t.id('A')]).toBe(3);
+  });
+  it('à l’aveugle aussi : trois mises, la dernière remplace les autres', () => {
+    const t = new Table().auction(['A', 'B', 'C'], ORAL);
+    t.g.auction!.blind = true;
+    t.bid('A', 2).bid('A', 2).bid('A', 7).bid('A', 4).bid('A', 8);
+    expect(t.errors('A')).toEqual(['C’est déjà ton choix secret.', 'Tu as utilisé tes 3 mises pour cette manche.']);
+    expect(t.view('A').game!.auction!.mine).toBe(4);
+    t.bid('B', 5).say('C', { t: 'pass', round: 1 }).until('hammer');
+    expect([t.g.performerId, t.g.cran]).toEqual([t.id('B'), 5]);
+  });
+  it('se corse à partir de la moitié, dans tous les formats', () => {
+    const l = (n: number) => Array.from({ length: n }, (_, i) => departAt(i + 1, n));
+    expect(l(4)).toEqual([0, 0, 1, 3]);
+    expect(l(8)).toEqual([0, 0, 0, 0, 1, 1, 2, 3]);
+    expect(l(12)).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3]);
+    expect(l(16)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 3]);
+  });
+  it('en seconde moitié : une annonce, un départ plus haut, et toujours trois mises', () => {
+    const t = new Table().auction(['A', 'B', 'C'], ORAL);
+    t.g.round = t.g.totalRounds / 2; t.until('cap');
+    expect(t.g.event).toBeNull();
+    t.g.round = t.g.totalRounds; t.next(ORAL);
+    expect(t.view('A').game!.challenge!).toMatchObject({ depart: 3, cran: -1 });
+    t.bid('A', 0).bid('A', 2).bid('A', 6);
+    expect(t.g.auction!.history).toHaveLength(0);
+    t.bid('A', 3).bid('B', 4).bid('A', 5);
+    expect(t.view('A').game!.auction!.essais[t.id('A')]).toBe(1);
+    expect(t.g.auction!.current).toBe(5);
+  });
+  it('tire des défis de plus en plus durs : jamais « Chaos » avant la moitié, jamais « Facile » après', () => {
+    const settings = new Table().join('A').s.settings, rng = seeded(5);
+    const moyenne = (round: number) => {
+      const l = Array.from({ length: 150 }, () => drawChallenge({ settings, customs: [], used: [], seen: [], recentCategories: [], recentKinds: [], players: 5, round, totalRounds: 12, rng }).difficulty);
+      expect(l.includes(round <= 6 ? 3 : 1), `manche ${round}`).toBe(false);
+      return l.reduce<number>((a, b) => a + b, 0) / l.length;
+    };
+    const [a, b, c, d] = [moyenne(1), moyenne(6), moyenne(7), moyenne(12)] as [number, number, number, number];
+    expect(a).toBeLessThan(b); expect(b).toBeLessThan(c); expect(c).toBeLessThan(d);
   });
   it('à audace égale, le premier reçu gagne et le second est refusé', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
@@ -175,7 +232,7 @@ describe('surenchères d’audace', () => {
   it('à l’aveugle, le choix des autres n’arrive jamais sur mon téléphone', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
     t.g.auction!.blind = true;
-    t.bid('A', 5).bid('B', 7).bid('A', 8);
+    t.bid('A', 5).bid('B', 7);
     const a = t.view('C').game!.auction!;
     expect([a.current, a.leaderId, a.history, a.mine]).toEqual([-1, null, [], null]);
     expect(t.view('C').game!.challenge!.cran).toBe(-1);

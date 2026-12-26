@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EVENTS, POWERS, REACTIONS, type PowerId } from '../../shared/config.ts';
 import type { Fx, GameView, PlayerView, RoomView } from '../../shared/protocol.ts';
+import { departAt } from '../../shared/audace.ts';
 import { coins } from '../../shared/text.ts';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone } from '../art/Icone.tsx';
@@ -12,7 +13,7 @@ import { CartePouvoir } from '../ui/Carte.tsx';
 import { Btn, Meche, Modale, ReglageSon, Solde, toast, useNow } from '../ui/commun.tsx';
 import { allie, Blason, camps, TeteCamp } from '../ui/camps.tsx';
 import { gerbe, pluie } from '../ui/particules.ts';
-import { Adjuge, Annonce, Classement, Defi, Encheres, Evenement, Intro, Missions, Podium, Preparation, Resultat, Vote } from './Etapes.tsx';
+import { Adjuge, Annonce, Cap, Classement, Defi, Encheres, Evenement, Intro, Missions, Podium, Preparation, Resultat, Vote } from './Etapes.tsx';
 import { Regles } from './Accueil.tsx';
 import { inviter, Qr } from './Salon.tsx';
 
@@ -45,6 +46,7 @@ export function Partie({ room, ecran }: { room: RoomView; ecran: boolean }) {
   const scene = (() => {
     switch (phase) {
       case 'intro': return <Intro {...ctx} />;
+      case 'cap': return <Cap {...ctx} />;
       case 'event': return <Evenement {...ctx} />;
       case 'reveal': return <Annonce {...ctx} />;
       case 'auction': return <Encheres {...ctx} />;
@@ -58,9 +60,10 @@ export function Partie({ room, ecran }: { room: RoomView; ecran: boolean }) {
       default: return <Podium {...ctx} />;
     }
   })();
+  const chaleur = phase === 'podium' || phase === 'missions' ? 0 : departAt(g.round, g.totalRounds);
   const chrono = ['auction', 'ready', 'challenge', 'vote', 'judge'].includes(phase);
   return (
-    <div className={`partie phase-${phase} ${g.event ? `ev-${g.event}` : ''} ${ecran ? 'tv' : ''}`}>
+    <div className={`partie phase-${phase} ${g.event ? `ev-${g.event}` : ''} ${chaleur ? `corse corse-${chaleur}` : ''} ${ecran ? 'tv' : ''}`}>
       <Hud {...ctx} />
       {ecran && <aside className="tv-cote"><ListeTv {...ctx} /><div className="tv-qr"><Qr code={room.code} /><div><span>Rejoindre</span><strong>{room.code}</strong></div></div></aside>}
       {!ecran && !['podium', 'missions', 'intro', 'ranks', 'challenge', 'ready'].includes(phase) && <Rail {...ctx} />}
@@ -158,7 +161,7 @@ function ListeTv(ctx: Ctx) {
 function Bas(ctx: Ctx) {
   const { room, g, me, ecran } = ctx;
   const [ouverte, setO] = useState<PowerId | null>(null);
-  if (ecran || ['intro', 'event', 'hammer'].includes(room.phase)) return null;
+  if (ecran || ['intro', 'cap', 'event', 'hammer'].includes(room.phase)) return null;
   const cartes = room.you?.powers ?? [];
   const main = ['reveal', 'auction', 'ready', 'ranks'].includes(room.phase) ? cartes : room.phase === 'challenge' ? cartes.filter((id) => jouable(id, ctx)) : [];
   const occupe = room.phase === 'ready' && g.performerId === me?.id;
@@ -242,6 +245,7 @@ const c = g.challenge;
     const later = (f: () => void, ms: number) => t.push(window.setTimeout(f, ms));
     const r = g.result;
     if (phase === 'event') { son.play(g.event === 'jackpot' ? 'jackpot' : 'evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('etoile', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
+    if (phase === 'cap') { son.play('evenement'); vibre([60, 40, 60, 40, 160]); later(() => gerbe('braise', 60), 700); }
     if (phase === 'reveal') son.play('carte');
     if (phase === 'auction') son.play('depart');
     if (phase === 'hammer' && g.performerId) { son.play('marteau'); later(() => { vibre(90); gerbe('braise', 34, innerWidth / 2, innerHeight * 0.5); }, 640); }

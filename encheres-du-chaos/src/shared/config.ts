@@ -49,6 +49,7 @@ export const RULES = {
 export const PHASE_MS = {
   intro: 14_000,
   event: 5_500,
+  cap: 6_000,
   reveal: 6_500,
   revealMystery: 9_000,
   hammer: 4_800,
@@ -169,7 +170,7 @@ export const TEAMS = [
 
 export const EVENTS = {
   inflation: { label: 'Points doublés', text: 'Cette manche rapporte deux fois plus… et coûte deux fois plus en cas d’échec.' },
-  aveugle: { label: 'Enchères à l’aveugle', text: 'Chacun choisit son audace en secret, une seule fois. Le plus fou l’emporte.' },
+  aveugle: { label: 'Enchères à l’aveugle', text: 'Chacun choisit son audace en secret. Le plus fou l’emporte.' },
   bonus: { label: 'Pluie de points', text: '200 points pour tout le monde !' },
   interdit: { label: 'Le défi interdit', text: 'Seuls les derniers du classement peuvent enchérir.' },
   jackpot: { label: 'Jackpot', text: 'Un défi exceptionnel, à partir de 800 points.' },
