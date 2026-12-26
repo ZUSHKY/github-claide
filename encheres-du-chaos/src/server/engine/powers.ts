@@ -67,9 +67,9 @@ export const POWER_EFFECTS: Record<PowerId, Effect> = {
     victim: ({ target }) => target,
     refuse: ({ room, p, target }) =>
       !['reveal', 'ready', 'ranks'].includes(room.s.phase) ? 'Cette carte se joue à la présentation d’un défi, pendant la préparation ou au classement.'
-        : !target || room.sameTeam(target, p) ? 'Choisis un adversaire.' : target.balance <= 0 ? `${target.name} n’a plus un point à voler.` : null,
+        : !target || room.sameTeam(target, p) ? 'Choisis un adversaire.' : target.balance <= 0 ? `${target.name} n’a plus une pièce à voler.` : null,
     apply: ({ room, p, target }) => {
-      const n = Math.min(RULES.stealPoints, target!.balance);
+      const n = Math.min(RULES.stealCoins, target!.balance);
       room.credit(target!, -n); room.credit(p, n);
     },
   },

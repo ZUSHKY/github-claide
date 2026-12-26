@@ -1,32 +1,29 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EVENT_IDS, EVENTS, POWER_IDS, POWERS, RULES, TEAMS } from '../../shared/config.ts';
-import { AUDACE, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
+import { gainDe, MISES, perteDe } from '../../shared/mises.ts';
 import type { Settings } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Icone, type IconeId } from '../art/Icone.tsx';
-import { Marteau, Marto, Pepette } from '../art/Marto.tsx';
+import { Marteau, Marto, Pepette, Piece } from '../art/Marto.tsx';
 import { son } from '../sound.ts';
 import { Blason } from '../ui/camps.tsx';
-import { Echelle } from '../ui/Carte.tsx';
-import { Btn, Point, Titre } from '../ui/commun.tsx';
+import { Btn, Titre } from '../ui/commun.tsx';
 
 interface Etape { id: string; titre: string; image: ReactNode; texte: ReactNode }
 
-/** L'exemple à manipuler : on monte les crans, puis on regarde ce que coûte ou rapporte l'audace. */
+/** L'exemple à manipuler : on change la mise, le défi ne bouge pas. */
 function Exemple() {
-  const [n, setN] = useState(0);
-  const defi = { seconds: 45, body: { kind: 'oral' as const, instructions: '' } }, base = 200;
-  const pts = pointsAt(base, n);
+  const [n, setN] = useState(200);
   return (
     <div className="exemple">
       <p>« Cite 10 pays d’Afrique »</p>
+      <p className="exemple-prix">Récompense : <Piece />+200</p>
       <div className="exemple-audace">
-        <Btn ton="violet" aria-label="Moins d’audace" disabled={n <= 0} onClick={() => setN(n - 1)}>−</Btn>
-        <output key={n}><b>{exigence(defi, n).texte}</b><span><Point />+{coins(pts)}</span></output>
-        <Btn ton="orange" aria-label="Plus d’audace" disabled={n >= AUDACE.max} onClick={() => { son.play('enchere'); setN(n + 1); }}>+</Btn>
+        <Btn ton="violet" aria-label="Miser moins" disabled={n <= MISES.min} onClick={() => setN(n - 50)}>−</Btn>
+        <output key={n}><span>Ta mise</span><b><Piece />{coins(n)}</b></output>
+        <Btn ton="orange" aria-label="Miser plus" disabled={n >= RULES.startCoins} onClick={() => { son.play('enchere'); setN(n + 50); }}>+</Btn>
       </div>
-      <Echelle n={n} max={AUDACE.max} />
-      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(pts)}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(lossOf(pts))}</b></span></div>
+      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(gainDe(n, 200))}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(perteDe(n))}</b></span></div>
     </div>
   );
 }
@@ -46,12 +43,12 @@ function Planche({ items }: { items: { id: IconeId; nom: string; texte: string }
 function etapes(s: Settings | null): Etape[] {
   const equipes = !s || s.mode === 'equipes';
   const l: (Etape | false)[] = [
-    { id: 'enchere', titre: 'Qui ose ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
-      texte: <>Un défi apparaît. « Je le fais en 40 secondes ! » « Moi en 35 ! » Le <b>plus audacieux</b> au bout de 20 secondes doit le relever.</> },
-    { id: 'gains', titre: 'Plus dur, plus de points', image: <Exemple />,
-      texte: <>Tu promets un <b>exploit</b>, pas tes étoiles. Mais tu ne peux pas risquer plus que ce que tu as.</> },
-    { id: 'essais', titre: `${AUDACE.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
-      texte: <>Chaque joueur a <b>3 mises</b>, de 1, 2 ou 3 crans chacune. Elles <b>reviennent à chaque manche</b> : tout le monde peut toujours jouer.</> },
+    { id: 'enchere', titre: 'Qui ose miser ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
+      texte: <>Un défi apparaît. Vous avez 20 secondes pour miser vos pièces. <b>La plus grosse mise</b> doit relever le défi.</> },
+    { id: 'gains', titre: 'Mise gros, gagne gros', image: <Exemple />,
+      texte: <>Réussi : ta mise <b>plus la récompense</b>. Raté : tu perds la moitié de ta mise.</> },
+    { id: 'essais', titre: `${MISES.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
+      texte: <>Mise <b>autant que tu veux</b>, jusqu’à toutes tes pièces. Mais seulement <b>3 fois par manche</b> : choisis bien ton moment.</> },
     { id: 'defi', titre: 'Réussis ton défi', image: <div className="tuto-icones"><Icone id="culture" /><Icone id="dessin" /><Icone id="humour" /><Icone id="rapidite" /></div>,
       texte: <>Le jeu juge les quiz et les mini-jeux. Pour l’impro et le reste, <b>vous votez en secret</b>. Soyez honnêtes !</> },
     (!s || s.powers) && { id: 'cartes', titre: 'Joue tes cartes', image: <Planche items={POWER_IDS.map((id) => ({ id, nom: POWERS[id].label, texte: POWERS[id].text }))} />,
@@ -61,9 +58,9 @@ function etapes(s: Settings | null): Etape[] {
     equipes && { id: 'equipes', titre: s ? 'Vous jouez en équipes' : 'En équipes, si vous voulez', image: <div className="tuto-icones">{TEAMS.slice(0, s?.teams ?? 4).map((t, i) => <Blason key={t.label} team={i} />)}</div>,
       texte: <>Chaque équipe partage <b>un seul score</b>. Parlez-vous avant de vous lancer ! Au dessin, on fait deviner les siens.</> },
     (!s || s.missions) && { id: 'mission', titre: 'Garde ton secret', image: <div className="tuto-icones seule"><Icone id="mission" /></div>,
-      texte: <>Tu vas recevoir une <b>mission secrète</b>. Elle rapporte des points à la fin. Pour la relire, touche l’enveloppe en haut.</> },
-    { id: 'fin', titre: 'Le plus de points gagne !', image: <div className="tuto-duo"><Pepette /><Icone id="couronne" /></div>,
-      texte: <>{equipes && s ? 'Chaque équipe' : 'Tout le monde'} part avec <b>{RULES.startPoints} points</b>. Bluffe, pousse les autres à la folie, et assume tes défis !</> },
+      texte: <>Tu vas recevoir une <b>mission secrète</b>. Elle rapporte des pièces à la fin. Pour la relire, touche l’enveloppe en haut.</> },
+    { id: 'fin', titre: 'Le plus riche gagne !', image: <div className="tuto-duo"><Pepette /><Icone id="couronne" /></div>,
+      texte: <>{equipes && s ? 'Chaque équipe' : 'Tout le monde'} part avec <b>{RULES.startCoins} pièces</b>. Bluffe, pousse les autres à la folie, et assume tes défis !</> },
   ];
   return l.filter((x) => x !== false);
 }

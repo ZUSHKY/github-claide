@@ -2,7 +2,7 @@ import { type CategoryId, type Difficulty } from '../../shared/config.ts';
 import { needsVoice, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
 import type { Settings } from '../../shared/protocol.ts';
-import { miTemps } from '../../shared/audace.ts';
+import { miTemps } from '../../shared/mises.ts';
 import { pick, type Rng } from './rng.ts';
 
 export const kindKey = (c: Challenge): string => ('game' in c.body ? c.body.game : c.body.kind);

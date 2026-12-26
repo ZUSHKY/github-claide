@@ -94,8 +94,8 @@ async function agir(j) {
     const any = (l) => l[Math.floor(Math.random() * l.length)];
     if (phase === 'intro' && hasard < 0.2) tap($('.intro .btn.grand'));
     if (phase === 'auction') {
-      if ($('.cadran')) { tap($$('.sceller .btn')[0]); return; }
-      if (hasard < 0.09) tap(any($$('.rapides .btn'))); else if (hasard > 0.95) tap($$('.secondaires .btn')[1]);
+      if ($('.cadran')) { tap($('.btn.large')); return; }
+      if (hasard < 0.09) tap(any($$('.rapides .btn'))); else if (hasard > 0.95) tap($$('.secondaires .btn').at(-1));
     } else if (phase === 'ready') { const a = any($$('.adversaires button')); if (a) tap(a); else if (hasard < 0.12) tap($$('.preparation .btn.grand')[0]); }
     else if (phase === 'vote' || phase === 'judge') { if (hasard < 0.35) tap(any($$('.urne'))); }
     else if (phase === 'challenge') {
@@ -141,7 +141,7 @@ for (;;) {
     const a = joueurs[1], avant = await a.page.locator('.hud .solde b').textContent();
     await a.page.reload(); await a.page.locator('.partie').waitFor({ timeout: 8000 });
     await a.page.waitForTimeout(1500);
-    ok((await a.page.locator('.hud .solde b').textContent()) === avant || derniere !== cle, `après actualisation, ${a.nom} retrouve ses ${avant} points`);
+    ok((await a.page.locator('.hud .solde b').textContent()) === avant || derniere !== cle, `après actualisation, ${a.nom} retrouve ses ${avant} pièces`);
     ok(await hote.locator('.rail li').count() === N, 'aucun joueur en double après l’actualisation');
     const b = joueurs[N - 1];
     await b.contexte.setOffline(true); setTimeout(() => void b.contexte.setOffline(false), 10_000);

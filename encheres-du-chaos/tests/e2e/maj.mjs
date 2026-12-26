@@ -11,7 +11,7 @@ const ok = (c, m) => { console.log(`${c ? '  ok ' : ' RATÉ'} ${m}`); if (!c) ra
 const b = await chromium.launch();
 const entrer = async (nom, code) => {
   const c = await b.newContext({ viewport: { width: 390, height: 700 } });
-  await c.addInitScript(() => localStorage.setItem('edc:regles', '3'));
+  await c.addInitScript(() => localStorage.setItem('edc:regles', '4'));
   const p = await c.newPage(); let n = 0;
   p.on('load', () => { n++; });
   p.chargements = () => n;
@@ -56,7 +56,7 @@ await z.reload(); await z.waitForTimeout(500); menteur = false;
 await z.locator('.partie').waitFor({ timeout: 10_000 });
 ok(z.chargements() - enJeu >= 2, 'en partie, une page qui ne parle plus la même langue se recharge');
 await z.waitForTimeout(600);
-ok((await z.locator('.hud .solde b').textContent()) === score, `et reprend la partie avec ses ${score} points`);
+ok((await z.locator('.hud .solde b').textContent()) === score, `et reprend la partie avec ses ${score} pièces`);
 ok(await a.locator('.rail li').count() === 2 || await a.locator('.partie').isVisible(), 'l’autre joueur n’est pas dérangé');
 await b.close(); serveur.kill();
 console.log(rates ? `${rates} échec(s)` : 'Tout est bon.');

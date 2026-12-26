@@ -2,7 +2,7 @@ import { CATEGORIES, DIFFICULTY, POWERS, type PowerId } from '../../shared/confi
 import type { ChallengeView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Icone } from '../art/Icone.tsx';
-import { Point } from './commun.tsx';
+import { Piece } from '../art/Marto.tsx';
 
 export const Flammes = ({ n }: { n: number | null }) => (
   <span className="flammes" aria-label={n ? DIFFICULTY[n as 1].label : 'Difficulté inconnue'}>{[1, 2, 3].map((i) => <Icone key={i} id="feu" className={n && i <= n ? '' : 'eteint'} />)}</span>
@@ -10,7 +10,7 @@ export const Flammes = ({ n }: { n: number | null }) => (
 
 /** La carte de défi. `mini` : version couchée affichée pendant les enchères. */
 export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?: boolean; corps?: string }) {
-  const cat = CATEGORIES[c.category], cran = Math.max(c.depart, c.cran);
+  const cat = CATEGORIES[c.category];
   return (
     <article className={`carte-defi ton-${cat.color} ${mini ? 'mini' : ''} ${c.hidden ? 'cachee' : ''}`} key={c.id}>
       <div className="carte-face">
@@ -20,9 +20,9 @@ export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?:
           <h3>{c.title}</h3>
           <p>{corps ?? (c.spied && c.instructions ? c.instructions : c.brief)}</p>
           <div className="carte-infos">
-            <span className="gain"><Point /><b>+{coins(c.crans[cran]!.points)}</b>{c.reward !== c.baseReward && cran < 1 && <s>{coins(c.baseReward)}</s>}</span>
+            <span className="gain"><Piece /><b>+{coins(c.reward)}</b>{c.reward !== c.baseReward && <s>{coins(c.baseReward)}</s>}</span>
             <span><Flammes n={c.difficulty} /></span>
-            <span className="info-txt">{c.crans[cran]!.texte ?? '? s'}</span>
+            <span className="info-txt">{c.seconds ? `${c.seconds} s` : '? s'}</span>
             <span className="info-txt">{c.validation === null ? 'Jugement : ?' : c.validation === 'vote' ? 'Vote du public' : 'Jugé par le jeu'}</span>
           </div>
         </div>
@@ -38,8 +38,3 @@ export function CartePouvoir({ id, petit = false }: { id: PowerId; petit?: boole
     </span>
   );
 }
-
-/** L'échelle d'audace : huit crans, de plus en plus chauds. */
-export const Echelle = ({ n, max = 8 }: { n: number; max?: number }) => (
-  <span className="echelle" role="img" aria-label={n < 0 ? 'Personne ne s’est lancé' : `Cran ${n} sur ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'plein' : ''} style={{ height: `${34 + i * 9}%` }} />)}</span>
-);

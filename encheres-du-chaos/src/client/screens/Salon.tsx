@@ -199,7 +199,7 @@ function DefisMaison({ room, onClose }: { room: RoomView; onClose: () => void })
         <p className="note">Écrivez vos propres défis : le public votera pour dire s’ils sont réussis. Ils sortiront en priorité.</p>
         <input className="champ" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="Titre (ex. : L’imitation de Mamie)" aria-label="Titre du défi" />
         <textarea className="champ" value={text} maxLength={240} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Ce qu’il faut faire, en une ou deux phrases" aria-label="Consigne du défi" />
-        <div className="choix trois">{([1, 2, 3] as const).map((d) => <button type="button" key={d} aria-pressed={difficulty === d} onClick={() => setD(d)}><b>{DIFFICULTY[d].label}</b><small>{DIFFICULTY[d].reward} points</small></button>)}</div>
+        <div className="choix trois">{([1, 2, 3] as const).map((d) => <button type="button" key={d} aria-pressed={difficulty === d} onClick={() => setD(d)}><b>{DIFFICULTY[d].label}</b><small>{DIFFICULTY[d].reward} pièces</small></button>)}</div>
         <div className="choix trois">{[30, 60, 120].map((x) => <button type="button" key={x} aria-pressed={seconds === x} onClick={() => setS(x)}><b>{x < 120 ? `${x} s` : '2 min'}</b></button>)}</div>
         <Btn type="submit" className="grand" icone="plus">Ajouter ce défi</Btn>
       </form>

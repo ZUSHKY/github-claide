@@ -23,7 +23,7 @@ export interface Settings {
 }
 
 export interface PlayerStats {
-  bids: number; maxCran: number; won: number; success: number; fail: number;
+  bids: number; maxMise: number; won: number; success: number; fail: number;
   passes: number; powers: number; biggestGain: number; votes: number;
 }
 
@@ -40,12 +40,6 @@ export interface PlayerView {
 export interface ChallengeView {
   id: string; category: CategoryId; title: string; brief: string; difficulty: Difficulty | null;
   seconds: number | null; reward: number; baseReward: number;
-  /** Cran d'audace atteint, -1 si personne ne s'est encore lancé. */
-  cran: number;
-  /** Cran auquel les enchères démarrent : il monte dans la seconde moitié de la partie. */
-  depart: number;
-  /** Points et exigence à chaque cran, de 0 au maximum. Exigence inconnue pour un défi mystère. */
-  crans: { points: number; texte: string | null }[];
   kind: ChallengeBody['kind'] | null; validation: Validation | null;
   /** Contenu caché (défi mystère). */
   hidden: boolean;
@@ -56,18 +50,18 @@ export interface ChallengeView {
   duel: boolean; author?: string;
 }
 
-export interface BidView { id: string; cran: number; at: number }
+export interface BidView { id: string; mise: number; at: number }
 
 export interface AuctionView {
   blind: boolean;
-  /** Cran de tête, -1 si personne. */
+  /** Mise de tête, 0 si personne. */
   current: number; leaderId: string | null;
   /** Mon choix à l'aveugle : le seul visible. */
   mine: number | null;
   /** Essais restants de chacun pour cette manche. */
   essais: Record<string, number>;
   history: BidView[];
-  /** À l'aveugle : qui a misé, sans le cran. */
+  /** À l'aveugle : qui a misé, sans le montant. */
   bidders: string[];
   passed: string[];
   eligible: string[];
@@ -111,7 +105,7 @@ export type Outcome = 'success' | 'fail' | 'cancelled' | 'passed' | 'battle';
 export interface Payout { id: string; delta: number; reason: string }
 export interface ResultView {
   outcome: Outcome; performerId: string | null; opponentId: string | null;
-  cran: number; /** Points visés. */ points: number; /** Points gagnés ou perdus par le candidat. */ net: number;
+  mise: number; /** Récompense du défi. */ reward: number; /** Points gagnés ou perdus par le candidat. */ net: number;
   answer: string | null; note: string | null;
   votes: { yes: number; no: number } | null;
   payouts: Payout[];
@@ -126,7 +120,7 @@ export interface GameView {
   event: EventId | null;
   challenge: ChallengeView | null;
   auction: AuctionView | null;
-  performerId: string | null; opponentId: string | null; cran: number;
+  performerId: string | null; opponentId: string | null; mise: number;
   insured: boolean; doubled: boolean; bonusMs: number;
   /** Ce que le candidat gagne ou perd selon le résultat. */
   stakes: { win: number; lose: number } | null;
@@ -162,7 +156,7 @@ export interface RoomView {
 }
 
 export type Fx =
-  | { k: 'bid'; id: string; cran: number }
+  | { k: 'bid'; id: string; mise: number }
   | { k: 'power'; id: string; power: PowerId; target?: string; mirror?: boolean }
   | { k: 'react'; id: string; r: ReactionId }
   | { k: 'extend'; ms: number }
@@ -181,7 +175,7 @@ export type C2S =
   | { t: 'customDel'; id: string }
   | { t: 'start' } | { t: 'kick'; id: string } | { t: 'host'; id: string }
   | { t: 'pause'; v: boolean } | { t: 'skip' } | { t: 'end' } | { t: 'again' } | { t: 'leave' }
-  | { t: 'bid'; round: number; cran: number }
+  | { t: 'bid'; round: number; mise: number }
   | { t: 'pass'; round: number }
   | { t: 'power'; power: PowerId; target?: string }
   | { t: 'opponent'; id: string }
@@ -211,7 +205,7 @@ export type S2C =
  * À augmenter dès qu'un message change de forme ou qu'une règle change de sens.
  * Une page restée ouverte avec un autre numéro se recharge aussitôt, même en pleine partie, et retrouve sa place.
  */
-export const PROTOCOLE = 5;
+export const PROTOCOLE = 6;
 
 export const MAX_MESSAGE_BYTES = 8_192;
 /** Seul un selfie peut dépasser la taille ordinaire. */

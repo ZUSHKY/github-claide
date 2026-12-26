@@ -4,8 +4,8 @@ export const RULES = {
   minPlayers: 2,
   maxPlayers: 16,
   maxSpectators: 30,
-  /** Points de départ : de quoi avoir déjà quelque chose à perdre à la première manche. */
-  startPoints: 500,
+  /** Pièces de départ : de quoi avoir déjà quelque chose à perdre à la première manche. */
+  startCoins: 500,
   maxHand: 3,
   startingPowers: 2,
   /** Une carte pour tout le monde toutes les N manches. */
@@ -20,7 +20,7 @@ export const RULES = {
   /** Pouvoirs */
   timeBonusMs: 10_000,
   blockMs: 3_000,
-  stealPoints: 100,
+  stealCoins: 100,
   sabotageRate: 0.25,
   bonanzaRate: 0.5,
 
@@ -30,7 +30,7 @@ export const RULES = {
   duelBounty: 100,
 
   /** Événements */
-  bonusPoints: 200,
+  bonusCoins: 200,
   jackpotReward: 800,
   eventEveryMin: 3,
   eventEveryMax: 4,
@@ -73,7 +73,7 @@ export type FormatId = keyof typeof FORMATS;
 
 export type Difficulty = 1 | 2 | 3;
 
-/** Points de base, avant les crans d'audace. */
+/** Récompense d'un défi réussi, en plus de la mise. */
 export const DIFFICULTY: Record<Difficulty, { label: string; reward: number }> = {
   1: { label: 'Facile', reward: 200 },
   2: { label: 'Corsé', reward: 300 },
@@ -104,7 +104,7 @@ export const CATEGORY_IDS = Object.keys(CATEGORIES) as CategoryId[];
 export const POWERS = {
   assurance: {
     label: 'Assurance',
-    text: 'Si tu rates ton défi, tu ne perds aucun point.',
+    text: 'Si tu rates ton défi, tu ne perds aucune pièce.',
     when: 'Après avoir remporté un défi, avant de te lancer.',
   },
   temps: {
@@ -114,7 +114,7 @@ export const POWERS = {
   },
   double: {
     label: 'Double ou rien',
-    text: 'Double les points de ton défi… gagnés ou perdus.',
+    text: 'Double ce que ton défi te fait gagner… ou perdre.',
     when: 'Après avoir remporté un défi, avant de te lancer.',
   },
   change: {
@@ -134,7 +134,7 @@ export const POWERS = {
   },
   vol: {
     label: 'Vol à la tire',
-    text: 'Prends 100 points à un adversaire.',
+    text: 'Prends 100 pièces à un adversaire.',
     when: 'Quand un défi est présenté, pendant la préparation ou le classement.',
   },
   sabotage: {
@@ -154,7 +154,7 @@ export const POWERS = {
   },
   pactole: {
     label: 'Pactole',
-    text: 'Gonfle les points du défi de 50 %, quel que soit le gagnant.',
+    text: 'Gonfle la récompense du défi de 50 %, quel que soit le gagnant.',
     when: 'Quand un défi est présenté ou mis aux enchères.',
   },
 } as const;
@@ -169,11 +169,11 @@ export const TEAMS = [
 ] as const;
 
 export const EVENTS = {
-  inflation: { label: 'Points doublés', text: 'Cette manche rapporte deux fois plus… et coûte deux fois plus en cas d’échec.' },
-  aveugle: { label: 'Enchères à l’aveugle', text: 'Chacun choisit son audace en secret. Le plus fou l’emporte.' },
-  bonus: { label: 'Pluie de points', text: '200 points pour tout le monde !' },
+  inflation: { label: 'Récompense doublée', text: 'Cette manche, la récompense du défi est doublée.' },
+  aveugle: { label: 'Enchères à l’aveugle', text: 'Chacun mise en secret. La plus grosse mise l’emporte.' },
+  bonus: { label: 'Pluie de pièces', text: '200 pièces pour tout le monde !' },
   interdit: { label: 'Le défi interdit', text: 'Seuls les derniers du classement peuvent enchérir.' },
-  jackpot: { label: 'Jackpot', text: 'Un défi exceptionnel, à partir de 800 points.' },
+  jackpot: { label: 'Jackpot', text: 'Un défi exceptionnel : 800 pièces de récompense.' },
   battle: { label: 'Battle royale', text: 'Tout le monde joue en même temps. Pas d’enchères, que du chaos.' },
 } as const;
 export type EventId = keyof typeof EVENTS;

@@ -32,8 +32,8 @@ export interface Game {
   spies: string[];
   auction: Auction | null;
   performerId: string | null; opponentId: string | null;
-  /** Cran auquel le défi a été remporté, -1 avant. */
-  cran: number;
+  /** Mise qui a remporté le défi, 0 avant. */
+  mise: number;
   insured: boolean; doubled: boolean; bonusMs: number; sabotaged: boolean; bonanza: boolean;
   sessions: Record<string, Session>;
   votes: Record<string, boolean>; judgeId: string | null;
@@ -47,8 +47,8 @@ export interface Game {
 }
 
 export interface RoomState {
-  /** 2 : points et crans d'audace. Une partie commencée avec les anciennes règles revient au salon. */
-  v: 1 | 2; code: string; createdAt: number; updatedAt: number;
+  /** 3 : mises en pièces. Une partie en v2 (crans) est convertie sans être interrompue ; plus ancienne, elle revient au salon. */
+  v: 1 | 2 | 3; code: string; createdAt: number; updatedAt: number;
   hostId: string | null; hostLostAt: number | null;
   players: Player[]; banned: string[];
   settings: Settings; customs: Challenge[]; customAuthor: string | null;
@@ -61,4 +61,4 @@ export interface RoomState {
 }
 
 export const emptyStats = (): PlayerStats =>
-  ({ bids: 0, maxCran: 0, won: 0, success: 0, fail: 0, passes: 0, powers: 0, biggestGain: 0, votes: 0 });
+  ({ bids: 0, maxMise: 0, won: 0, success: 0, fail: 0, passes: 0, powers: 0, biggestGain: 0, votes: 0 });

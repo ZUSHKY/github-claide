@@ -15,7 +15,7 @@ const envoyer = (d: GameInput) => net.send({ t: 'input', d });
 export const CONSIGNES: Record<SessionData['game'], (s: SessionView) => string> = {
   quiz: (s) => (s.data.game === 'quiz' && s.data.total > 1 ? `${s.goal} bonnes réponses sur ${s.data.total}` : 'Une seule bonne réponse'),
   text: () => 'Tape la bonne réponse, 3 essais', estimate: () => 'Un seul essai, vise juste', order: () => 'Touche les éléments dans le bon ordre',
-  targets: (s) => `Marque ${s.goal} points`, reflex: (s) => `Reste sous ${s.goal} ms de moyenne`, sequence: (s) => `Atteins une séquence de ${s.goal}`,
+  targets: (s) => `Touche ${s.goal} cibles`, reflex: (s) => `Reste sous ${s.goal} ms de moyenne`, sequence: (s) => `Atteins une séquence de ${s.goal}`,
   calc: (s) => `${s.goal} bons calculs`, taps: (s) => `${s.goal} taps`, pairs: (s) => `Trouve les ${s.goal} paires`,
 };
 

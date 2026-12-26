@@ -86,7 +86,7 @@ function freshSession(spec: GameSpec, startsAt: number, ms: number, rng: Rng): S
           x = 0.1 + rng() * 0.8; y = 0.1 + rng() * 0.8;
           if (list.slice(-3).every((o) => Math.hypot(o.x - x, o.y - y) > 0.26)) break;
         }
-        // Jamais plus de bombes que prévu : même au cran maximal, l'objectif reste atteignable.
+        // Jamais plus de bombes que prévu : l'objectif reste atteignable.
         const bad = id > 1 && pieges < id * L.bad && rng() < L.bad * 1.8;
         if (bad) pieges++;
         list.push({ id, x: +x.toFixed(3), y: +y.toFixed(3), at: Math.round(at), ttl: L.ttlMs, bad });

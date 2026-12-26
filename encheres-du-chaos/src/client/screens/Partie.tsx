@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { EVENTS, POWERS, REACTIONS, type PowerId } from '../../shared/config.ts';
 import type { Fx, GameView, PlayerView, RoomView } from '../../shared/protocol.ts';
-import { departAt } from '../../shared/audace.ts';
+import { chaleurAt } from '../../shared/mises.ts';
 import { coins } from '../../shared/text.ts';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone } from '../art/Icone.tsx';
@@ -60,7 +60,7 @@ export function Partie({ room, ecran }: { room: RoomView; ecran: boolean }) {
       default: return <Podium {...ctx} />;
     }
   })();
-  const chaleur = phase === 'podium' || phase === 'missions' ? 0 : departAt(g.round, g.totalRounds);
+  const chaleur = phase === 'podium' || phase === 'missions' ? 0 : chaleurAt(g.round, g.totalRounds);
   const chrono = ['auction', 'ready', 'challenge', 'vote', 'judge'].includes(phase);
   return (
     <div className={`partie phase-${phase} ${g.event ? `ev-${g.event}` : ''} ${chaleur ? `corse corse-${chaleur}` : ''} ${ecran ? 'tv' : ''}`}>
@@ -89,7 +89,7 @@ function Hud(ctx: Ctx) {
         {me ? <Solde v={me.balance} /> : <span className="role">{ecran ? 'Écran partagé' : 'Spectateur'}</span>}
         <Btn ton="nuit" icone="menu" className="petit" aria-label="Menu" onClick={() => setMenu(true)} />
       </span>
-      {secret && mission && <Modale titre="Mission secrète" onClose={() => setSecret(false)}><div className="centre"><CarteMission m={mission} /><p className="note">{mission.done ? 'Tes points tomberont à la fin. Garde le secret !' : 'Les points sont comptés à la fin de la partie. Ne montre ton écran à personne.'}</p></div></Modale>}
+      {secret && mission && <Modale titre="Mission secrète" onClose={() => setSecret(false)}><div className="centre"><CarteMission m={mission} /><p className="note">{mission.done ? 'Tes pièces tomberont à la fin. Garde le secret !' : 'Les pièces sont versées à la fin de la partie. Ne montre ton écran à personne.'}</p></div></Modale>}
       {menu && <Menu {...ctx} onClose={() => setMenu(false)} />}
     </header>
   );
@@ -118,7 +118,7 @@ function Menu({ room, g, me, ecran, onClose }: Ctx & { onClose: () => void }) {
           {sur === 'fin' ? <Btn ton="orange" onClick={() => { net.send({ t: 'end' }); onClose(); }}>Oui, aller au podium</Btn> : <Btn ton="nuit" onClick={() => setSur('fin')}>Terminer la partie maintenant</Btn>}
           <ul className="menu-joueurs">{room.players.filter((p) => p.id !== me?.id).map((p) => <li key={p.id} className={p.connected ? '' : 'absent'}><Avatar id={p.avatar} /><b>{p.name}</b>{sur === p.id ? <Btn ton="orange" className="petit" onClick={() => { net.send({ t: 'kick', id: p.id }); setSur(null); }}>Retirer ?</Btn> : <Btn ton="nuit" className="petit" icone="non" aria-label={`Retirer ${p.name}`} onClick={() => setSur(p.id)} />}</li>)}</ul>
         </>}
-        {sur === 'partir' ? <><p className="note">Tu perdras ta place et tes points.</p><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Oui, quitter</Btn></>
+        {sur === 'partir' ? <><p className="note">Tu perdras ta place et tes pièces.</p><Btn ton="orange" onClick={() => { net.send({ t: 'leave' }); place.drop(room.code); net.close(); aller('/'); }}>Oui, quitter</Btn></>
           : <Btn ton="orange" onClick={() => { if (me) setSur('partir'); else { place.drop(room.code); net.close(); aller('/'); } }}>{ecran ? 'Quitter l’écran partagé' : 'Quitter la partie'}</Btn>}
       </div>
     </Modale>
@@ -209,7 +209,7 @@ function Effets(ctx: Ctx) {
       } else if (fx.k === 'bid') {
         son.play('enchere'); if (fx.id !== me?.id) vibre(15);
         const el = document.querySelector('.mise-actuelle')?.getBoundingClientRect();
-        if (el) gerbe(fx.cran >= 5 ? 'braise' : 'etoile', 6 + fx.cran * 2, el.left + el.width / 2, el.top + el.height / 2, 0.55);
+        if (el) gerbe(fx.mise >= 500 ? 'braise' : 'piece', Math.min(26, 6 + Math.round(fx.mise / 50)), el.left + el.width / 2, el.top + el.height / 2, 0.55);
       } else if (fx.k === 'extend') toast(`+${Math.max(1, Math.round(fx.ms / 1000))} s : l’enchère se prolonge !`);
       else if (fx.k === 'guess') { son.play('reussite'); toast(`${qui(fx.id)?.name ?? 'Un joueur'} a trouvé !`); }
       else if (fx.k === 'host') toast(fx.id === me?.id ? 'Tu es maintenant l’hôte.' : `${qui(fx.id)?.name ?? 'Un joueur'} devient l’hôte.`);
@@ -244,7 +244,7 @@ const c = g.challenge;
     const t: number[] = [];
     const later = (f: () => void, ms: number) => t.push(window.setTimeout(f, ms));
     const r = g.result;
-    if (phase === 'event') { son.play(g.event === 'jackpot' ? 'jackpot' : 'evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('etoile', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
+    if (phase === 'event') { son.play(g.event === 'jackpot' ? 'jackpot' : 'evenement'); vibre([30, 40, 30, 40, 120]); later(() => (g.event === 'bonus' ? pluie('piece', 70) : gerbe('etoile', 40)), 700); if (g.event === 'bonus') later(() => son.play('pieces'), 900); }
     if (phase === 'cap') { son.play('evenement'); vibre([60, 40, 60, 40, 160]); later(() => gerbe('braise', 60), 700); }
     if (phase === 'reveal') son.play('carte');
     if (phase === 'auction') son.play('depart');
@@ -253,7 +253,7 @@ const c = g.challenge;
     if (phase === 'challenge') { const d = room.phaseStartedAt - net.now(); for (const k of [3, 2, 1]) if (d - k * 1000 > -200) later(() => son.play('tac'), Math.max(0, d - k * 1000)); later(() => son.play('depart'), Math.max(0, d)); }
     if (phase === 'result' && r) {
       const gagne = r.outcome === 'success' || (r.outcome === 'battle' && r.payouts.some((p) => p.id === me?.id && p.delta >= 100));
-      if (r.outcome === 'success' || r.outcome === 'battle') { son.play('reussite'); later(() => son.play('pieces'), 700); later(() => { pluie('confetti', r.performerId === me?.id || gagne ? 130 : 60); gerbe('etoile', 26); }, 350); vibre([40, 30, 40, 30, 120]); }
+      if (r.outcome === 'success' || r.outcome === 'battle') { son.play('reussite'); later(() => son.play('pieces'), 700); later(() => { pluie('confetti', r.performerId === me?.id || gagne ? 130 : 60); gerbe('piece', 26); }, 350); vibre([40, 30, 40, 30, 120]); }
       else if (r.outcome === 'fail') { son.play('echec'); later(() => gerbe('larme', 26, innerWidth / 2, innerHeight * 0.36, 0.7), 300); if (r.performerId === me?.id) vibre(260); }
       else son.play('passe');
     }

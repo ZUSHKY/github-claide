@@ -2,7 +2,6 @@ import { expect, it, describe } from 'vitest';
 import { Table } from './table.ts';
 import { CHALLENGES } from '../../src/shared/challenges/index.ts';
 import { AVATARS, CATEGORY_IDS, type FormatId } from '../../src/shared/config.ts';
-import { departAt } from '../../src/shared/audace.ts';
 import type { C2S, GameInput } from '../../src/shared/protocol.ts';
 import { matches } from '../../src/shared/text.ts';
 
@@ -23,7 +22,7 @@ function play(seed: number, n: number, format: FormatId, rough: boolean, teams =
       const x = g.sessions[me.id];
       const any = t.id(names[Math.floor(r() * n)]!);
       const acts: C2S[] = [];
-      if (t.s.phase === 'auction') acts.push(r() < 0.3 ? { t: 'pass', round: g.round } : { t: 'bid', round: g.round, cran: g.auction!.blind ? Math.floor(r() * 9) : Math.max(g.auction!.current + 1, departAt(g.round, g.totalRounds)) + Math.floor(r() * 3) });
+      if (t.s.phase === 'auction') acts.push(r() < 0.3 ? { t: 'pass', round: g.round } : { t: 'bid', round: g.round, mise: (g.auction!.blind ? 0 : g.auction!.current) + 50 + Math.floor(r() * (r() < 0.2 ? me.balance : 200)) });
       if (t.s.phase === 'ready') acts.push({ t: 'opponent', id: any }, { t: 'go' });
       if (t.s.phase === 'vote') acts.push({ t: 'vote', ok: r() < 0.6 });
       if (t.s.phase === 'judge') acts.push({ t: 'judge', ok: true });

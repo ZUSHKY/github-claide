@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { coins } from '../../shared/text.ts';
 import type { PlayerView } from '../../shared/protocol.ts';
 import { Avatar } from '../art/Avatar.tsx';
+import { Piece } from '../art/Marto.tsx';
 import { Icone, type IconeId } from '../art/Icone.tsx';
 import { net } from '../net.ts';
 import { son, vibre } from '../sound.ts';
@@ -50,10 +51,8 @@ export function Compteur({ v, signe }: { v: number; signe?: boolean }) {
   }, [v]);
   return <>{signe && n > 0 ? '+' : ''}{coins(n).replace('-', '−')}</>;
 }
-/** L'étoile des points. */
-export const Point = () => <Icone id="etoile" className="piece" />;
 export const Solde = ({ v, signe, className = '' }: { v: number; signe?: boolean; className?: string }) => (
-  <span className={`solde ${className}`}><Point /><b><Compteur v={v} signe={signe ?? false} /></b></span>
+  <span className={`solde ${className}`}><Piece /><b><Compteur v={v} signe={signe ?? false} /></b></span>
 );
 
 /** Le chronomètre : une mèche qui brûle jusqu'à la bombe. */

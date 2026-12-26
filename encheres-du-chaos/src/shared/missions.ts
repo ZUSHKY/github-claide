@@ -3,14 +3,14 @@ export const MISSIONS = {
   reussi: { reward: 150, text: 'Réussis un défi.' },
   rate: { reward: 150, text: 'Rate un défi, exprès ou non. Personne ne doit s’en douter.' },
   ouvre: { reward: 150, text: 'Sois le premier à te lancer pendant # manches.' },
-  saut: { reward: 150, text: 'Monte de 3 crans d’un seul coup.' },
+  saut: { reward: 150, text: 'Surenchéris de 200 pièces ou plus d’un seul coup.' },
   sursaut: { reward: 200, text: 'Surenchéris pendant les 3 dernières secondes.' },
   silence: { reward: 150, text: 'Ne surenchéris pas pendant # manches de suite.' },
   cartes: { reward: 150, text: 'Joue # cartes bonus.' },
   bluff: { reward: 250, text: 'Surenchéris au moins 2 fois sur un défi, sans le remporter.' },
-  sage: { reward: 200, text: 'Remporte un défi au cran de départ, ou juste au-dessus.' },
+  sage: { reward: 200, text: 'Remporte un défi avec une mise de 100 ou moins.' },
   souffle: { reward: 200, text: 'Remporte un défi que @ voulait aussi.' },
-  pousse: { reward: 250, text: 'Surenchéris contre @ et laisse-lui le défi au cran 4 ou plus.' },
+  pousse: { reward: 250, text: 'Surenchéris contre @ et laisse-lui le défi à 300 pièces ou plus.' },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
 export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];

@@ -171,8 +171,8 @@ function clip(c: Clip, at: number, vol = 1, vitesse = 1) {
 const VRAIS: Partial<Record<Nom, (t: number) => void>> = {
   clic: (t) => clip('clic', t, 0.5),
   piece: (t) => clip('piece', t, 0.7),
-  pieces: (t) => { for (let i = 0; i < 5; i++) clip('etoile', t + i * 0.13, 0.7, 0.8 + i * 0.12); clip('magie', t + 0.1, 0.5); },
-  enchere: (t) => { clip('bulle', t, 0.8, 1.1); clip('etoile', t + 0.06, 0.8); },
+  pieces: (t) => { clip('pieces', t); for (let i = 1; i < 5; i++) clip('mise', t + i * 0.16, 0.55, 0.92 + i * 0.07); },
+  enchere: (t) => { clip('mise', t, 0.9); clip('bulle', t, 0.4, 1.2); },
   passe: (t) => clip('passe', t, 0.6),
   refus: (t) => clip('refus', t, 0.7),
   depart: (t) => { place(0.8); clip('depart', t, 0.9); },
