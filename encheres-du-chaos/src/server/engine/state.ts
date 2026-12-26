@@ -7,8 +7,6 @@ import type { Session } from './games.ts';
 export interface Player {
   id: string; token: string; name: string; avatar: AvatarId; joinedAt: number;
   ready: boolean; balance: number; powers: PowerId[]; stats: PlayerStats;
-  /** Dernière manche où le coup de pouce a été versé. */
-  rescueRound: number;
   /** Parti volontairement ou exclu : ne compte plus, mais garde sa trace jusqu'à la fin de la partie. */
   left: boolean;
   team: number | null;
@@ -21,6 +19,8 @@ export interface Mission { id: MissionId; target: string | null; n: number; need
 export interface Auction {
   blind: boolean; current: number; leaderId: string | null;
   history: BidView[]; passed: string[]; eligible: string[];
+  /** Essais dépensés par joueur. */
+  used: Record<string, number>;
   extendedMs: number; blocked: Record<string, number>; blockedOnce: string[];
 }
 
@@ -31,7 +31,9 @@ export interface Game {
   challenge: Challenge | null; reward: number; baseReward: number;
   spies: string[];
   auction: Auction | null;
-  performerId: string | null; opponentId: string | null; bid: number;
+  performerId: string | null; opponentId: string | null;
+  /** Cran auquel le défi a été remporté, -1 avant. */
+  cran: number;
   insured: boolean; doubled: boolean; bonusMs: number; sabotaged: boolean; bonanza: boolean;
   sessions: Record<string, Session>;
   votes: Record<string, boolean>; judgeId: string | null;
@@ -45,7 +47,8 @@ export interface Game {
 }
 
 export interface RoomState {
-  v: 1; code: string; createdAt: number; updatedAt: number;
+  /** 2 : points et crans d'audace. Une partie commencée avec les anciennes règles revient au salon. */
+  v: 1 | 2; code: string; createdAt: number; updatedAt: number;
   hostId: string | null; hostLostAt: number | null;
   players: Player[]; banned: string[];
   settings: Settings; customs: Challenge[]; customAuthor: string | null;
@@ -58,4 +61,4 @@ export interface RoomState {
 }
 
 export const emptyStats = (): PlayerStats =>
-  ({ bids: 0, biggestBid: 0, won: 0, success: 0, fail: 0, passes: 0, powers: 0, biggestGain: 0, votes: 0, spent: 0 });
+  ({ bids: 0, maxCran: 0, won: 0, success: 0, fail: 0, passes: 0, powers: 0, biggestGain: 0, votes: 0 });

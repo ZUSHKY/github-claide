@@ -1,7 +1,7 @@
 import { DIFFICULTY, GAME_LEVELS, type CategoryId, type Difficulty } from '../config.ts';
 import type { Challenge, ChallengeBody, QuizQuestion } from '../challenge.ts';
 
-interface Extra { seconds?: number; reward?: number; minBid?: number; minPlayers?: number }
+interface Extra { seconds?: number; reward?: number; minPlayers?: number }
 
 function defaultSeconds(body: ChallengeBody): number {
   switch (body.kind) {
@@ -30,7 +30,7 @@ function defaultMinPlayers(body: ChallengeBody): number {
   return body.kind === 'consensus' || body.kind === 'duelOral' || body.kind === 'drawGuess' ? 3 : 2;
 }
 
-/** Fabrique un défi : récompense, mise minimale et durée viennent de la difficulté sauf précision contraire. */
+/** Fabrique un défi : points et durée viennent de la difficulté sauf précision contraire. */
 export function defi(
   id: string, category: CategoryId, difficulty: Difficulty, title: string, brief: string, body: ChallengeBody, extra: Extra = {},
 ): Challenge {
@@ -38,7 +38,6 @@ export function defi(
     id, category, difficulty, title: typo(title), brief: typo(brief), body: typoDeep(body),
     seconds: extra.seconds ?? defaultSeconds(body),
     reward: extra.reward ?? DIFFICULTY[difficulty].reward,
-    minBid: extra.minBid ?? DIFFICULTY[difficulty].minBid,
     minPlayers: extra.minPlayers ?? defaultMinPlayers(body),
   };
 }

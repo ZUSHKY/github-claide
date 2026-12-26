@@ -1,16 +1,16 @@
 /** Missions secrètes. Le serveur suit la progression ; le texte est partagé pour l'affichage. */
 export const MISSIONS = {
-  reussi: { reward: 250, text: 'Réussis un défi.' },
-  rate: { reward: 200, text: 'Rate un défi, exprès ou non. Personne ne doit s’en douter.' },
-  ouvre: { reward: 250, text: 'Sois le premier à miser pendant # manches.' },
-  tapis: { reward: 300, text: 'Fais tapis : mise tout ce que tu possèdes, une fois.' },
-  sursaut: { reward: 250, text: 'Mise pendant les 3 dernières secondes d’une enchère.' },
-  silence: { reward: 200, text: 'N’enchéris pas pendant # manches de suite.' },
-  cartes: { reward: 250, text: 'Joue # cartes bonus.' },
-  bluff: { reward: 350, text: 'Mise 400 ou plus sur un défi, sans le remporter.' },
-  petitprix: { reward: 300, text: 'Remporte un défi à 25 pièces près de sa mise minimale.' },
-  souffle: { reward: 300, text: 'Remporte une enchère où @ a aussi misé.' },
-  pousse: { reward: 350, text: 'Enchéris contre @ et laisse-lui le défi à 300 ou plus.' },
+  reussi: { reward: 150, text: 'Réussis un défi.' },
+  rate: { reward: 150, text: 'Rate un défi, exprès ou non. Personne ne doit s’en douter.' },
+  ouvre: { reward: 150, text: 'Sois le premier à te lancer pendant # manches.' },
+  saut: { reward: 150, text: 'Monte de 3 crans d’un seul coup.' },
+  sursaut: { reward: 200, text: 'Surenchéris pendant les 3 dernières secondes.' },
+  silence: { reward: 150, text: 'Ne surenchéris pas pendant # manches de suite.' },
+  cartes: { reward: 150, text: 'Joue # cartes bonus.' },
+  bluff: { reward: 250, text: 'Surenchéris au moins 2 fois sur un défi, sans le remporter.' },
+  sage: { reward: 200, text: 'Remporte un défi au cran 0 ou 1.' },
+  souffle: { reward: 200, text: 'Remporte un défi que @ voulait aussi.' },
+  pousse: { reward: 250, text: 'Surenchéris contre @ et laisse-lui le défi au cran 4 ou plus.' },
 } as const;
 export type MissionId = keyof typeof MISSIONS;
 export const MISSION_IDS = Object.keys(MISSIONS) as MissionId[];

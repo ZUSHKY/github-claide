@@ -33,7 +33,7 @@ export const SCENE: Challenge[] = [
   defi('humour-09', 'humour', 1, 'Bruitages maison', 'Fais deviner 3 bruits avec ta bouche.', oral('Imite trois sons au choix : une machine à café, une moto, un dauphin, une porte qui grince, un feu d’artifice. Les autres doivent en trouver 2.'), { seconds: 45 }),
   defi('humour-10', 'humour', 3, 'Histoire à contraintes', 'Raconte une histoire avec 3 mots imposés par les autres.', oral('Les autres te donnent 3 mots. Raconte une histoire qui les contient tous et qui se termine par « …et c’est depuis ce jour que je déteste les pigeons ».')),
   defi('humour-11', 'humour', 2, 'Le guide touristique', 'Fais visiter la pièce comme un monument historique.', oral('Fais visiter la pièce où tu te trouves comme si c’était un château classé. Au moins une date et une anecdote royale.'), { seconds: 45 }),
-  defi('humour-12', 'humour', 3, 'Sérieux comme un pape', 'Tiens un discours absurde sans jamais rire.', oral('Défends pendant 40 secondes l’idée que les chaussettes dépareillées devraient diriger le pays. Si tu ris, c’est perdu.'), { seconds: 40 }),
+  defi('humour-12', 'humour', 3, 'Sérieux comme un pape', 'Tiens un discours absurde sans jamais rire.', oral('Défends l’idée que les chaussettes dépareillées devraient diriger le pays : trois arguments et un slogan. Si tu ris, c’est perdu.'), { seconds: 40 }),
   defi('humour-13', 'humour', 1, 'Rire sur commande', 'Fais 4 rires différents.', oral('Fais un rire de méchant, un rire gêné, un rire de grand-père et un rire contagieux. Le public juge.'), { seconds: 30 }),
   defi('humour-14', 'humour', 2, 'Horoscope express', 'Invente l’horoscope de 3 joueurs.', oral('Invente l’horoscope de l’année pour 3 joueurs (ou pour tout le monde si vous êtes moins). Amour, argent, catastrophe.')),
 
@@ -60,10 +60,10 @@ export const SCENE: Challenge[] = [
   defi('mystere-03', 'mystere', 2, 'Frénésie', 'Martèle l’écran pendant 10 secondes.', { kind: 'game', game: 'taps', level: 2 }),
   defi('mystere-04', 'mystere', 1, 'Paires cachées', 'Retrouve 6 paires de symboles.', { kind: 'game', game: 'pairs', level: 1 }),
   defi('mystere-05', 'mystere', 2, 'Danse de la défaite', 'Invente une chorégraphie de perdant magnifique.', oral('Invente et exécute une danse de la défaite d’au moins 15 secondes. Donne-lui un nom. À distance, active ta caméra.'), { seconds: 40 }),
-  defi('mystere-06', 'mystere', 3, 'Le coffre-fort', '8 calculs difficiles en 40 secondes.', { kind: 'game', game: 'calc', level: 3 }),
+  defi('mystere-06', 'mystere', 3, 'Le coffre-fort', '8 calculs difficiles contre la montre.', { kind: 'game', game: 'calc', level: 3 }),
   defi('mystere-07', 'mystere', 1, 'Les étoiles d’abord', 'Touche un maximum d’étoiles.', { kind: 'game', game: 'targets', level: 1 }),
   defi('mystere-08', 'mystere', 2, 'Déclaration enflammée', 'Déclare ta flamme à un objet.', oral('Fais une déclaration d’amour à ton téléphone, à une chaise ou à un aliment. Le public doit y croire.'), { seconds: 40 }),
-  defi('mystere-09', 'mystere', 3, 'Mémoire d’outre-tombe', 'Répète une séquence de couleurs jusqu’à 8.', { kind: 'game', game: 'sequence', level: 3 }),
+  defi('mystere-09', 'mystere', 3, 'Mémoire d’outre-tombe', 'Répète une très longue séquence de couleurs.', { kind: 'game', game: 'sequence', level: 3 }),
   defi('mystere-10', 'mystere', 2, 'L’énigme du coffre', 'Une énigme, une réponse à taper, 3 essais.', {
     kind: 'text', question: 'Plus on en enlève, plus il est grand. Qui est-ce ?', answers: ['trou', 'un trou', 'le trou'] }, { seconds: 45 }),
 ];

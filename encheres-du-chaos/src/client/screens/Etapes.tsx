@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
-import { EVENTS, POWERS, RULES, sideStake } from '../../shared/config.ts';
+import { AUDACE, lossOf } from '../../shared/audace.ts';
+import { EVENTS, POWERS, RULES } from '../../shared/config.ts';
 import type { GameView, LiveView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Avatar } from '../art/Avatar.tsx';
 import { Icone } from '../art/Icone.tsx';
-import { Eclat, Marteau, Marto, Pepette, Piece, Socle } from '../art/Marto.tsx';
+import { Eclat, Marteau, Marto, Pepette, Socle } from '../art/Marto.tsx';
 import { Ardoise } from '../games/Dessin.tsx';
 import { CONSIGNES, MiniJeu } from '../games/Jeux.tsx';
 import { net, useNet } from '../net.ts';
 import { son } from '../sound.ts';
-import { CarteDefi } from '../ui/Carte.tsx';
-import { Btn, Joueur, Solde, Titre, toast, useGlisse, useNow } from '../ui/commun.tsx';
+import { CarteDefi, Echelle } from '../ui/Carte.tsx';
+import { Btn, Joueur, Point, Solde, Titre, useGlisse, useNow } from '../ui/commun.tsx';
 import { allie, camps, enEquipes, TeteCamp, type Camp } from '../ui/camps.tsx';
 import { CarteMission, type Ctx } from './Partie.tsx';
 import { Logo } from './Accueil.tsx';
@@ -21,7 +22,7 @@ export function Intro({ room, g, me, ecran }: Ctx) {
   return (
     <div className="intro">
       {m ? <><Titre as="h2">Ta mission secrète</Titre><CarteMission m={m} /></> : <Logo />}
-      <div className="intro-duo"><Marto pose="annonce" /><p className="parole">Bienvenue ! {g.totalRounds} manches, 1 000 pièces {enEquipes(room) ? 'par équipe' : 'chacun'}. {m ? 'Et chut : ta mission, tu la gardes pour toi.' : 'Le plus riche rafle tout.'}</p></div>
+      <div className="intro-duo"><Marto pose="annonce" /><p className="parole">Bienvenue ! {g.totalRounds} manches, {RULES.startPoints} points {enEquipes(room) ? 'par équipe' : 'chacun'} au départ. {m ? 'Et chut : ta mission, tu la gardes pour toi.' : 'Le plus audacieux rafle tout.'}</p></div>
       <ul className="defile">{room.players.map((p, i) => <li key={p.id} style={{ animationDelay: `${0.7 + i * 0.12}s` }}><Avatar id={p.avatar} /><b>{p.name}</b></li>)}</ul>
       {me && !ecran && (me.ready ? <p className="note">{attendus ? `On attend encore ${attendus} joueur${attendus > 1 ? 's' : ''}…` : 'C’est parti !'}</p> : <Btn className="grand" onClick={() => net.send({ t: 'ready', v: true })}>{m ? 'Mission reçue !' : 'C’est parti !'}</Btn>)}
     </div>
@@ -43,72 +44,60 @@ export function Evenement({ g }: Ctx) {
 
 export function Annonce({ g }: Ctx) {
   const c = g.challenge!;
-  return <div className="annonce"><CarteDefi c={c} />{c.hidden && <p className="note">Une carte Espion permet de le découvrir avant de miser.</p>}</div>;
+  return <div className="annonce"><CarteDefi c={c} />{c.hidden && <p className="note">Une carte Espion permet de le découvrir avant de se lancer.</p>}</div>;
 }
 
 // ─────────────────────────────── Enchères ───────────────────────────────
+
+const Essais = ({ n }: { n: number }) => <span className="essais-restants" role="img" aria-label={`${n} essai${n > 1 ? 's' : ''} restant${n > 1 ? 's' : ''}`}>{[0, 1, 2].map((i) => <Icone key={i} id="eclair" className={i < n ? '' : 'eteint'} />)}</span>;
 
 export function Encheres(ctx: Ctx) {
   const { room, g, me, qui, ecran } = ctx;
   const a = g.auction!, c = g.challenge!;
   const now = useNow(200);
-  const [perso, setPerso] = useState(false);
-  const [aveugle, setAveugle] = useState(c.minBid);
+  const [secret, setSecret] = useState(2);
   const chef = qui(a.leaderId);
   const passe = me && a.passed.includes(me.id), exclu = me && !a.eligible.includes(me.id), tete = me && a.leaderId !== null && allie(room, me, chef);
   const bloque = me ? Math.max(0, (a.blocked[me.id] ?? 0) - now) : 0;
-  const base = a.current || c.minBid;
-  const mises = a.current ? RULES.quickRaises.map((r) => base + r) : [base, base + 50, base + 100];
-  const bid = (amount: number) => { net.send({ t: 'bid', round: g.round, amount }); setPerso(false); };
+  const essais = me ? a.essais[me.id] ?? 0 : 0;
+  const cran = Math.max(0, a.current), ici = c.crans[cran]!, max = c.crans.length - 1;
+  const bid = (n: number) => { net.send({ t: 'bid', round: g.round, cran: n }); };
   const passer = () => { son.play('passe'); net.send({ t: 'pass', round: g.round }); };
-  const solde = me?.balance ?? 0;
-  const min = Math.max(a.current + 1, c.minBid);
-  const maMise = a.mine;
+  // Le premier peut prendre le défi tel quel ; ensuite, chaque essai monte de 1, 2 ou 3 crans.
+  const choix = AUDACE.pas.map((p) => a.current + p);
+  const texte = (n: number) => c.crans[n]!.texte ?? `cran ${n}`;
 
   return (
     <div className="encheres">
       <CarteDefi c={c} mini={!ecran} />
       <section className={`mise-actuelle ${chef ? 'active' : ''} ${tete ? 'mienne' : ''}`} key={a.current}>
-        {a.blind ? <><Icone id="aveugle" /><div><span>Mises secrètes</span><strong>{a.bidders.length ? `${a.bidders.length} scellée${a.bidders.length > 1 ? 's' : ''}` : 'Aucune'}</strong></div></>
-          : chef ? <><Avatar id={chef.avatar} /><div><span>{a.leaderId === me?.id ? 'Tu es en tête' : tete ? `${chef.name} mène pour ton équipe` : `${chef.name} mène`}</span><strong><Piece />{coins(a.current)}</strong></div></>
-            : <><Marto pose="annonce" /><div><span>Qui ouvre le bal ?</span><strong><Piece />{coins(c.minBid)}</strong></div></>}
+        {a.blind ? <><Icone id="aveugle" /><div><span>Audaces secrètes</span><strong>{a.bidders.length ? `${a.bidders.length} scellée${a.bidders.length > 1 ? 's' : ''}` : 'Aucune'}</strong></div></>
+          : chef ? <><Avatar id={chef.avatar} /><div><span>{a.leaderId === me?.id ? 'Tu t’y colles…' : tete ? `${chef.name} s’y colle pour vous` : `${chef.name} s’y colle…`}</span><strong><Point />{coins(ici.points)}</strong><em>{texte(cran)}</em></div><Echelle n={a.current} max={max} /></>
+            : <><Marto pose="annonce" /><div><span>Qui ose ?</span><strong><Point />{coins(ici.points)}</strong><em>{texte(0)}</em></div></>}
       </section>
-      {ecran && !a.blind && <ul className="historique">{[...a.history].reverse().slice(0, 5).map((b) => <li key={b.at + b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} /><b>{qui(b.id)?.name}</b><span>{coins(b.amount)}</span></li>)}</ul>}
+      {ecran && !a.blind && <ul className="historique">{[...a.history].reverse().slice(0, 5).map((b) => <li key={b.at + b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} /><b>{qui(b.id)?.name}</b><span>{texte(b.cran)}</span></li>)}</ul>}
 
       {me && !ecran && <section className="pupitre">
         {exclu ? <p className="etat">Cette manche est réservée aux derniers du classement.</p>
-          : passe ? <p className="etat">Tu as passé. Regarde-les se ruiner.</p>
-            : a.blind ? (a.mine ? <p className="etat scelle"><Icone id="cadenas" />Mise secrète scellée : <b>{coins(a.mine)}</b></p> : <>
-              <div className="cadran"><Btn ton="violet" className="petit" aria-label="Baisser de 25" onClick={() => setAveugle((v) => Math.max(c.minBid, v - 25))}>−25</Btn><output><Piece />{coins(aveugle)}</output><Btn ton="violet" className="petit" aria-label="Monter de 25" onClick={() => setAveugle((v) => Math.min(solde, v + 25))}>+25</Btn></div>
-              <div className="rapides basses">{[50, 100, 250].map((r) => <Btn key={r} ton="violet" className="petit" onClick={() => setAveugle((v) => Math.min(solde, v + r))}>+{r}</Btn>)}</div>
-              <div className="secondaires sceller"><Btn disabled={solde < c.minBid || aveugle > solde} onClick={() => bid(aveugle)}>Sceller ma mise</Btn><Btn ton="nuit" muet onClick={passer}>Passer</Btn></div></>)
-              : perso ? <MisePerso min={min} max={solde} onBid={bid} onClose={() => setPerso(false)} />
-                : <>
-                  <div className={`rapides ${bloque > 0 ? 'gele' : ''}`}>
-                    {mises.map((m, i) => <Btn key={i} muet disabled={m > solde || !!tete || bloque > 0} onClick={() => bid(m)}><b>{a.current ? `+${RULES.quickRaises[i]}` : coins(m)}</b>{a.current > 0 && <small>{coins(m)}</small>}</Btn>)}
-                    {bloque > 0 && <p className="gel"><Icone id="blocage" />Bloqué {Math.ceil(bloque / 1000)} s</p>}
-                  </div>
-                  <div className="secondaires">
-                    <Btn ton="violet" disabled={solde < min || !!tete || bloque > 0} onClick={() => setPerso(true)}>Autre mise</Btn>
-                    <Btn ton="nuit" muet disabled={!!tete} onClick={passer}>Passer</Btn>
-                  </div>
-                  {solde < min && !tete && <p className="etat">Trop cher pour toi, cette fois.</p>}
-                  {tete ? <p className="engage">Réussi : +{coins(c.reward)} ou plus. Raté : −{coins(a.current)}.</p> : maMise > 0 && <p className="engage">Déjà engagé : {sideStake(maMise)} pièces, à gagner ou à perdre.</p>}
-                </>}
+          : passe ? <p className="etat">Tu as passé. Regarde-les s’enflammer.</p>
+            : a.blind ? (a.mine !== null ? <p className="etat scelle"><Icone id="cadenas" />Ton audace est scellée : <b>{coins(c.crans[a.mine]!.points)} points, {texte(a.mine)}</b></p> : <>
+              <div className="cadran"><Btn ton="violet" aria-label="Un cran de moins" disabled={secret <= 0} onClick={() => setSecret(Math.max(0, secret - 1))}>−</Btn><output><b><Point />{coins(c.crans[secret]!.points)}</b>{texte(secret)}</output><Btn ton="violet" aria-label="Un cran de plus" disabled={secret >= max} onClick={() => setSecret(Math.min(max, secret + 1))}>+</Btn></div>
+              <Echelle n={secret} max={max} />
+              <div className="secondaires sceller"><Btn onClick={() => bid(secret)}>Sceller mon audace</Btn><Btn ton="nuit" muet onClick={passer}>Passer</Btn></div></>)
+              : <>
+                <div className={`rapides ${bloque > 0 ? 'gele' : ''}`}>
+                  {choix.map((n) => n <= max ? <Btn key={n} muet disabled={!!tete || bloque > 0 || !essais} onClick={() => bid(n)}><b>{coins(c.crans[n]!.points)}</b><small>{texte(n)}</small></Btn> : <span key={n} className="cran-vide" />)}
+                  {bloque > 0 && <p className="gel"><Icone id="blocage" />Bloqué {Math.ceil(bloque / 1000)} s</p>}
+                </div>
+                {tete ? <p className="engage">Réussi <b>+{coins(ici.points)}</b> Raté <b className="moins">−{coins(lossOf(ici.points))}</b></p>
+                  : <div className="secondaires essais-ligne">
+                    <div><Essais n={essais} /><span>{essais ? `${essais} essai${essais > 1 ? 's' : ''}` : 'Plus d’essai'}</span></div>
+                    <Btn ton="nuit" muet onClick={passer}>Passer</Btn>
+                  </div>}
+              </>}
       </section>}
       {!me && !ecran && <p className="note">Tu regardes la partie.</p>}
     </div>
-  );
-}
-
-function MisePerso({ min, max, onBid, onClose }: { min: number; max: number; onBid: (n: number) => void; onClose: () => void }) {
-  const [v, setV] = useState('');
-  const n = Number(v);
-  return (
-    <form className="mise-perso" onSubmit={(e) => { e.preventDefault(); if (n < min) toast(`Il faut au moins ${coins(min)}.`); else if (n > max) toast(`Tu n’as que ${coins(max)} pièces.`); else onBid(n); }}>
-      <input className="champ" autoFocus inputMode="numeric" value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder={`${min} à ${max}`} aria-label="Ma mise" autoComplete="off" enterKeyHint="done" />
-      <div><Btn ton="nuit" type="button" onClick={onClose}>Retour</Btn><Btn type="submit" muet>Miser</Btn><Btn ton="orange" type="button" muet onClick={() => onBid(max)}>Tapis {coins(max)}</Btn></div>
-    </form>
   );
 }
 
@@ -119,8 +108,8 @@ export function Adjuge({ g, qui, me }: Ctx) {
     <div className="adjuge">
       <div className="frappe"><Eclat /><Socle /><Marteau /></div>
       <Titre as="h1">{w.id === me?.id ? 'C’est pour toi !' : 'Adjugé !'}</Titre>
-      <div className="gagnant"><Avatar id={w.avatar} /><div><b>{w.name}</b><span>remporte le défi pour</span></div><Solde v={g.bid} className="geant" /></div>
-      {g.auction?.blind && <ul className="revele">{[...g.auction.history].sort((a, b) => b.amount - a.amount).map((b) => <li key={b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} />{coins(b.amount)}</li>)}</ul>}
+      <div className="gagnant"><Avatar id={w.avatar} /><div><b>{w.name}</b><span>doit s’exécuter : {g.challenge!.crans[g.cran]!.texte ?? `cran ${g.cran}`}</span></div><Solde v={g.stakes?.win ?? 0} className="geant" /></div>
+      {g.auction?.blind && <ul className="revele">{[...g.auction.history].sort((a, b) => b.cran - a.cran).map((b) => <li key={b.id}><Avatar id={qui(b.id)?.avatar ?? 'bombe'} />cran {b.cran}</li>)}</ul>}
     </div>
   );
 }
@@ -132,12 +121,9 @@ const AVANT: Record<string, string> = {
   drawGuess: 'Tu découvriras le mot au top départ. Interdit d’écrire des lettres ou de parler.', consensus: 'Une question va être posée au groupe : devine qui sera le plus cité.',
 };
 const Enjeu = ({ g }: { g: GameView }) => (
-  <div className="enjeu">{g.stakes && <><span>Réussi <b>+{coins(g.stakes.win)}</b></span><span>Raté <b className="moins">−{coins(g.stakes.lose)}</b></span></>}
+  <div className="enjeu"><em className="exige"><Icone id="feu" />{g.challenge!.crans[Math.max(0, g.cran)]!.texte}</em>{g.stakes && <><span>Réussi <b>+{coins(g.stakes.win)}</b></span><span>Raté <b className="moins">{g.stakes.lose ? `−${coins(g.stakes.lose)}` : '0'}</b></span></>}
     {(['insured', 'doubled'] as const).map((k) => g[k] && <em key={k}><Icone id={k === 'insured' ? 'assurance' : 'double'} />{POWERS[k === 'insured' ? 'assurance' : 'double'].label}</em>)}{g.bonusMs !== 0 && <em><Icone id={g.bonusMs > 0 ? 'temps' : 'sabotage'} />{g.bonusMs > 0 ? '+' : '−'}{Math.round(Math.abs(g.bonusMs) / 1000)} s</em>}</div>
 );
-
-/** Rappel aux enchérisseurs battus : ils ont eux aussi quelque chose à gagner ou à perdre. */
-const MonPari = ({ g }: { g: GameView }) => (g.side ? <p className="mon-pari">Tu as enchéri : <b>−{g.side}</b> si le défi réussit, <b>+{g.side}</b> s’il rate.</p> : null);
 
 export function Preparation({ room, g, me, qui, ecran }: Ctx) {
   const c = g.challenge!, moi = g.performerId === me?.id, w = qui(g.performerId), foe = qui(g.opponentId);
@@ -153,8 +139,7 @@ export function Preparation({ room, g, me, qui, ecran }: Ctx) {
         {(c.kind && AVANT[c.kind]) && <p className="note">{AVANT[c.kind]}</p>}
         {oral && room.settings.voice === 'appel' && <p className="note"><Icone id="appel" /> Active ton micro dans votre appel.</p>}
         <Btn className="grand" disabled={c.duel && !foe} onClick={() => net.send({ t: 'go' })}>C’est parti !</Btn>
-      </> : <><MonPari g={g} />
-        <p className="note">{foe?.id === me?.id && me ? 'Tiens-toi prêt : c’est toi l’adversaire !' : oral ? 'Ouvre bien les yeux et les oreilles : tu voteras ensuite.' : 'Ça commence dans un instant.'}</p></>}
+      </> : <><p className="note">{foe?.id === me?.id && me ? 'Tiens-toi prêt : c’est toi l’adversaire !' : oral ? 'Ouvre bien les yeux et les oreilles : tu voteras ensuite.' : 'Ça commence dans un instant.'}</p></>}
     </div>
   );
 }
@@ -265,10 +250,10 @@ export function Resultat(ctx: Ctx) {
   return (
     <div className={`resultat ${r.outcome}`}>
       <Titre as="h1">{titre}</Titre>
-      {r.outcome === 'battle' && r.scores ? <ol className="scores">{r.scores.slice(0, 8).map((s, i) => { const gain = r.payouts.find((p) => p.id === s.id && p.reason !== 'Coup de pouce'); return <li key={s.id} style={{ animationDelay: `${i * 0.1}s` }}><Avatar id={qui(s.id)?.avatar ?? 'bombe'} /><b>{qui(s.id)?.name}</b><span>{s.label}</span><em>{gain ? `+${gain.delta}` : '0'}</em></li>; })}</ol>
+      {r.outcome === 'battle' && r.scores ? <ol className="scores">{r.scores.slice(0, 8).map((s, i) => { const gain = r.payouts.find((p) => p.id === s.id ); return <li key={s.id} style={{ animationDelay: `${i * 0.1}s` }}><Avatar id={qui(s.id)?.avatar ?? 'bombe'} /><b>{qui(s.id)?.name}</b><span>{s.label}</span><em>{gain ? `+${gain.delta}` : '0'}</em></li>; })}</ol>
         : <div className="resultat-duo">{r.outcome === 'success' ? <Pepette /> : r.outcome === 'fail' ? <Pepette triste /> : <Marto pose="choc" />}
           <div>{w && <Joueur p={w} />}{r.outcome !== 'cancelled' && <Solde v={r.net} signe className={`geant ${r.net < 0 ? 'perte' : ''}`} />}</div></div>}
-      {r.outcome === 'success' && <p className="note">Mise de {coins(r.bid)} récupérée, récompense {coins(r.net - r.pot)}{r.pot > 0 && <>, et {coins(r.pot)} pris aux autres</>}.</p>}
+      {(r.outcome === 'success' || r.outcome === 'fail') && r.cran >= 0 && <p className="note">{r.outcome === 'success' ? `Défi relevé au cran ${r.cran} sur 8.` : r.net ? `Le défi valait ${coins(r.points)} points au cran ${r.cran}.` : 'Aucun point perdu.'}</p>}
       {r.note && <p className="ev-texte">{r.note}</p>}
       {r.answer && <p className="reponse-finale"><span>Réponse</span>{r.answer}</p>}
       {r.votes && <p className="votes"><Icone id="oui" />{r.votes.yes}<Icone id="non" />{r.votes.no}</p>}

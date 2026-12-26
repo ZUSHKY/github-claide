@@ -165,7 +165,7 @@ function Reglages({ room, onClose }: { room: RoomView; onClose: () => void }) {
         <ChoixFormat value={s.format} onPick={(f) => patch({ format: f })} />
         <h4>Mode</h4>
         <div className="choix quatre">{([['solo', 2, 'Solo', 'couronne'], ['equipes', 2, '2 équipes', 'duel'], ['equipes', 3, '3 équipes', 'amis'], ['equipes', 4, '4 équipes', 'battle']] as const).map(([mode, teams, label, icone]) => <button type="button" key={label} aria-pressed={s.mode === mode && (mode === 'solo' || s.teams === teams)} onClick={() => patch({ mode, teams })}><Icone id={icone} /><b>{label}</b></button>)}</div>
-        <p className="note">{s.mode === 'solo' ? 'Chacun joue pour sa propre fortune.' : 'Chaque équipe partage une seule cagnotte. Au dessin, on devine pour les siens.'}</p>
+        <p className="note">{s.mode === 'solo' ? 'Chacun joue pour soi.' : 'Chaque équipe partage un seul score. Au dessin, on devine pour les siens.'}</p>
         <h4>Vous jouez…</h4>
         <div className="choix trois">{VOIX.map((v) => <button type="button" key={v.id} aria-pressed={s.voice === v.id} onClick={() => patch({ voice: v.id })}><Icone id={v.icone} /><b>{v.label}</b></button>)}</div>
         <p className="note">{VOIX.find((v) => v.id === s.voice)!.texte}</p>
@@ -199,7 +199,7 @@ function DefisMaison({ room, onClose }: { room: RoomView; onClose: () => void })
         <p className="note">Écrivez vos propres défis : le public votera pour dire s’ils sont réussis. Ils sortiront en priorité.</p>
         <input className="champ" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="Titre (ex. : L’imitation de Mamie)" aria-label="Titre du défi" />
         <textarea className="champ" value={text} maxLength={240} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Ce qu’il faut faire, en une ou deux phrases" aria-label="Consigne du défi" />
-        <div className="choix trois">{([1, 2, 3] as const).map((d) => <button type="button" key={d} aria-pressed={difficulty === d} onClick={() => setD(d)}><b>{DIFFICULTY[d].label}</b><small>{DIFFICULTY[d].reward} pièces</small></button>)}</div>
+        <div className="choix trois">{([1, 2, 3] as const).map((d) => <button type="button" key={d} aria-pressed={difficulty === d} onClick={() => setD(d)}><b>{DIFFICULTY[d].label}</b><small>{DIFFICULTY[d].reward} points</small></button>)}</div>
         <div className="choix trois">{[30, 60, 120].map((x) => <button type="button" key={x} aria-pressed={seconds === x} onClick={() => setS(x)}><b>{x < 120 ? `${x} s` : '2 min'}</b></button>)}</div>
         <Btn type="submit" className="grand" icone="plus">Ajouter ce défi</Btn>
       </form>

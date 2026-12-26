@@ -50,7 +50,13 @@ export function specOf(body: ChallengeBody): GameSpec | null {
 const base = (game: GameId, goal: number, startsAt: number, ms: number, data: Data): Session =>
   ({ game, startsAt, endsAt: startsAt + ms, score: 0, goal, done: false, finishedAt: null, data });
 
-export function createSession(spec: GameSpec, startsAt: number, ms: number, rng: Rng): Session {
+export function createSession(spec: GameSpec, startsAt: number, ms: number, rng: Rng, goal?: number): Session {
+  const s = freshSession(spec, startsAt, ms, rng);
+  if (goal !== undefined) s.goal = goal;
+  return s;
+}
+
+function freshSession(spec: GameSpec, startsAt: number, ms: number, rng: Rng): Session {
   if ('kind' in spec) {
     if (spec.kind === 'text') return base('text', 1, startsAt, ms, { game: 'text', question: spec.question, answers: spec.answers, wrong: [], ok: false });
     if (spec.kind === 'estimate') return base('estimate', 1, startsAt, ms, { game: 'estimate', question: spec.question, unit: spec.unit, answer: spec.answer, tol: spec.tolerance, given: null });
@@ -73,13 +79,17 @@ export function createSession(spec: GameSpec, startsAt: number, ms: number, rng:
       const L = GAME_LEVELS.targets[level];
       const list: Extract<Data, { game: 'targets' }>['list'] = [];
       // Vingt secondes de rab : la carte Temps bonus peut prolonger la partie.
+      let pieges = 0;
       for (let at = 300, id = 0; at < ms + 20_000; at += L.everyMs * (0.85 + rng() * 0.3), id++) {
         let x = 0, y = 0;
         for (let k = 0; k < 12; k++) {
           x = 0.1 + rng() * 0.8; y = 0.1 + rng() * 0.8;
           if (list.slice(-3).every((o) => Math.hypot(o.x - x, o.y - y) > 0.26)) break;
         }
-        list.push({ id, x: +x.toFixed(3), y: +y.toFixed(3), at: Math.round(at), ttl: L.ttlMs, bad: id > 1 && rng() < L.bad });
+        // Jamais plus de bombes que prévu : même au cran maximal, l'objectif reste atteignable.
+        const bad = id > 1 && pieges < id * L.bad && rng() < L.bad * 1.8;
+        if (bad) pieges++;
+        list.push({ id, x: +x.toFixed(3), y: +y.toFixed(3), at: Math.round(at), ttl: L.ttlMs, bad });
       }
       return base('targets', L.goal, startsAt, ms, { game: 'targets', list, hits: [] });
     }

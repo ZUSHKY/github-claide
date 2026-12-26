@@ -23,8 +23,8 @@ export interface Settings {
 }
 
 export interface PlayerStats {
-  bids: number; biggestBid: number; won: number; success: number; fail: number;
-  passes: number; powers: number; biggestGain: number; votes: number; spent: number;
+  bids: number; maxCran: number; won: number; success: number; fail: number;
+  passes: number; powers: number; biggestGain: number; votes: number;
 }
 
 export interface PlayerView {
@@ -39,7 +39,11 @@ export interface PlayerView {
 
 export interface ChallengeView {
   id: string; category: CategoryId; title: string; brief: string; difficulty: Difficulty | null;
-  seconds: number | null; reward: number; baseReward: number; minBid: number;
+  seconds: number | null; reward: number; baseReward: number;
+  /** Cran d'audace atteint, -1 si personne ne s'est encore lancé. */
+  cran: number;
+  /** Points et exigence à chaque cran, de 0 au maximum. Exigence inconnue pour un défi mystère. */
+  crans: { points: number; texte: string | null }[];
   kind: ChallengeBody['kind'] | null; validation: Validation | null;
   /** Contenu caché (défi mystère). */
   hidden: boolean;
@@ -50,15 +54,18 @@ export interface ChallengeView {
   duel: boolean; author?: string;
 }
 
-export interface BidView { id: string; amount: number; at: number }
+export interface BidView { id: string; cran: number; at: number }
 
 export interface AuctionView {
   blind: boolean;
+  /** Cran de tête, -1 si personne. */
   current: number; leaderId: string | null;
-  /** Mes enchères à l'aveugle : seul montant visible. */
-  mine: number;
+  /** Mon choix à l'aveugle : le seul visible. */
+  mine: number | null;
+  /** Essais restants de chacun pour cette manche. */
+  essais: Record<string, number>;
   history: BidView[];
-  /** À l'aveugle : qui a misé, sans le montant. */
+  /** À l'aveugle : qui a misé, sans le cran. */
   bidders: string[];
   passed: string[];
   eligible: string[];
@@ -102,9 +109,7 @@ export type Outcome = 'success' | 'fail' | 'cancelled' | 'passed' | 'battle';
 export interface Payout { id: string; delta: number; reason: string }
 export interface ResultView {
   outcome: Outcome; performerId: string | null; opponentId: string | null;
-  bid: number; reward: number; /** gain net du joueur, mise comprise */ net: number;
-  /** Pièces prises aux enchérisseurs battus et versées au gagnant. */
-  pot: number;
+  cran: number; /** Points visés. */ points: number; /** Points gagnés ou perdus par le candidat. */ net: number;
   answer: string | null; note: string | null;
   votes: { yes: number; no: number } | null;
   payouts: Payout[];
@@ -119,12 +124,10 @@ export interface GameView {
   event: EventId | null;
   challenge: ChallengeView | null;
   auction: AuctionView | null;
-  performerId: string | null; opponentId: string | null; bid: number;
+  performerId: string | null; opponentId: string | null; cran: number;
   insured: boolean; doubled: boolean; bonusMs: number;
-  /** Ce que le candidat gagne ou perd, mise comprise, selon le résultat. */
+  /** Ce que le candidat gagne ou perd selon le résultat. */
   stakes: { win: number; lose: number } | null;
-  /** Mon engagement si j'ai enchéri sans remporter le défi. */
-  side: number;
   session: SessionView | null;
   watch: SessionView | null;
   live: LiveView[];
@@ -157,7 +160,7 @@ export interface RoomView {
 }
 
 export type Fx =
-  | { k: 'bid'; id: string; amount: number }
+  | { k: 'bid'; id: string; cran: number }
   | { k: 'power'; id: string; power: PowerId; target?: string; mirror?: boolean }
   | { k: 'react'; id: string; r: ReactionId }
   | { k: 'extend'; ms: number }
@@ -176,7 +179,7 @@ export type C2S =
   | { t: 'customDel'; id: string }
   | { t: 'start' } | { t: 'kick'; id: string } | { t: 'host'; id: string }
   | { t: 'pause'; v: boolean } | { t: 'skip' } | { t: 'end' } | { t: 'again' } | { t: 'leave' }
-  | { t: 'bid'; round: number; amount: number }
+  | { t: 'bid'; round: number; cran: number }
   | { t: 'pass'; round: number }
   | { t: 'power'; power: PowerId; target?: string }
   | { t: 'opponent'; id: string }

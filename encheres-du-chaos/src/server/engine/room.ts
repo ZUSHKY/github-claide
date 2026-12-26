@@ -1,11 +1,12 @@
 /**
- * Une salle. Seule source de vérité : tout ce qui touche aux pièces, aux chronomètres et aux résultats passe par ici.
+ * Une salle. Seule source de vérité : tout ce qui touche aux points, aux chronomètres et aux résultats passe par ici.
  * Le moteur ne connaît ni le réseau ni l'horloge : l'hébergeur (Node ou Cloudflare) les lui fournit via `Io`.
  */
 import {
-  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, sideStake, isFormat,
+  AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, isFormat,
   type AvatarId, type CategoryId, type Difficulty, type EventId, type PowerId,
 } from '../../shared/config.ts';
+import { AUDACE, exigence, lossOf, pointsAt } from '../../shared/audace.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
 import type {
@@ -37,7 +38,7 @@ const DEFAULTS: Settings = { format: 'rapide', categories: [...CATEGORY_IDS], vo
 
 export function newRoom(code: string, now: number, format?: unknown): RoomState {
   return {
-    v: 1, code, createdAt: now, updatedAt: now, hostId: null, hostLostAt: null, players: [], banned: [],
+    v: 2, code, createdAt: now, updatedAt: now, hostId: null, hostLostAt: null, players: [], banned: [],
     settings: { ...DEFAULTS, categories: [...CATEGORY_IDS], format: isFormat(format) ? format : 'rapide' },
     customs: [], customAuthor: null, seen: [],
     phase: 'lobby', phaseStartedAt: now, phaseEndsAt: null, frozenAt: null, game: null, gamesPlayed: 0,
@@ -54,6 +55,11 @@ export class Room {
   constructor(public s: RoomState, private io: Io, public photos = new Map<string, string>()) {
     // Une salle ouverte avant une mise à jour du jeu reçoit les réglages apparus depuis.
     s.settings = { ...DEFAULTS, ...s.settings };
+    if (s.v !== 2) {
+      s.v = 2; s.game = null;
+      if (s.phase !== 'lobby') Object.assign(s, { phase: 'lobby', phaseEndsAt: null, frozenAt: null });
+      for (const p of s.players) Object.assign(p, { balance: RULES.startPoints, stats: emptyStats(), ready: false, mission: null, powers: [] });
+    }
     for (const p of s.players) { p.team ??= null; p.photo ??= 0; p.mission ??= null; }
   }
   get rng(): Rng { return this.io.rng; }
@@ -95,12 +101,12 @@ export class Room {
       if (p) Object.assign(p, { left: false, name, avatar, ready: false });
       else {
         p = {
-          id: uid(this.io.rng), token, name, avatar, joinedAt: now, ready: false, balance: RULES.startBalance,
-          powers: [], stats: emptyStats(), rescueRound: -9, left: false, team: null, photo: 0, mission: null,
+          id: uid(this.io.rng), token, name, avatar, joinedAt: now, ready: false, balance: RULES.startPoints,
+          powers: [], stats: emptyStats(), left: false, team: null, photo: 0, mission: null,
         };
         if (this.s.game) {
-          const lowest = Math.min(RULES.startBalance, ...this.active().map((x) => x.balance));
-          p.balance = Math.max(RULES.lateJoinMin, lowest);
+          // Un retardataire entre avec le score le plus bas de la table.
+          p.balance = Math.min(RULES.startPoints, ...this.active().map((x) => x.balance));
         }
         this.s.players.push(p);
       }
@@ -195,7 +201,7 @@ export class Room {
   /** Les coéquipiers, soi compris. En solo : soi seul. */
   mates(p: Player): Player[] { return this.teamMode && p.team !== null ? this.active().filter((x) => x.team === p.team) : [p]; }
   sameTeam(a: Player, b: Player): boolean { return a === b || (this.teamMode && a.team !== null && a.team === b.team); }
-  /** Tout mouvement de pièces passe par ici : une équipe partage une seule cagnotte. */
+  /** Tout mouvement de points passe par ici : une équipe partage un seul score. */
   credit(p: Player, delta: number): void {
     const v = Math.max(0, p.balance + delta);
     p.balance = v;
@@ -242,19 +248,19 @@ export class Room {
   private noteRound(g: Game, outcome: Outcome): void {
     const a = g.auction;
     if (!a || outcome === 'cancelled') return;
-    const best = (id: string) => Math.max(0, ...a.history.filter((b) => b.id === id).map((b) => b.amount));
+    const tries = (id: string) => a.history.filter((b) => b.id === id).length;
     const winner = this.player(g.performerId);
     for (const p of this.active()) {
-      const m = p.mission, mine = best(p.id);
+      const m = p.mission, mine = tries(p.id);
       if (m?.id === 'silence' && !m.done && a.eligible.includes(p.id)) { if (mine) m.n = 0; else this.note(p, 'silence'); }
       if (!winner || !mine || p === winner) continue;
-      if (mine >= 400) this.note(p, 'bluff');
-      if (m?.target === winner.id && g.bid >= 300) this.note(p, 'pousse');
+      if (mine >= 2) this.note(p, 'bluff');
+      if (m?.target === winner.id && g.cran >= 4) this.note(p, 'pousse');
     }
     if (!winner) return;
     this.note(winner, outcome === 'success' ? 'reussi' : 'rate');
-    if (g.bid <= g.challenge!.minBid + 25) this.note(winner, 'petitprix');
-    if (winner.mission?.target && best(winner.mission.target)) this.note(winner, 'souffle');
+    if (g.cran <= 1) this.note(winner, 'sage');
+    if (winner.mission?.target && tries(winner.mission.target)) this.note(winner, 'souffle');
   }
 
   // ─────────────────────────────── Selfies ───────────────────────────────
@@ -316,10 +322,10 @@ export class Room {
       if (g.auction && s.phase === 'auction') {
         g.auction.history = g.auction.history.filter((b) => b.id !== p.id);
         const best = this.bestBid(g.auction);
-        g.auction.current = best?.amount ?? 0; g.auction.leaderId = best?.id ?? null;
+        g.auction.current = best?.cran ?? -1; g.auction.leaderId = best?.id ?? null;
       }
       if ((g.performerId === p.id || g.opponentId === p.id) && ['ready', 'challenge', 'vote', 'judge', 'hammer'].includes(s.phase)) {
-        this.settle('cancelled', { note: `${p.name} a quitté la partie : la mise est rendue.` });
+        this.settle('cancelled', { note: `${p.name} a quitté la partie : aucun point perdu.` });
       } else this.recheck();
     }
   }
@@ -385,9 +391,9 @@ export class Room {
       case 'host': { const t = this.player(m.id); if (t && this.online(t.id)) { this.setHost(t.id); this.push(); } return; }
       case 'pause': return this.pause(m.v === true);
       case 'skip': return this.skip();
-      case 'end': if (g && this.inGame()) { if (g.bid && !g.result) this.refund(g); if (s.phase === 'missions') this.toPodium(); else this.finish(); this.push(); } return;
+      case 'end': if (g && this.inGame()) { if (s.phase === 'missions') this.toPodium(); else this.finish(); this.push(); } return;
       case 'again': return this.again();
-      case 'bid': return this.bid(p, m.round, m.amount, now);
+      case 'bid': return this.bid(p, m.round, m.cran, now);
       case 'pass': return this.pass(p, m.round);
       case 'power': return this.playPower(p, m.power, m.target, now);
       case 'opponent': {
@@ -472,7 +478,7 @@ export class Room {
     s.customs.push({
       id: `maison-${uid(this.io.rng, 6)}`, category, title, brief: text, difficulty,
       seconds: Math.min(180, Math.max(15, Math.round(Number(m.seconds) || 60))),
-      reward: DIFFICULTY[difficulty].reward, minBid: DIFFICULTY[difficulty].minBid, minPlayers: 2,
+      reward: DIFFICULTY[difficulty].reward, minPlayers: 2,
       body: { kind: 'oral', instructions: text }, author: p.name,
     });
     this.push();
@@ -490,7 +496,7 @@ export class Room {
     // Les places vides ne bloquent pas la partie : un absent pourra revenir et retrouver la sienne.
     const totalRounds = FORMATS[s.settings.format].rounds;
     for (const p of this.active()) {
-      Object.assign(p, { balance: RULES.startBalance, powers: [], stats: emptyStats(), rescueRound: -9, ready: false });
+      Object.assign(p, { balance: RULES.startPoints, powers: [], stats: emptyStats(), ready: false });
       if (s.settings.powers) for (let i = 0; i < RULES.startingPowers; i++) p.powers.push(drawPower(this, this.io.rng));
     }
     s.game = {
@@ -508,7 +514,7 @@ export class Room {
     const { s } = this;
     if (s.phase !== 'podium') return;
     s.players = s.players.filter((p) => !p.left);
-    for (const p of s.players) Object.assign(p, { ready: false, balance: RULES.startBalance, powers: [], mission: null });
+    for (const p of s.players) Object.assign(p, { ready: false, balance: RULES.startPoints, powers: [], mission: null });
     if (this.teamMode) this.fillTeams();
     s.game = null;
     this.enter('lobby', null);
@@ -556,12 +562,12 @@ export class Room {
       case 'auction': return this.toHammer();
       case 'hammer': return g.performerId ? this.toReady() : this.afterRound(true);
       case 'ready': {
-        if (!this.online(g.performerId!)) return this.settle('cancelled', { note: 'Le gagnant est introuvable : la mise est rendue.' });
+        if (!this.online(g.performerId!)) return this.settle('cancelled', { note: 'Le gagnant est introuvable : aucun point perdu.' });
         return this.toChallenge();
       }
       case 'challenge': return this.endChallenge();
       case 'vote': return this.closeVote();
-      case 'judge': return this.settle('cancelled', { note: 'Égalité non tranchée : la mise est rendue.' });
+      case 'judge': return this.settle('cancelled', { note: 'Égalité non tranchée : aucun point perdu.' });
       case 'result': return this.afterRound(false);
       case 'ranks': {
         if (g.pauseAsked || g.paused) { g.paused = true; g.pauseAsked = false; this.s.phaseEndsAt = null; return; }
@@ -595,7 +601,7 @@ export class Room {
     const { s } = this;
     if (!this.inGame()) return;
     if (['ready', 'challenge', 'vote', 'judge'].includes(s.phase)) {
-      this.settle('cancelled', { note: s.game!.event === 'battle' ? 'L’hôte a passé le battle royale.' : 'L’hôte a passé ce défi : la mise est rendue.' });
+      this.settle('cancelled', { note: s.game!.event === 'battle' ? 'L’hôte a passé le battle royale.' : 'L’hôte a passé ce défi : aucun point perdu.' });
     } else if (s.phase === 'auction') return 'Laisse les enchères se terminer.';
     else if (s.game!.paused) return this.pause(false);
     else this.advance();
@@ -610,7 +616,7 @@ export class Room {
     this.strokes = [];
     g.event = this.drawEvent(g);
     if (g.event !== 'battle') this.setChallenge(g, this.draw_(g, g.event === 'jackpot' ? { difficulty: 3, noMystery: true } : {}));
-    if (g.event === 'bonus') for (const side of this.sidesOf(this.active())) this.credit(side[0]!, RULES.bonusCoins);
+    if (g.event === 'bonus') for (const side of this.sidesOf(this.active())) this.credit(side[0]!, RULES.bonusPoints);
     if (g.event) this.enter('event', PHASE_MS.event);
     else this.toReveal();
   }
@@ -651,7 +657,7 @@ export class Room {
   private toAuction(): void {
     const g = this.s.game!;
     g.auction = {
-      blind: g.event === 'aveugle', current: 0, leaderId: null, history: [], passed: [],
+      blind: g.event === 'aveugle', current: -1, leaderId: null, history: [], passed: [], used: {},
       eligible: this.eligible(g), extendedMs: 0, blocked: {}, blockedOnce: [],
     };
     this.enter('auction', RULES.auctionMs);
@@ -668,39 +674,40 @@ export class Room {
     return all.filter((p) => ranks[p.id]! >= limit).map((p) => p.id);
   }
 
-  private bestBid(a: Auction): { id: string; amount: number } | null {
-    // Le premier arrivé garde l'avantage à montant égal.
-    return a.history.reduce<{ id: string; amount: number } | null>((m, b) => (!m || b.amount > m.amount ? b : m), null);
+  private bestBid(a: Auction): { id: string; cran: number } | null {
+    // Le premier arrivé garde l'avantage à audace égale.
+    return a.history.reduce<{ id: string; cran: number } | null>((m, b) => (!m || b.cran > m.cran ? b : m), null);
   }
 
-  private bid(p: Player, round: number, amount: number, now: number): string | void {
+  private bid(p: Player, round: number, cran: number, now: number): string | void {
     const { s } = this;
     const g = s.game, a = g?.auction;
     if (!g || !a || s.phase !== 'auction' || g.round !== round) return 'Trop tard, les enchères sont closes.';
     if (!a.eligible.includes(p.id)) return 'Tu ne peux pas enchérir pendant cette manche.';
     if (a.passed.includes(p.id)) return 'Tu as déjà passé.';
     if ((a.blocked[p.id] ?? 0) > now) return 'Tu es bloqué !';
-    if (typeof amount !== 'number' || !Number.isInteger(amount) || amount <= 0) return 'Mise invalide.';
-    if (amount > p.balance) return 'Tu n’as pas assez de pièces.';
-    const min = g.challenge!.minBid;
-    if (amount < min) return `La mise minimale est de ${min} pièces.`;
+    if (typeof cran !== 'number' || !Number.isInteger(cran) || cran < 0 || cran > AUDACE.max) return 'Surenchère invalide.';
     if (a.blind) {
-      if (a.history.some((b) => b.id === p.id)) return 'Ta mise secrète est déjà scellée.';
+      if (a.history.some((b) => b.id === p.id)) return 'Ton choix secret est déjà scellé.';
     } else {
+      if ((a.used[p.id] ?? 0) >= AUDACE.essais) return `Tu as utilisé tes ${AUDACE.essais} essais pour cette manche.`;
       if (a.leaderId === p.id) return 'Tu es déjà en tête.';
       const leader = this.player(a.leaderId);
       if (leader && this.sameTeam(leader, p)) return 'Ton équipe est déjà en tête.';
-      if (amount <= a.current) return 'Quelqu’un a été plus rapide : l’enchère est montée.';
+      if (cran <= a.current) return 'Quelqu’un a été plus rapide : l’audace est montée.';
+      // Avant la première surenchère, on peut prendre le défi tel quel (cran 0) ou se lancer jusqu'au cran 2.
+      if (cran - a.current > Math.max(...AUDACE.pas)) return `Un essai monte de ${Math.max(...AUDACE.pas)} crans au maximum.`;
     }
     if (!a.history.length && !a.blind) this.note(p, 'ouvre');
-    if (amount === p.balance) this.note(p, 'tapis');
+    if (!a.blind && a.current >= 0 && cran - a.current >= 3) this.note(p, 'saut');
     if (s.phaseEndsAt! - now <= RULES.snipeWindowMs) this.note(p, 'sursaut');
-    a.history.push({ id: p.id, amount, at: now });
-    p.stats.bids++; p.stats.biggestBid = Math.max(p.stats.biggestBid, amount);
+    a.history.push({ id: p.id, cran, at: now });
+    a.used[p.id] = (a.used[p.id] ?? 0) + 1;
+    p.stats.bids++; p.stats.maxCran = Math.max(p.stats.maxCran, cran);
     if (!a.blind) {
-      a.current = amount; a.leaderId = p.id;
+      a.current = cran; a.leaderId = p.id;
       if (s.phaseEndsAt! - now <= RULES.snipeWindowMs) this.extendAuction(now + RULES.snipeAddMs);
-      this.fx({ k: 'bid', id: p.id, amount });
+      this.fx({ k: 'bid', id: p.id, cran });
     }
     this.recheck();
     this.push();
@@ -720,7 +727,7 @@ export class Room {
     const g = this.s.game, a = g?.auction;
     if (!g || !a || this.s.phase !== 'auction' || g.round !== round || a.passed.includes(p.id) || !a.eligible.includes(p.id)) return;
     if (!a.blind && a.leaderId === p.id) return 'Tu es en tête : impossible de passer.';
-    if (a.blind && a.history.some((b) => b.id === p.id)) return 'Ta mise secrète est déjà scellée.';
+    if (a.blind && a.history.some((b) => b.id === p.id)) return 'Ton choix secret est déjà scellé.';
     a.passed.push(p.id); p.stats.passes++;
     this.recheck();
     this.push();
@@ -729,11 +736,11 @@ export class Room {
   /** Quelqu'un peut-il encore changer l'issue de l'enchère ? */
   private auctionOver(g: Game): boolean {
     const a = g.auction!;
-    const floor = Math.max(a.current + 1, g.challenge!.minBid);
+    if (!a.blind && a.current >= AUDACE.max) return true;
     const leader = this.player(a.leaderId);
     return !this.present().some((p) =>
       a.eligible.includes(p.id) && !a.passed.includes(p.id)
-      && (a.blind ? p.balance >= g.challenge!.minBid && !a.history.some((b) => b.id === p.id) : !(leader && this.sameTeam(leader, p)) && p.balance >= floor));
+      && (a.blind ? !a.history.some((b) => b.id === p.id) : !(leader && this.sameTeam(leader, p)) && (a.used[p.id] ?? 0) < AUDACE.essais));
   }
 
   private toHammer(): void {
@@ -741,11 +748,10 @@ export class Room {
     const best = this.bestBid(a);
     const winner = this.player(best?.id);
     this.enter('hammer', PHASE_MS.hammer);
-    if (!best || !winner || winner.balance < best.amount) { this.pay('passed', {}); return; }
-    a.current = best.amount; a.leaderId = winner.id;
-    g.performerId = winner.id; g.bid = best.amount;
-    this.credit(winner, -best.amount);
-    winner.stats.won++; winner.stats.spent += best.amount;
+    if (!best || !winner) { this.pay('passed', {}); return; }
+    a.current = best.cran; a.leaderId = winner.id;
+    g.performerId = winner.id; g.cran = best.cran;
+    winner.stats.won++;
   }
 
   // ─────────────────────────────── Pouvoirs ───────────────────────────────
@@ -769,6 +775,9 @@ export class Room {
     this.fx({ k: 'power', id: p.id, power, ...(victim ? { target: victim.id } : {}), ...(mirror >= 0 ? { mirror: true } : {}) });
     this.push();
   }
+
+  /** Durée du défi au cran atteint. */
+  seconds(g: Game): number { return exigence(g.challenge!, g.cran).seconds; }
 
   addTime(ms: number): void {
     const { s } = this, g = s.game!;
@@ -810,19 +819,20 @@ export class Room {
     const g = this.s.game!, c = g.challenge!;
     if (isDuel(c.body) && !this.player(g.opponentId)) {
       const foes = this.foes(this.player(g.performerId)!);
-      if (!foes.length) return this.settle('cancelled', { note: 'Aucun adversaire disponible : la mise est rendue.' });
+      if (!foes.length) return this.settle('cancelled', { note: 'Aucun adversaire disponible : aucun point perdu.' });
       g.opponentId = pick(this.io.rng, foes).id;
     }
     const start = this.io.now() + RULES.countdownMs;
-    const ms = c.seconds * 1000 + g.bonusMs;
+    const voulu = exigence(c, g.cran);
+    const ms = Math.max(3000, voulu.seconds * 1000 + g.bonusMs);
     const spec = specOf(c.body);
-    if (spec) this.openSessions(g, spec, start, ms, [g.performerId!, ...(g.opponentId ? [g.opponentId] : [])]);
+    if (spec) this.openSessions(g, spec, start, ms, [g.performerId!, ...(g.opponentId ? [g.opponentId] : [])], voulu.goal);
     if (c.body.kind === 'drawGuess') g.word = pick(this.io.rng, c.body.words);
     this.enter('challenge', ms, start);
   }
 
-  private openSessions(g: Game, spec: GameSpec, start: number, ms: number, ids: string[]): void {
-    const first = createSession(spec, start, ms, this.io.rng);
+  private openSessions(g: Game, spec: GameSpec, start: number, ms: number, ids: string[], goal?: number): void {
+    const first = createSession(spec, start, ms, this.io.rng, goal);
     for (const id of ids) g.sessions[id] = structuredClone(first);
   }
 
@@ -860,7 +870,7 @@ export class Room {
       const theirs = g.opponentId ? g.sessions[g.opponentId] : null;
       if (theirs) {
         const c = compare(mine, theirs);
-        return c === 0 ? this.settle('cancelled', { note: 'Égalité parfaite : la mise est rendue.' }) : this.settle(c < 0 ? 'success' : 'fail');
+        return c === 0 ? this.settle('cancelled', { note: 'Égalité parfaite : aucun point perdu.' }) : this.settle(c < 0 ? 'success' : 'fail');
       }
       return this.settle(isSuccess(mine) ? 'success' : 'fail', { answer: answerOf(mine) });
     }
@@ -873,7 +883,7 @@ export class Room {
       const tally: Record<string, number> = {};
       for (const [id, c] of Object.entries(g.choices)) if (id !== g.performerId) tally[c] = (tally[c] ?? 0) + 1;
       const top = Math.max(0, ...Object.values(tally));
-      if (!top) return this.settle('cancelled', { note: 'Personne n’a répondu : la mise est rendue.' });
+      if (!top) return this.settle('cancelled', { note: 'Personne n’a répondu : aucun point perdu.' });
       const names = Object.keys(tally).filter((k) => tally[k] === top).map((k) => this.player(k)?.name ?? '?');
       return this.settle(mineChoice && tally[mineChoice] === top ? 'success' : 'fail', { answer: `Choix du groupe : ${names.join(' et ')} (${top} voix)` });
     }
@@ -884,7 +894,7 @@ export class Room {
 
   private toVote(): void {
     const g = this.s.game!;
-    if (!this.voters(g).length) return this.settle('cancelled', { note: 'Personne pour juger : la mise est rendue.' });
+    if (!this.voters(g).length) return this.settle('cancelled', { note: 'Personne pour juger : aucun point perdu.' });
     this.enter('vote', PHASE_MS.vote);
   }
 
@@ -899,7 +909,7 @@ export class Room {
     if (yes !== no) return this.settle(yes > no ? 'success' : 'fail');
     const eligible = this.voters(g);
     const judge = eligible.find((p) => p.id === this.s.hostId) ?? eligible[0];
-    if (!judge) return this.settle('cancelled', { note: 'Personne pour trancher : la mise est rendue.' });
+    if (!judge) return this.settle('cancelled', { note: 'Personne pour trancher : aucun point perdu.' });
     g.judgeId = judge.id;
     this.enter('judge', PHASE_MS.judge);
   }
@@ -956,29 +966,12 @@ export class Room {
 
   // ─────────────────────────────── Résultats ───────────────────────────────
 
-  /** Les enchérisseurs battus et ce que chacun engage. */
-  private sides(g: Game): { id: string; stake: number }[] {
-    const best = new Map<Player, number>();
-    const w = this.s.players.find((x) => x.id === g.performerId);
-    // Une équipe n'engage qu'une fois sa cagnotte, sur sa plus haute mise.
-    for (const b of [...(g.auction?.history ?? [])].sort((x, y) => y.amount - x.amount)) {
-      const p = this.player(b.id);
-      if (p && !(w && this.sameTeam(w, p)) && ![...best.keys()].some((x) => this.sameTeam(x, p))) best.set(p, b.amount);
-    }
-    return [...best].map(([p, amount]) => ({ id: p.id, stake: Math.min(sideStake(amount), p.balance) }));
-  }
-  /** Bilan du candidat, mise comprise, dans les deux cas. */
+  /** Points visés par le candidat, cartes et événements compris. */
+  private points(g: Game): number { return pointsAt(g.reward, g.cran) * (g.doubled ? 2 : 1); }
+  /** Ce que le candidat gagne ou perd, dans les deux cas. */
   private stakes(g: Game): { win: number; lose: number } {
-    const balance = this.player(g.performerId)?.balance ?? 0;
-    return {
-      win: g.reward + (g.doubled ? g.baseReward : 0) + this.sides(g).reduce((n, x) => n + x.stake, 0),
-      lose: g.bid + (g.doubled ? Math.min(g.bid, balance) : 0) - (g.insured ? Math.floor(g.bid * RULES.insuranceRate) : 0),
-    };
-  }
-
-  private refund(g: Game): void {
-    const p = this.s.players.find((x) => x.id === g.performerId);
-    if (p) this.credit(p, g.bid);
+    const win = this.points(g);
+    return { win, lose: g.insured ? 0 : Math.min(lossOf(win), this.player(g.performerId)?.balance ?? 0) };
   }
 
   private settle(outcome: Outcome, more: { answer?: string | null; note?: string } = {}): void {
@@ -987,14 +980,14 @@ export class Room {
     this.enter('result', PHASE_MS.result);
   }
 
-  /** Verse ou retire les pièces. `g.result` garantit qu'une manche n'est payée qu'une seule fois. */
+  /** Donne ou retire les points. `g.result` garantit qu'une manche n'est payée qu'une seule fois. */
   private pay(outcome: Outcome, more: { answer?: string | null; note?: string }): void {
     const { s } = this, g = s.game!;
     if (g.result) return;
     const p = s.players.find((x) => x.id === g.performerId) ?? null;
     const payouts: Payout[] = [];
     const cards: ResultView['cards'] = [];
-    let net = 0, pot = 0;
+    let net = 0;
     const give = (id: string, delta: number, reason: string) => {
       const x = s.players.find((y) => y.id === id);
       if (!x || !delta) return;
@@ -1003,10 +996,7 @@ export class Room {
     };
 
     if (outcome === 'success' && p) {
-      // La mise est un pari : elle revient au gagnant, avec la récompense et la part des enchérisseurs battus.
-      this.refund(g);
-      for (const x of this.sides(g)) { give(x.id, -x.stake, 'Pari perdu'); pot += x.stake; }
-      net = g.reward + (g.doubled ? g.baseReward : 0) + pot;
+      net = this.stakes(g).win;
       give(p.id, net, 'Défi réussi');
       p.stats.success++; p.stats.biggestGain = Math.max(p.stats.biggestGain, net);
       const hit = g.guesses.find((x) => x.ok);
@@ -1014,13 +1004,11 @@ export class Room {
       if (hit && !(finder && this.sameTeam(finder, p))) give(hit.id, RULES.guessBounty, 'Mot trouvé');
       if (g.challenge!.difficulty === 3 || g.challenge!.category === 'mystere') this.giveCard(p, cards);
     } else if (outcome === 'fail' && p) {
-      net = -g.bid;
+      net = -this.stakes(g).lose;
       p.stats.fail++;
-      if (g.doubled) { const extra = Math.min(g.bid, p.balance); give(p.id, -extra, 'Double ou rien'); net -= extra; }
-      if (g.insured) { const back = Math.floor(g.bid * RULES.insuranceRate); give(p.id, back, 'Assurance'); net += back; }
-      for (const x of this.sides(g)) give(x.id, x.stake, 'Pari gagné');
+      give(p.id, net, 'Défi raté');
       if (g.opponentId) give(g.opponentId, RULES.duelBounty, 'Duel gagné');
-    } else if (outcome === 'cancelled' && p) this.refund(g);
+    }
 
     let scores: LiveView[] | null = null;
     if (Object.keys(g.sessions).length > 1) {
@@ -1029,7 +1017,7 @@ export class Room {
       if (outcome === 'battle') {
         // En équipe, seul le meilleur de chaque camp rapporte : les équipes inégales restent à armes égales.
         const sides = this.sidesOf(order.map((id) => this.player(id)!)).map((x) => x[0]!.id);
-        const prizes = sides.length <= 3 ? [300, 100] : [400, 250, 150];
+        const prizes = sides.length <= 3 ? [300, 150] : [300, 200, 100];
         let rank = 0;
         sides.forEach((id, i) => {
           if (i > 0 && compare(g.sessions[sides[i - 1]!]!, g.sessions[id]!) !== 0) rank = i;
@@ -1041,13 +1029,8 @@ export class Room {
     }
     this.noteRound(g, outcome);
     if (g.round % RULES.cardEveryRounds === 0 && g.round < g.totalRounds && outcome !== 'passed') for (const x of this.active()) this.giveCard(x, cards);
-    for (const [x] of this.sidesOf(this.active()) as [Player][]) {
-      if (x.balance < RULES.rescueFloor && g.round - x.rescueRound >= RULES.rescueCooldownRounds) {
-        give(x.id, RULES.rescueFloor - x.balance, 'Coup de pouce'); x.rescueRound = g.round;
-      }
-    }
     g.result = {
-      outcome, performerId: g.performerId, opponentId: g.opponentId, bid: g.bid, reward: g.reward, net, pot,
+      outcome, performerId: g.performerId, opponentId: g.opponentId, cran: g.cran, points: g.cran >= 0 ? this.points(g) : 0, net,
       answer: more.answer ?? null, note: more.note ?? null,
       votes: Object.keys(g.votes).length ? this.tally(g) : null, payouts, cards, scores,
     };
@@ -1084,12 +1067,12 @@ export class Room {
       if (top && top.n > 0 && (list.length < 2 || list[1]!.n < top.n)) out.push({ id: top.p.id, title, text: text(top.n) });
     };
     const s = (n: number) => (n > 1 ? 's' : '');
-    best('Le flambeur', (p) => p.stats.biggestBid, (n) => `Une enchère à ${n} pièces`);
+    best('Le casse-cou', (p) => p.stats.maxCran, (n) => `Une surenchère au cran ${n}`);
     best('La machine', (p) => p.stats.success, (n) => `${n} défi${s(n)} réussi${s(n)}`);
-    best('Le coup du siècle', (p) => p.stats.biggestGain, (n) => `+${n} pièces en une manche`);
+    best('Le coup du siècle', (p) => p.stats.biggestGain, (n) => `+${n} points en une manche`);
     best('Le plus courageux', (p) => p.stats.fail, (n) => `${n} défi${s(n)} raté${s(n)}, tête haute`);
-    best('Le bluffeur', (p) => p.stats.bids - p.stats.won * 2, () => 'A fait monter les prix sans s’y coller');
-    best('Le radin', (p) => p.stats.passes, (n) => `A passé ${n} fois`);
+    best('Le bluffeur', (p) => p.stats.bids - p.stats.won * 2, () => 'A poussé les autres à la folie sans s’y coller');
+    best('Le prudent', (p) => p.stats.passes, (n) => `A passé ${n} fois`);
     best('Le tricheur légal', (p) => p.stats.powers, (n) => `${n} carte${s(n)} jouée${s(n)}`);
     return out.slice(0, 5);
   }
@@ -1153,17 +1136,17 @@ export class Room {
       challenge: this.challengeView(g, me),
       auction: a && {
         blind: a.blind,
-        current: a.blind && s.phase === 'auction' ? 0 : a.current,
+        current: a.blind && s.phase === 'auction' ? -1 : a.current,
         leaderId: a.blind && s.phase === 'auction' ? null : a.leaderId,
-        mine: a.history.filter((b) => b.id === me).at(-1)?.amount ?? 0,
+        mine: a.blind ? a.history.find((b) => b.id === me)?.cran ?? null : null,
+        essais: Object.fromEntries(a.eligible.map((id) => [id, a.blind ? 1 : AUDACE.essais - (a.used[id] ?? 0)])),
         history: a.blind && s.phase === 'auction' ? [] : a.history.slice(-12),
         bidders: [...new Set(a.history.map((b) => b.id))],
         passed: a.passed, eligible: a.eligible, extendedMs: a.extendedMs, blocked: a.blocked,
       },
-      performerId: g.performerId, opponentId: g.opponentId, bid: g.bid,
+      performerId: g.performerId, opponentId: g.opponentId, cran: g.cran,
       insured: g.insured, doubled: g.doubled, bonusMs: g.bonusMs,
       stakes: g.performerId && !g.result ? this.stakes(g) : null,
-      side: g.performerId && !g.result ? this.sides(g).find((x) => x.id === me)?.stake ?? 0 : 0,
       session: showSessions && mine ? viewOf(mine) : null,
       watch: showSessions && watched ? viewOf(watched) : null,
       live: showSessions ? Object.keys(g.sessions).map((id) => this.live(id, g)) : [],
@@ -1183,13 +1166,18 @@ export class Room {
     const { phase } = this.s;
     const secret = c.category === 'mystere' && ['event', 'reveal', 'auction'].includes(phase);
     const spied = secret && me !== null && g.spies.includes(me);
-    const shared = { id: `${g.round}-${g.used.length}`, category: c.category, reward: g.reward, baseReward: g.baseReward, minBid: c.minBid, spied };
+    const a = g.auction, montre = !(a?.blind && phase === 'auction');
+    const cran = g.cran >= 0 ? g.cran : montre ? a?.current ?? -1 : -1;
+    const shared = {
+      id: `${g.round}-${g.used.length}`, category: c.category, reward: g.reward, baseReward: g.baseReward, spied, cran,
+      crans: Array.from({ length: AUDACE.max + 1 }, (_, n) => ({ points: pointsAt(g.reward, n), texte: secret && !spied ? null : exigence(c, n).texte })),
+    };
     if (secret && !spied) {
-      return { ...shared, title: 'Défi mystère', brief: 'Personne ne sait ce qui t’attend. Mise à tes risques et périls.', difficulty: null, seconds: null, kind: null, validation: null, hidden: true, duel: false };
+      return { ...shared, title: 'Défi mystère', brief: 'Personne ne sait ce qui t’attend. Lance-toi à tes risques et périls.', difficulty: null, seconds: null, kind: null, validation: null, hidden: true, duel: false };
     }
     const instructions = 'instructions' in c.body ? c.body.instructions : undefined;
     return {
-      ...shared, title: c.title, brief: c.brief, difficulty: c.difficulty, seconds: c.seconds, kind: c.body.kind,
+      ...shared, title: c.title, brief: c.brief, difficulty: c.difficulty, seconds: exigence(c, cran).seconds, kind: c.body.kind,
       validation: validationOf(c.body), hidden: false, duel: isDuel(c.body),
       ...(instructions ? { instructions } : {}), ...(c.author ? { author: c.author } : {}),
     };
@@ -1198,7 +1186,7 @@ export class Room {
 
 function blankRound() {
   return {
-    event: null, challenge: null, reward: 0, baseReward: 0, spies: [], auction: null, performerId: null, opponentId: null, bid: 0,
+    event: null, challenge: null, reward: 0, baseReward: 0, spies: [], auction: null, performerId: null, opponentId: null, cran: -1,
     insured: false, doubled: false, bonusMs: 0, sabotaged: false, bonanza: false, sessions: {}, votes: {}, judgeId: null, choices: {}, word: null, guesses: [], result: null,
   } satisfies Partial<Game>;
 }

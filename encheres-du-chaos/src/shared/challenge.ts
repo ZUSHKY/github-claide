@@ -25,8 +25,8 @@ export interface Challenge {
   brief: string;
   difficulty: Difficulty;
   seconds: number;
+  /** Points de base, au cran 0. */
   reward: number;
-  minBid: number;
   minPlayers: number;
   body: ChallengeBody;
   /** Pseudo de l'auteur pour un défi ajouté par l'hôte. */

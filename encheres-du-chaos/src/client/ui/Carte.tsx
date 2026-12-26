@@ -2,12 +2,11 @@ import { CATEGORIES, DIFFICULTY, POWERS, type PowerId } from '../../shared/confi
 import type { ChallengeView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Icone } from '../art/Icone.tsx';
-import { Piece } from '../art/Marto.tsx';
+import { Point } from './commun.tsx';
 
 export const Flammes = ({ n }: { n: number | null }) => (
   <span className="flammes" aria-label={n ? DIFFICULTY[n as 1].label : 'Difficulté inconnue'}>{[1, 2, 3].map((i) => <Icone key={i} id="feu" className={n && i <= n ? '' : 'eteint'} />)}</span>
 );
-const duree = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60}` : ''}` : `${s} s`);
 
 /** La carte de défi. `mini` : version couchée affichée pendant les enchères. */
 export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?: boolean; corps?: string }) {
@@ -21,9 +20,9 @@ export function CarteDefi({ c, mini = false, corps }: { c: ChallengeView; mini?:
           <h3>{c.title}</h3>
           <p>{corps ?? (c.spied && c.instructions ? c.instructions : c.brief)}</p>
           <div className="carte-infos">
-            <span className="gain"><Piece /><b>{coins(c.reward)}</b>{c.reward !== c.baseReward && <s>{coins(c.baseReward)}</s>}</span>
+            <span className="gain"><Point /><b>{coins(c.crans[Math.max(0, c.cran)]!.points)}</b>{c.reward !== c.baseReward && c.cran < 1 && <s>{coins(c.baseReward)}</s>}</span>
             <span><Flammes n={c.difficulty} /></span>
-            <span className="info-txt">{c.seconds ? duree(c.seconds) : '? s'}</span>
+            <span className="info-txt">{c.crans[Math.max(0, c.cran)]!.texte ?? '? s'}</span>
             <span className="info-txt">{c.validation === null ? 'Jugement : ?' : c.validation === 'vote' ? 'Vote du public' : 'Jugé par le jeu'}</span>
           </div>
         </div>
@@ -39,3 +38,8 @@ export function CartePouvoir({ id, petit = false }: { id: PowerId; petit?: boole
     </span>
   );
 }
+
+/** L'échelle d'audace : huit crans, de plus en plus chauds. */
+export const Echelle = ({ n, max = 8 }: { n: number; max?: number }) => (
+  <span className="echelle" role="img" aria-label={n < 0 ? 'Personne ne s’est lancé' : `Cran ${n} sur ${max}`}>{Array.from({ length: max }, (_, i) => <i key={i} className={i < n ? 'plein' : ''} style={{ height: `${34 + i * 9}%` }} />)}</span>
+);

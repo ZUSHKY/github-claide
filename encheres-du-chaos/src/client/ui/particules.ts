@@ -1,5 +1,5 @@
-/** Confettis, pièces et étincelles, dessinés sur un seul canevas qui dort quand il n'y a rien à montrer. */
-type Kind = 'confetti' | 'piece' | 'etoile' | 'braise' | 'larme';
+/** Confettis, étoiles et étincelles, dessinés sur un seul canevas qui dort quand il n'y a rien à montrer. */
+type Kind = 'confetti' | 'etoile' | 'braise' | 'larme';
 interface P { k: Kind; x: number; y: number; vx: number; vy: number; r: number; a: number; va: number; life: number; max: number; c: string }
 const COLORS = ['#7950F2', '#FFC83D', '#FF6333', '#F9F1DF', '#A58BFF', '#FF9A73'];
 let cv: HTMLCanvasElement | null = null, g: CanvasRenderingContext2D | null = null, raf = 0, last = 0;
@@ -28,12 +28,7 @@ function frame(t: number) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
     g!.save(); g!.translate(p.x, p.y); g!.globalAlpha = Math.min(1, (p.max - p.life) * 3); g!.fillStyle = p.c;
     if (p.k === 'confetti') { g!.rotate(p.a); g!.scale(1, Math.cos(p.a * 1.7)); g!.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2); }
-    else if (p.k === 'piece') {
-      g!.rotate(0.3); const w = Math.max(0.18, Math.abs(Math.cos(p.a)));
-      g!.beginPath(); g!.ellipse(2, 2, p.r * w + 2, p.r, 0, 0, 7); g!.fillStyle = '#E0921A'; g!.fill(); g!.stroke();
-      g!.beginPath(); g!.ellipse(0, 0, p.r * w, p.r, 0, 0, 7); g!.fillStyle = '#FFC83D'; g!.fill(); g!.stroke();
-      g!.beginPath(); g!.ellipse(0, 0, p.r * w * 0.6, p.r * 0.6, 0, 0, 7); g!.strokeStyle = '#E0921A'; g!.stroke(); g!.strokeStyle = '#170A38';
-    } else if (p.k === 'etoile') {
+    else if (p.k === 'etoile') {
       g!.rotate(p.a); g!.beginPath();
       for (let i = 0; i < 8; i++) { const r = i % 2 ? p.r * 0.36 : p.r, a = (i * Math.PI) / 4; g!.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
       g!.closePath(); g!.fill(); g!.stroke();
@@ -49,13 +44,13 @@ export function gerbe(k: Kind, n: number, x = innerWidth / 2, y = innerHeight / 
   ready();
   for (let i = 0; i < n && ps.length < 420; i++) {
     const a = rnd(-Math.PI, 0), v = rnd(220, 780) * force;
-    ps.push({ k, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: k === 'piece' ? rnd(9, 16) : k === 'etoile' ? rnd(8, 18) : rnd(4, 8), a: rnd(0, 6), va: rnd(-9, 9), life: 0, max: rnd(0.9, 2), c: k === 'larme' ? '#A58BFF' : k === 'braise' ? COLORS[1 + (i % 2)]! : color() });
+    ps.push({ k, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: k === 'etoile' ? rnd(8, 18) : rnd(4, 8), a: rnd(0, 6), va: rnd(-9, 9), life: 0, max: rnd(0.9, 2), c: k === 'larme' ? '#A58BFF' : k === 'braise' ? COLORS[1 + (i % 2)]! : color() });
   }
   go();
 }
-export function pluie(k: 'confetti' | 'piece', n: number) {
+export function pluie(k: 'confetti' | 'etoile', n: number) {
   if (calm()) return;
   ready();
-  for (let i = 0; i < n && ps.length < 420; i++) ps.push({ k, x: rnd(0, innerWidth), y: rnd(-innerHeight * 0.8, -20), vx: rnd(-40, 40), vy: rnd(0, 160), r: k === 'piece' ? rnd(10, 18) : rnd(5, 9), a: rnd(0, 6), va: rnd(-7, 7), life: 0, max: 6, c: color() });
+  for (let i = 0; i < n && ps.length < 420; i++) ps.push({ k, x: rnd(0, innerWidth), y: rnd(-innerHeight * 0.8, -20), vx: rnd(-40, 40), vy: rnd(0, 160), r: k === 'etoile' ? rnd(10, 18) : rnd(5, 9), a: rnd(0, 6), va: rnd(-7, 7), life: 0, max: 6, c: color() });
   go();
 }

@@ -65,12 +65,11 @@ export const POWER_EFFECTS: Record<PowerId, Effect> = {
   },
   vol: {
     victim: ({ target }) => target,
-    // Jamais pendant les enchères : la mise en tête doit toujours pouvoir être payée.
     refuse: ({ room, p, target }) =>
       !['reveal', 'ready', 'ranks'].includes(room.s.phase) ? 'Cette carte se joue à la présentation d’un défi, pendant la préparation ou au classement.'
-        : !target || room.sameTeam(target, p) ? 'Choisis un adversaire.' : target.balance <= 0 ? `${target.name} n’a plus rien à voler.` : null,
+        : !target || room.sameTeam(target, p) ? 'Choisis un adversaire.' : target.balance <= 0 ? `${target.name} n’a plus un point à voler.` : null,
     apply: ({ room, p, target }) => {
-      const n = Math.min(RULES.stealCoins, target!.balance);
+      const n = Math.min(RULES.stealPoints, target!.balance);
       room.credit(target!, -n); room.credit(p, n);
     },
   },
@@ -84,9 +83,9 @@ export const POWER_EFFECTS: Record<PowerId, Effect> = {
       if (room.s.phase === 'challenge' && (room.s.phaseEndsAt! - now < 6000)) return 'Trop tard, c’est presque fini.';
       return null;
     },
-    apply: ({ room, g }) => { g.sabotaged = true; room.addTime(-Math.round(g.challenge!.seconds * 1000 * RULES.sabotageRate)); },
+    apply: ({ room, g }) => { g.sabotaged = true; room.addTime(-Math.round(room.seconds(g) * 1000 * RULES.sabotageRate)); },
     // Retourné, le sabotage offre au candidat le temps qu'il devait lui prendre.
-    mirrored: ({ room, g }) => { g.sabotaged = true; room.addTime(Math.round(g.challenge!.seconds * 1000 * RULES.sabotageRate)); },
+    mirrored: ({ room, g }) => { g.sabotaged = true; room.addTime(Math.round(room.seconds(g) * 1000 * RULES.sabotageRate)); },
   },
   miroir: {
     refuse: () => 'Garde-la en main : elle se déclenche toute seule quand on te vise.',

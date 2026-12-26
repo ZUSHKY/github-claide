@@ -59,7 +59,7 @@ export const SAVOIRS: Challenge[] = [
   defi('gaming-05', 'gaming', 2, 'Vieux pixels', '5 jeux à classer, du plus ancien au plus récent.', {
     kind: 'order', question: 'Du plus ancien au plus récent', items: ['Pong', 'Pac-Man', 'Super Mario 64', 'World of Warcraft', 'Fortnite'] }),
   defi('gaming-06', 'gaming', 2, 'Sur le bout des doigts', 'Une question, une réponse à taper, 3 essais.', {
-    kind: 'text', question: 'Comment s’appelle le frère de Mario ?', answers: ['Luigi'] }, { reward: 300 }),
+    kind: 'text', question: 'Comment s’appelle le frère de Mario ?', answers: ['Luigi'] }, { reward: 250 }),
   defi('gaming-07', 'gaming', 3, 'Galerie de tir', 'Des cibles, des bombes, 20 secondes. Ne touche pas les bombes.', { kind: 'game', game: 'targets', level: 3 }),
   defi('gaming-08', 'gaming', 2, 'Culture manette', '3 questions sur les consoles, 2 bonnes réponses exigées.', quiz(2,
     qcm('Quelle entreprise fabrique la Xbox ?', 'Microsoft', 'Sony', 'Nintendo', 'Sega'),
@@ -174,16 +174,16 @@ export const SAVOIRS: Challenge[] = [
     qcm('Quelle est la distance d’un marathon ?', '42,195 km', '40 km', '41,850 km', '45,125 km'),
     qcm('Dans quelle ville ont eu lieu les Jeux olympiques d’été de 2016 ?', 'Rio de Janeiro', 'Londres', 'Pékin', 'Tokyo'),
     qcm('De quel pays vient le judo ?', 'Le Japon', 'La Corée du Sud', 'La Chine', 'Le Brésil'))),
-  defi('sport-04', 'sport', 1, 'Équilibriste', 'Tiens sur un pied, les yeux fermés, 20 secondes.', { kind: 'oral',
-    instructions: 'Tiens debout sur un pied, les yeux fermés, pendant 20 secondes d’affilée. Prévois un espace dégagé autour de toi.' }, { seconds: 45 }),
+  defi('sport-04', 'sport', 1, 'Équilibriste', 'Un numéro d’équilibre et de mémoire, sur un pied.', { kind: 'oral',
+    instructions: 'Debout sur un pied, récite l’alphabet à l’envers, de Z à A, sans poser l’autre pied. Trois erreurs permises.' }, { seconds: 50 }),
   defi('sport-05', 'sport', 2, 'Commentateur sportif', 'Commente une action banale comme une finale de Coupe du monde.', { kind: 'oral',
-    instructions: 'Un autre joueur se sert à boire, se lève ou range son téléphone : commente-le en direct comme une finale. Ne t’arrête jamais de parler.' }, { seconds: 40 }),
+    instructions: 'Commente ce que fait un autre joueur comme une finale. Place ces cinq mots : ballon, arbitre, hors-jeu, prolongation, champion.' }, { seconds: 40 }),
   defi('sport-06', 'sport', 2, 'L’alphabet du sport', 'Trouve un sport pour 6 lettres imposées.', { kind: 'oral',
     instructions: 'Donne un sport qui commence par chacune de ces lettres : B, E, G, J, R, T.' }, { seconds: 40 }),
   defi('sport-07', 'sport', 1, 'Un mot suffit', 'Une question, une réponse à taper, 3 essais.', {
     kind: 'text', question: 'Dans quel sport marque-t-on des « strikes » en renversant dix quilles ?', answers: ['bowling', 'le bowling'] }),
   defi('sport-08', 'sport', 2, 'Podium mélangé', '5 sports à classer selon le nombre de joueurs par équipe sur le terrain.', {
     kind: 'order', question: 'Du moins au plus de joueurs par équipe sur le terrain', items: ['Beach-volley', 'Basket', 'Handball', 'Football', 'Rugby à XV'] }),
-  defi('sport-09', 'sport', 3, 'Statue de marbre', 'Reste parfaitement immobile pendant que les autres te font rire.', { kind: 'oral',
-    instructions: 'Prends une pose de sportif et ne bouge plus, sans rire ni sourire. Les autres ont le droit de tout tenter, sans te toucher.' }, { seconds: 40 }),
+  defi('sport-09', 'sport', 3, 'Mime olympique', 'Fais deviner 5 sports en les mimant, sans un mot.', { kind: 'oral',
+    instructions: 'Mime 5 sports différents, sans parler ni faire de bruit. Les autres doivent en trouver au moins 4. À distance, active ta caméra.' }, { seconds: 70 }),
 ];

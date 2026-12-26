@@ -22,7 +22,7 @@ function play(seed: number, n: number, format: FormatId, rough: boolean, teams =
       const x = g.sessions[me.id];
       const any = t.id(names[Math.floor(r() * n)]!);
       const acts: C2S[] = [];
-      if (t.s.phase === 'auction') acts.push(r() < 0.25 ? { t: 'pass', round: g.round } : { t: 'bid', round: g.round, amount: Math.max(g.auction!.current, 75) + [25, 50, 100][Math.floor(r() * 3)]! });
+      if (t.s.phase === 'auction') acts.push(r() < 0.3 ? { t: 'pass', round: g.round } : { t: 'bid', round: g.round, cran: g.auction!.blind ? Math.floor(r() * 9) : g.auction!.current + 1 + Math.floor(r() * 3) });
       if (t.s.phase === 'ready') acts.push({ t: 'opponent', id: any }, { t: 'go' });
       if (t.s.phase === 'vote') acts.push({ t: 'vote', ok: r() < 0.6 });
       if (t.s.phase === 'judge') acts.push({ t: 'judge', ok: true });
@@ -75,7 +75,7 @@ it('va jusqu’au podium dans tous les formats, de 2 à 16 joueurs', () => {
   expect(outcomes.has('success') && outcomes.has('fail') && outcomes.has('battle')).toBe(true);
 }, 120_000);
 
-it('tient aussi en équipes, avec une cagnotte toujours commune', () => {
+it('tient aussi en équipes, avec un score toujours commun', () => {
   for (const [seed, n, teams] of [[1, 4, 2], [2, 5, 2], [3, 9, 3], [4, 16, 4], [5, 7, 4]] as const) for (const rough of [false, true]) play(seed * 100 + Number(rough), n, 'longue', rough, teams);
 }, 120_000);
 
@@ -85,7 +85,7 @@ it('relance une partie avec le même groupe, sans reposer les mêmes défis', ()
   t.say('J0', { t: 'again' });
   expect(t.s.phase).toBe('lobby');
   t.say('J0', { t: 'start' }).until('auction');
-  expect(t.s.players.every((p) => p.balance === 1000 || t.g.event)).toBe(true);
+  expect(t.s.players.every((p) => p.balance === 500 || t.g.event)).toBe(true);
   expect(first.has(t.g.used[0]!)).toBe(false);
 });
 
@@ -98,7 +98,7 @@ describe('catalogue', () => {
     expect(new Set(questions).size).toBe(questions.length);
     for (const k of CATEGORY_IDS) expect(CHALLENGES.filter((c) => c.category === k).length, k).toBeGreaterThanOrEqual(8);
     for (const c of CHALLENGES) {
-      expect(c.reward).toBeGreaterThan(c.minBid);
+      expect(c.reward).toBeGreaterThanOrEqual(200);
       if (c.body.kind === 'quiz') for (const q of c.body.questions) expect(new Set([q.good, ...q.bad]).size, q.q).toBe(4);
       if (c.body.kind === 'text') for (const a of c.body.answers) expect(matches(a, c.body.answers), a).toBe(true);
       expect(JSON.stringify(c)).not.toMatch(/alcool|shot|bière|vodka/i);

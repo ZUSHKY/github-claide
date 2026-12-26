@@ -3,8 +3,8 @@
 > Mise gros, bluffe bien, assume tes défis.
 
 Party game multijoueur en ligne, de 2 à 16 joueurs, chacun sur son téléphone. Un simple lien suffit : ni installation, ni compte.
-Un défi apparaît, toute la table enchérit en direct, le plus offrant doit s'exécuter. Le plus riche à la fin gagne.
-Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
+Un défi apparaît, toute la table surenchérit d'audace (« Je le fais en 40 secondes ! » « Moi en 35 ! »), et le plus audacieux doit s'exécuter. Le plus de points à la fin gagne.
+Aucun achat, aucun argent, même virtuel.
 
 **En ligne : https://encheres-du-chaos.zushky.workers.dev**
 
@@ -15,20 +15,21 @@ Toutes les pièces sont virtuelles : aucun achat, aucun argent réel.
 3. Régler la partie : 4, 8, 12 ou 16 manches, catégories, « même pièce / en appel / sans se parler », cartes bonus, événements, défis maison.
 4. **Lancer la partie**.
 
-### Les gains
+### Les surenchères d'audace
 
-| | Défi réussi | Défi raté |
-| --- | --- | --- |
-| Gagnant de l'enchère | récupère sa mise + récompense + engagement des autres | perd sa mise |
-| Autres enchérisseurs | perdent 15 % de leur plus haute mise | gagnent 15 % de leur plus haute mise |
-| Ceux qui n'ont pas enchéri | rien | rien |
+Pas d'argent dans le jeu : seulement des points. Tout le monde part avec 500 points.
 
-Exemple : mise 900, récompense 250, un rival battu à 850. Réussite : le gagnant touche 900 + 250 + 130 = 1 280 (net +380) et le rival perd 130. Échec : le gagnant perd 900 et le rival gagne 130. Les engagements sont arrondis à 5 pièces. Le taux se règle avec `sideRate` dans `src/shared/config.ts`.
+- À chaque manche, chacun a **3 essais** pour surenchérir. Un essai monte de 1, 2 ou 3 crans (8 au maximum). Ils reviennent à la manche suivante.
+- **Un cran = +25 % de points et un défi plus dur** : moins de temps (jusqu'à moitié moins), plus de taps, plus de cibles, une plus longue séquence…
+- Le plus audacieux à la fin du chrono relève le défi. **Réussi** : il marque les points. **Raté** : il en perd la moitié, sans jamais descendre sous zéro.
+- Les autres ne gagnent et ne perdent rien.
+
+Tout se règle dans `src/shared/audace.ts`, et les points de base dans `DIFFICULTY` (`src/shared/config.ts`).
 
 ### Cartes, équipes, missions, selfies
 
 - **Onze cartes bonus** : assurance, temps bonus, double ou rien, changement de programme, espion, blocage, vol, sabotage, miroir, moitié-moitié, pactole. Deux au départ, puis une toutes les trois manches.
-- **Équipes** (2, 3 ou 4) : une seule cagnotte par équipe, un seul engagement par enchère. Au dessin, on devine pour les siens.
+- **Équipes** (2, 3 ou 4) : un seul score par équipe. Au dessin, on devine pour les siens.
 - **Missions secrètes** : un objectif caché par joueur, révélé et payé juste avant le podium (`src/shared/missions.ts`).
 - **Selfies** : la photo est recadrée et réduite sur le téléphone (176 × 176, environ 10 ko) avant l'envoi. Elle n'est visible que dans la salle, et effacée avec elle (12 h après la dernière activité) ou dès que le joueur la retire ou quitte.
 
@@ -40,8 +41,8 @@ Au premier « Je suis prêt », les règles défilent en cartes (`src/client/scr
 
 - **Sur une télé ou un ordinateur** : ouvrir `/tv/CODE`. Facultatif, tout se joue aussi sans écran commun.
 - **À distance** : certains défis se jouent à voix haute. Lancez un appel à côté (WhatsApp, FaceTime, Discord…), ou choisissez « Sans se parler » pour retirer ces défis.
-- **Page actualisée, réseau perdu, téléphone verrouillé** : on retrouve sa place, ses pièces et ses cartes. Si tout le monde disparaît, la partie se fige et reprend au retour du premier joueur.
-- **Retardataire** : il entre en cours de partie avec le solde le plus bas de la table.
+- **Page actualisée, réseau perdu, téléphone verrouillé** : on retrouve sa place, ses points et ses cartes. Si tout le monde disparaît, la partie se fige et reprend au retour du premier joueur.
+- **Retardataire** : il entre en cours de partie avec le score le plus bas de la table.
 
 ## Mettre en ligne
 
@@ -109,7 +110,7 @@ src/server/worker.ts hébergement Cloudflare, une salle = un Durable Object
 src/client/          React : écrans, mini-jeux, dessins SVG, son synthétisé
 ```
 
-Le serveur est la seule source de vérité. Les téléphones n'envoient que des intentions (« je mise 200 », « je touche la cible 12 ») ; le moteur vérifie, applique dans l'ordre d'arrivée, puis renvoie à chacun sa propre vue. Les mises à l'aveugle, les votes, les défis mystères et les bonnes réponses ne quittent jamais le serveur avant l'heure. Les chronomètres sont calés sur l'horloge du serveur.
+Le serveur est la seule source de vérité. Les téléphones n'envoient que des intentions (« je monte au cran 3 », « je touche la cible 12 ») ; le moteur vérifie, applique dans l'ordre d'arrivée, puis renvoie à chacun sa propre vue. Les choix à l'aveugle, les votes, les défis mystères et les bonnes réponses ne quittent jamais le serveur avant l'heure. Les chronomètres sont calés sur l'horloge du serveur.
 
 Deux limites assumées : le temps de réflexe est mesuré par le téléphone (seule façon de ne pas pénaliser une connexion lente), puis borné par le serveur ; et le vote du public repose sur la bonne foi de vos amis.
 

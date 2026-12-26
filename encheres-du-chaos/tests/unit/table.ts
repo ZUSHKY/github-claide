@@ -58,10 +58,10 @@ export class Table {
   }
   next(c: Partial<Challenge> & Pick<Challenge, 'body'>) {
     this.until('reveal');
-    this.g.challenge = { id: 'x', category: 'culture', title: 'T', brief: 'B', difficulty: 2, seconds: 30, reward: 400, minBid: 50, minPlayers: 2, ...c };
+    this.g.challenge = { id: 'x', category: 'culture', title: 'T', brief: 'B', difficulty: 2, seconds: 30, reward: 400, minPlayers: 2, ...c };
     this.g.reward = this.g.baseReward = this.g.challenge.reward;
     return this.until('auction');
   }
-  bid(n: string, amount: number) { return this.say(n, { t: 'bid', round: this.g.round, amount }); }
+  bid(n: string, cran: number) { return this.say(n, { t: 'bid', round: this.g.round, cran }); }
 }
 export const ORAL = { body: { kind: 'oral' as const, instructions: 'Fais un truc' } };
