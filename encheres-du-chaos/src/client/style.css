@@ -115,7 +115,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 
 /* ─── Entrée dans la salle ─── */
 .entree-salle { min-height: 100%; max-width: 30rem; margin: auto; padding: calc(var(--haut) + 1.4rem) 1.2rem calc(var(--basse) + 1rem); display: grid; align-content: center; gap: 1rem; text-align: center; }
-.moi .avatar { width: min(38vw, 9.5rem); margin: 0 auto .4rem; animation: pop .4s var(--rebond); } .moi span:last-child { font: 400 1.05rem var(--titre); color: var(--or); }
+div.moi .avatar { width: min(38vw, 9.5rem); margin: 0 auto .4rem; animation: pop .4s var(--rebond); } div.moi > span:last-child { font: 400 1.05rem var(--titre); color: var(--or); }
 @keyframes pop { from { transform: scale(.4) rotate(-12deg); } }
 .entree-salle form { display: grid; gap: .9rem; } .entree-salle .champ { text-align: center; font: 400 1.35rem var(--titre); }
 .grille-avatars { display: grid; grid-template-columns: repeat(8, 1fr); gap: .4rem; } .grille-avatars .avatar { width: 100%; border-width: 2.5px; } .grille-avatars button { border-radius: 28%; transition: transform .15s; } .grille-avatars button:disabled { opacity: .22; } .grille-avatars [aria-checked=true] { transform: scale(1.12); outline: 3px solid var(--creme); outline-offset: 1px; z-index: 1; }
@@ -260,7 +260,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 /* ─── Selfies, équipes, missions ─── */
 .avatar.selfie { overflow: hidden; background: var(--nuit3); } .avatar.selfie img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .selfie-choix { display: flex; justify-content: center; gap: .5rem; } .selfie-choix .btn { flex: 1; } .selfie-choix .btn.petit { flex: none; align-self: center; } .selfie-choix .btn-in { padding-inline: .5rem; }
-.moi.petit .avatar { width: 6rem; }
+div.moi.petit .avatar { width: 6rem; }
 .blason { --a: var(--violet); --b: var(--violet-f); display: grid; place-items: center; width: 2.4rem; aspect-ratio: 1; flex: none; border-radius: 50%; border: 3px solid var(--encre); background: var(--a); box-shadow: inset 0 -3px 0 var(--b); } .blason .icone { width: 66%; } .ton-or { --a: var(--or); --b: var(--or-f); } .blason.ton-violet { --a: var(--violet-c); --b: var(--violet); } .ton-orange { --a: var(--orange); --b: var(--orange-f); } .ton-creme { --a: var(--violet-f); --b: var(--nuit2); } .blason.ton-or { --a: var(--nuit3); --b: var(--nuit2); } .blason.ton-orange { --a: var(--creme); --b: var(--creme-f); }
 .rail-av .blason { position: absolute; width: 1.35rem; left: -.15rem; bottom: -.3rem; border-width: 2px; }
 .equipes { display: grid; gap: .7rem; } .equipe { --a: var(--violet); border-radius: 1.2rem; border: 3px solid var(--encre); background: var(--nuit2); box-shadow: inset 0 0 0 3px var(--a); padding: .6rem .7rem .7rem; } .equipe.ton-creme { --a: var(--creme); } .equipe > header { display: flex !important; justify-content: flex-start !important; gap: .6rem; margin-bottom: .5rem !important; } .equipe > header b { flex: 1; font: 400 1.15rem var(--titre); } .equipe > p { color: #a898dc; font-size: .92rem; } .equipe .avatar { width: 3.3rem !important; } .equipe .insigne { width: 1.6rem; top: -.75rem; }
