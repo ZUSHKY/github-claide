@@ -88,7 +88,7 @@ describe('équipes', () => {
     t.bid('C', 100).bid('B', 150).bid('D', 250).until('ready');
     const score = () => ['A', 'B', 'C', 'D'].map((n) => t.p(n).balance);
     t.say('D', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: true }).say('B', { t: 'vote', ok: true }).say('C', { t: 'vote', ok: true }).until('result');
-    expect(score()).toEqual([500, 500, 1150, 1150]);
+    expect(score()).toEqual([500, 500, 1025, 1025]);
     expect(t.view('A').players.map((p) => p.rank)).toEqual([2, 2, 1, 1]);
   });
   it('interdit de viser un coéquipier', () => {

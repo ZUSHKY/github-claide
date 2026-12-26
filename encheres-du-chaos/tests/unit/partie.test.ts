@@ -98,7 +98,7 @@ describe('catalogue', () => {
     expect(new Set(questions).size).toBe(questions.length);
     for (const k of CATEGORY_IDS) expect(CHALLENGES.filter((c) => c.category === k).length, k).toBeGreaterThanOrEqual(8);
     for (const c of CHALLENGES) {
-      expect(c.reward).toBeGreaterThanOrEqual(200);
+      expect(c.reward).toBeGreaterThanOrEqual(100);
       if (c.body.kind === 'quiz') for (const q of c.body.questions) expect(new Set([q.good, ...q.bad]).size, q.q).toBe(4);
       if (c.body.kind === 'text') for (const a of c.body.answers) expect(matches(a, c.body.answers), a).toBe(true);
       expect(JSON.stringify(c)).not.toMatch(/alcool|shot|bière|vodka/i);

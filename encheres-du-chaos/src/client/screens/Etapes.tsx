@@ -282,7 +282,7 @@ export function Resultat(ctx: Ctx) {
       {r.outcome === 'battle' && r.scores ? <ol className="scores">{r.scores.slice(0, 8).map((s, i) => { const gain = r.payouts.find((p) => p.id === s.id ); return <li key={s.id} style={{ animationDelay: `${i * 0.1}s` }}><Avatar id={qui(s.id)?.avatar ?? 'bombe'} /><b>{qui(s.id)?.name}</b><span>{s.label}</span><em>{gain ? `+${gain.delta}` : '0'}</em></li>; })}</ol>
         : <div className="resultat-duo">{r.outcome === 'success' ? <Pepette /> : r.outcome === 'fail' ? <Pepette triste /> : <Marto pose="choc" />}
           <div>{w && <Joueur p={w} />}{r.outcome !== 'cancelled' && <Solde v={r.net} signe className={`geant ${r.net < 0 ? 'perte' : ''}`} />}</div></div>}
-      {(r.outcome === 'success' || r.outcome === 'fail') && r.mise > 0 && <p className="note">{r.outcome === 'success' ? `Sa mise de ${coins(r.mise)}, plus ${coins(r.reward)} de récompense${g.doubled ? ', le tout doublé' : ''}.` : r.net ? g.doubled ? `Mise de ${coins(r.mise)}, double ou rien.` : `La moitié de sa mise de ${coins(r.mise)}.` : 'Aucune pièce perdue.'}</p>}
+      {(r.outcome === 'success' || r.outcome === 'fail') && r.mise > 0 && <p className="note">{r.outcome === 'success' ? `La moitié de sa mise de ${coins(r.mise)}, plus ${coins(r.reward)} de récompense${g.doubled ? ', le tout doublé' : ''}.` : r.net ? g.doubled ? `Mise de ${coins(r.mise)}, double ou rien.` : `La moitié de sa mise de ${coins(r.mise)}.` : 'Aucune pièce perdue.'}</p>}
       {r.note && <p className="ev-texte">{r.note}</p>}
       {r.answer && <p className="reponse-finale"><span>Réponse</span>{r.answer}</p>}
       {r.votes && <p className="votes"><Icone id="oui" />{r.votes.yes}<Icone id="non" />{r.votes.no}</p>}

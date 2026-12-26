@@ -59,7 +59,7 @@ export const SAVOIRS: Challenge[] = [
   defi('gaming-05', 'gaming', 2, 'Vieux pixels', '5 jeux à classer, du plus ancien au plus récent.', {
     kind: 'order', question: 'Du plus ancien au plus récent', items: ['Pong', 'Pac-Man', 'Super Mario 64', 'World of Warcraft', 'Fortnite'] }),
   defi('gaming-06', 'gaming', 2, 'Sur le bout des doigts', 'Une question, une réponse à taper, 3 essais.', {
-    kind: 'text', question: 'Comment s’appelle le frère de Mario ?', answers: ['Luigi'] }, { reward: 250 }),
+    kind: 'text', question: 'Comment s’appelle le frère de Mario ?', answers: ['Luigi'] }, { reward: 150 }),
   defi('gaming-07', 'gaming', 3, 'Galerie de tir', 'Des cibles, des bombes, 20 secondes. Ne touche pas les bombes.', { kind: 'game', game: 'targets', level: 3 }),
   defi('gaming-08', 'gaming', 2, 'Culture manette', '3 questions sur les consoles, 2 bonnes réponses exigées.', quiz(2,
     qcm('Quelle entreprise fabrique la Xbox ?', 'Microsoft', 'Sony', 'Nintendo', 'Sega'),

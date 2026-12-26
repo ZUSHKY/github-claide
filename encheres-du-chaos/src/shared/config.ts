@@ -31,7 +31,7 @@ export const RULES = {
 
   /** Événements */
   bonusCoins: 200,
-  jackpotReward: 800,
+  jackpotReward: 500,
   eventEveryMin: 3,
   eventEveryMax: 4,
 
@@ -75,9 +75,9 @@ export type Difficulty = 1 | 2 | 3;
 
 /** Récompense d'un défi réussi, en plus de la mise. */
 export const DIFFICULTY: Record<Difficulty, { label: string; reward: number }> = {
-  1: { label: 'Facile', reward: 200 },
-  2: { label: 'Corsé', reward: 300 },
-  3: { label: 'Chaos', reward: 400 },
+  1: { label: 'Facile', reward: 100 },
+  2: { label: 'Corsé', reward: 200 },
+  3: { label: 'Chaos', reward: 300 },
 };
 
 export const CATEGORIES = {
@@ -173,7 +173,7 @@ export const EVENTS = {
   aveugle: { label: 'Enchères à l’aveugle', text: 'Chacun mise en secret. La plus grosse mise l’emporte.' },
   bonus: { label: 'Pluie de pièces', text: '200 pièces pour tout le monde !' },
   interdit: { label: 'Le défi interdit', text: 'Seuls les derniers du classement peuvent enchérir.' },
-  jackpot: { label: 'Jackpot', text: 'Un défi exceptionnel : 800 pièces de récompense.' },
+  jackpot: { label: 'Jackpot', text: 'Un défi exceptionnel : 500 pièces de récompense.' },
   battle: { label: 'Battle royale', text: 'Tout le monde joue en même temps. Pas d’enchères, que du chaos.' },
 } as const;
 export type EventId = keyof typeof EVENTS;

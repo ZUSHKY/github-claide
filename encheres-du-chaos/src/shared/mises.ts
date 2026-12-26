@@ -12,17 +12,17 @@ export const MISES = {
   pas: 10,
   /** Relances proposées d'un geste. */
   rapides: [50, 100, 200] as const,
-  /** Un échec coûte la moitié de la mise, sans descendre sous zéro. */
-  echec: 0.5,
+  /** On gagne ou on perd la moitié de sa mise, sans descendre sous zéro. */
+  part: 0.5,
 } as const;
 
 /** Mise la plus haute permise avec ce score. */
 export const miseMax = (balance: number): number => Math.max(MISES.min, balance);
 /** Plus petite mise qui passe devant la mise de tête (0 si personne n'a misé). */
 export const miseMin = (current: number): number => (current ? current + MISES.pas : MISES.min);
-/** Réussi : autant que sa mise, plus la récompense du défi. */
-export const gainDe = (mise: number, reward: number): number => mise + reward;
-export const perteDe = (mise: number): number => Math.round((mise * MISES.echec) / 5) * 5;
+export const perteDe = (mise: number): number => Math.round((mise * MISES.part) / 5) * 5;
+/** Réussi : la moitié de sa mise, plus la récompense du défi. */
+export const gainDe = (mise: number, reward: number): number => perteDe(mise) + reward;
 
 /** Dernière manche tranquille : ensuite, les défis se corsent. */
 export const miTemps = (total: number): number => Math.floor(total / 2);

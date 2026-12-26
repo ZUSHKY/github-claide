@@ -21,7 +21,7 @@ Des pièces virtuelles, aucun argent réel. Tout le monde part avec 500 pièces.
 
 - **On mise ce qu'on veut**, de 50 jusqu'à toutes ses pièces, mais **3 fois au plus par personne et par manche**, y compris à l'aveugle (où une nouvelle mise remplace la précédente).
 - **La mise ne change jamais le défi** : son temps, son objectif et ses questions sont fixes.
-- La plus grosse mise relève le défi. **Réussi** : on gagne autant que sa mise, plus la récompense du défi (200, 300 ou 400). **Raté** : on perd la moitié de sa mise, jamais plus que ce qu'on a.
+- La plus grosse mise relève le défi. **Réussi** : on gagne la moitié de sa mise, plus la récompense du défi (100, 200 ou 300). **Raté** : on perd la moitié de sa mise, jamais plus que ce qu'on a.
 - Les autres ne gagnent et ne perdent rien. Même ruiné, on peut toujours miser 50 pièces.
 - **À la moitié de la partie, ça se corse** : plus aucun défi facile et de plus en plus de défis « Chaos » (`poids` dans `src/server/engine/deck.ts`).
 

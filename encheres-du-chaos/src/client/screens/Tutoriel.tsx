@@ -17,13 +17,13 @@ function Exemple() {
   return (
     <div className="exemple">
       <p>« Cite 10 pays d’Afrique »</p>
-      <p className="exemple-prix">Récompense : <Piece />+200</p>
+      <p className="exemple-prix">Récompense : <Piece />+100</p>
       <div className="exemple-audace">
         <Btn ton="violet" aria-label="Miser moins" disabled={n <= MISES.min} onClick={() => setN(n - 50)}>−</Btn>
         <output key={n}><span>Ta mise</span><b><Piece />{coins(n)}</b></output>
         <Btn ton="orange" aria-label="Miser plus" disabled={n >= RULES.startCoins} onClick={() => { son.play('enchere'); setN(n + 50); }}>+</Btn>
       </div>
-      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(gainDe(n, 200))}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(perteDe(n))}</b></span></div>
+      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(gainDe(n, 100))}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(perteDe(n))}</b></span></div>
     </div>
   );
 }
@@ -46,7 +46,7 @@ function etapes(s: Settings | null): Etape[] {
     { id: 'enchere', titre: 'Qui ose miser ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
       texte: <>Un défi apparaît. Vous avez 20 secondes pour miser vos pièces. <b>La plus grosse mise</b> doit relever le défi.</> },
     { id: 'gains', titre: 'Mise gros, gagne gros', image: <Exemple />,
-      texte: <>Réussi : ta mise <b>plus la récompense</b>. Raté : tu perds la moitié de ta mise.</> },
+      texte: <>Réussi : tu gagnes la moitié de ta mise, <b>plus la récompense</b>. Raté : tu perds la moitié.</> },
     { id: 'essais', titre: `${MISES.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
       texte: <>Mise <b>autant que tu veux</b>, jusqu’à toutes tes pièces. Mais seulement <b>3 fois par manche</b> : choisis bien ton moment.</> },
     { id: 'defi', titre: 'Réussis ton défi', image: <div className="tuto-icones"><Icone id="culture" /><Icone id="dessin" /><Icone id="humour" /><Icone id="rapidite" /></div>,
