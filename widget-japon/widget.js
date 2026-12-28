@@ -110,7 +110,7 @@ const facts = (v, ctx) => {
 
 widget = {
   layout: 2,
-  settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" }, time: { title: "Heure du vol", type: "text", default: "" } },
+  settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" }, time: { title: "Heure du vol", type: "text", default: "14:35" } },
   initialState: { rate: null, says: "", at: 0 },
   refreshMinutes: EVERY,
   async load(ctx) {
