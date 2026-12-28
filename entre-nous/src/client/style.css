@@ -38,7 +38,7 @@ img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -we
 .corps { flex: 1; display: flex; flex-direction: column; gap: 1rem; padding-bottom: 1.25rem; min-width: 0; }
 .corps:has(> .pied) { padding-bottom: 0; }
 @media (max-width: 22.5rem) { .avancee { gap: .35rem; font-size: .875rem; } }
-.avancee[data-long=true] { font-size: .84rem; letter-spacing: 0; } @media (max-width: 22.5rem) { .avancee[data-long=true] { font-size: .74rem; } }
+.avancee[data-long=true] { font-size: .84rem; letter-spacing: 0; } @media (max-width: 22.5rem) { .avancee[data-long=true] { font-size: .8rem; text-transform: none; } }
 .centre p, .entete p, .patience { text-wrap: balance; }
 .centre { align-items: center; justify-content: center; text-align: center; }
 /* Les actions restent toujours à portée de pouce. */
