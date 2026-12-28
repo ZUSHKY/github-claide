@@ -1,9 +1,10 @@
 import { svg } from './dom.ts';
+import type { TypeSignal } from '../shared/protocole.ts';
 const I = {
   loupe: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>',
   fermer: '<path d="M6 6 18 18M18 6 6 18"/>',
   cible: '<circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
-  convoi: '<path d="M3 16v-4l2-5h6l2 5v4zM3 12h10M13 9h4l3 4v3h-7"/><circle cx="6" cy="17.5" r="1.6"/><circle cx="16.5" cy="17.5" r="1.6"/>',
+  convoi: '<path d="M2.500 11V8.200L4 4.500h6l1.500 3.700V11zM2.500 8.200h9M12.500 19.500v-2.800l1.500-3.700h6l1.500 3.700v2.800zM12.500 16.700h9M4.500 11v1.500M9.500 11v1.500M14.500 19.500V21M19.500 19.500V21"/><path d="M7 15.500c0 2 1 3 2.800 3" stroke-dasharray=".100 3"/>',
   pompe: '<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M2.5 21h13M7 7h4v4H7zM14 11h2a2 2 0 0 1 2 2v4a1.7 1.7 0 0 0 3.4 0V9L18 5.5"/>',
   son: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   muet: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 9.5l5 5M21.5 9.5l-5 5"/>',
@@ -11,11 +12,30 @@ const I = {
   horloge: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   voiture: '<path d="M4 17v-5l2-5.5h12l2 5.5v5zM4 12h16"/><circle cx="7.5" cy="14.6" r=".6"/><circle cx="16.5" cy="14.6" r=".6"/><path d="M6 17v2M18 17v2"/>',
   partager: '<path d="M12 15V3.5M8 7l4-3.5L16 7M6 11H5v9.5h14V11h-1"/>',
-  drapeau: '<path d="M6 21V4h11l-2.5 4L17 12H6"/>',
+  repere: '<path d="M12 21.5C7.5 16 5 12.8 5 9.5a7 7 0 0 1 14 0c0 3.300-2.500 6.500-7 12Z"/><circle cx="12" cy="9.500" r="2.400"/>',
+  maison: '<path d="M4 11.500 12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/>',
+  travail: '<rect x="3.500" y="8" width="17" height="11.500" rx="2.500"/><path d="M9 8V5.500h6V8M3.500 13h17"/>',
+  profil: '<circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>',
+  chevron: '<path d="m6 14.500 6-6 6 6"/>',
+  peage: '<path d="M4 20V9h6v11M10 14l11-6M10 11.500 21 5.500M4 13.500h6M2.500 20h9"/>',
+  soleil: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>',
+  lune: '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10Z"/>',
+  auto: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>',
+  lecture: '<path d="M7 4.500v15l12-7.500Z"/>',
+  reglages: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
 };
-export const ic = (n: keyof typeof I) => svg(I[n]);
-export const marque = () => svg('<path d="M9 11H33L12 35H28" fill="none" stroke="currentColor" stroke-width="8.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="37" cy="35" r="5.5" fill="var(--jaune)"/>', '0 0 46 46', 'marque');
-
+export type Icone = keyof typeof I;
+export const ic = (n: Icone) => svg(I[n]);
+/** Pictogrammes des signalements : chacun se reconnaît sans sa couleur. */
+const P: Record<TypeSignal, string> = {
+  danger: '<path d="M12 5v9M12 18.500v.200" stroke-width="3.200"/>',
+  bouchon: '<path d="M3 9.500l1-3h5l1 3v3H3zM14 9.500l1-3h5l1 3v3h-7zM8.500 18.500l1-3h5l1 3v2.500h-7z"/>',
+  travaux: '<path d="M10.500 4h3L18 19H6zM8.700 10h6.600M7.300 14.500h9.400M4 19.500h16"/>',
+  accident: '<path d="M12 2.500l2 5 4.500-3-1 5.200 5 1.300-4.500 2.800 3 4.200-5.200-.8L14.500 22 12 17.500 9.500 22l-1.300-4.800-5.200.800 3-4.200L1.500 11l5-1.300-1-5.200 4.500 3Z"/>',
+  vehicule: '<path d="M4 13v-3l2-4.500h9L17 10v3zM4 10h13"/><circle cx="7" cy="14" r="1"/><circle cx="14" cy="14" r="1"/><path d="M20 21l-3.500-6.500M20 21h-7"/>',
+  meteo: '<path d="M7 12a4 4 0 1 1 1-7.800A5 5 0 0 1 17.500 6 3 3 0 0 1 17 12ZM4 16h12M8 20h12"/>',
+};
+export const picto = (k: TypeSignal) => svg(P[k], '0 0 24 24', 'ic picto');
 const F: Record<string, string> = {
   droit: '<path d="M24 42V8M13 18 24 7l11 11"/>',
   leger: '<path d="M17 42V28L32 13M20 11h14v14"/>',
@@ -33,4 +53,10 @@ export function fleche(type: number): SVGSVGElement {
   const n = [9, 16, 18, 19, 20, 21, 23, 24].includes(type) ? 'leger' : [10, 15].includes(type) ? 'droite' : [11, 14].includes(type) ? 'serre' : [12, 13].includes(type) ? 'demi'
     : [26, 27].includes(type) ? 'rond' : [25, 37, 38].includes(type) ? 'fusion' : [4, 5, 6].includes(type) ? 'arrivee' : [28, 29].includes(type) ? 'bateau' : 'droit';
   return svg(g ? `<g transform="matrix(-1 0 0 1 48 0)">${F[n]}</g>` : F[n], '0 0 48 48', 'fleche');
+}
+
+/** Flèche d'une voie : code de direction de Valhalla (un bit par direction). */
+export function flecheVoie(bits: number): SVGSVGElement {
+  const type = bits & 2 ? 8 : bits & 64 ? 10 : bits & 8 ? 15 : bits & (32 | 1024) ? 9 : bits & (16 | 512) ? 16 : bits & 128 ? 11 : bits & 4 ? 14 : bits & 256 ? 13 : 8;
+  return fleche(type);
 }

@@ -1,0 +1,1 @@
+:root { --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e12: 48px; --tactile: 48px; --haut: env(safe-area-inset-top, 0px); --bas-sur: env(safe-area-inset-bottom, 0px); }

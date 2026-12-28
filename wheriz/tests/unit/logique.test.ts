@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { auMetre, boites, decoder, distance, projeter, type Point } from '../../src/client/geo.ts';
 import { Guide, type Fix } from '../../src/client/guidage.ts';
-import { classer, espacer, lireStation, tronconner, type Vehicule } from '../../src/client/carburant.ts';
-import { lireRoute, type Route } from '../../src/client/itineraire.ts';
+import { classer, espacer, lireStation, peageEstime, tronconner, type Vehicule } from '../../src/client/carburant.ts';
+import { limiteA, lireRoute, type Route } from '../../src/client/itineraire.ts';
 import { lireLieu, ranger } from '../../src/client/lieux.ts';
+import { ecrireLien, lireTrajet } from '../../src/client/partage.ts';
 import { duree, km, kmDits } from '../../src/client/format.ts';
 
 export function encoder(l: Point[]): string {
@@ -86,4 +87,13 @@ describe('recherche', () => {
       f([2.373, 48.845], { name: ['Gare de Lyon'], toponym: 'Gare de Lyon', category: ['station de métro'], postcode: ['75012'], city: ['Paris 12e Arrondissement', 'Paris'] })], 'lyon');
     expect(l.map((x) => `${x.nom} | ${x.detail}`)).toEqual(['Lyon | 69001, Rhône, Auvergne-Rhône-Alpes', 'Gare de Lyon | Station de métro, 75012 Paris', 'Lyon | Lieu-dit habité, 31560 Saint-Léon']);
   });
+});
+describe('partage', () => {
+  const t = { dest: { nom: 'Évry — « ça » 🚗', lat: 48.62345, lon: 2.4444 }, arrets: [{ nom: 'Station', lat: 48.1, lon: 2.1 }], depart: null, sansPeage: true };
+  it('retrouve le trajet envoyé', () => { expect(lireTrajet(ecrireLien(t))).toEqual(t); });
+  it('refuse les liens abîmés ou absurdes', () => { for (const x of ['', '#t=', '#t=abcdefghijk', '#c=ABCD2345', `#t=${btoa(JSON.stringify([0, [900, 2, 'x'], [], 0]))}`, `#t=${btoa('[0,null,[],0]')}`]) expect(lireTrajet(x.replace(/=+$/, ''))).toBeNull(); });
+});
+describe('coûts et limites', () => {
+  it('estime le péage à moins de 7 % des tarifs publiés en 2026', () => { for (const [k, e] of [[412, 41.28], [688, 69.44], [552, 60.9], [269, 28.17]]) expect(Math.abs(peageEstime({ peage: k * 1000 } as Route) - e) / e).toBeLessThan(0.07); expect(peageEstime({ peage: 0 } as Route)).toBe(0); });
+  it('retrouve la limitation en cours', () => { const l = [{ s: 0, kmh: 50 }, { s: 900, kmh: 0 }, { s: 2000, kmh: 130 }]; expect([0, 899, 900, 5000].map((s) => limiteA(l, s))).toEqual([50, 50, 0, 130]); expect(limiteA([], 10)).toBe(0); });
 });

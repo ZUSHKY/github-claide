@@ -13,15 +13,15 @@ export interface Station extends Point {
 }
 export interface Resultat { stations: Station[]; moyenne: number; autoroute: number | null; nombre: number }
 
-const API = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/exports/json';
+const JEU = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2', API = `${JEU}/exports/json`;
 const LARGEUR = 3000, FRAICHEUR = 7 * 86_400_000;
 
 export type Brute = Record<string, unknown> & { id: number | string; geom: Point | null };
-export function lireStation(b: Brute, v: Vehicule, r: Route, maintenant: number): Station | null {
+export function lireStation(b: Brute, v: Vehicule, r: Route, maintenant: number, largeur = LARGEUR): Station | null {
   const prix = Number(b[`${v.carburant}_prix`]), maj = Date.parse(String(b[`${v.carburant}_maj`] ?? ''));
   if (!b.geom || !(prix > 0.2) || !(maintenant - maj < FRAICHEUR)) return null;
   const p = projeter(b.geom, r.ligne, r.cumul);
-  if (p.ecart > LARGEUR) return null;
+  if (p.ecart > largeur) return null;
   const detour = 2 * p.ecart * 1.35;
   return completer({ id: String(b.id), lat: b.geom.lat, lon: b.geom.lon, adresse: propre(b.adresse), ville: propre(b.ville), autoroute: b.pop === 'A', prix, maj, s: p.s, ecart: p.ecart, detour, detourS: detour / 11 + 60, reel: false, cout: 0 }, v);
 }
@@ -38,16 +38,8 @@ export function classer(l: Station[], v: Vehicule): Station[] {
 const moyenne = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
 export async function plein(r: Route, v: Vehicule, o: { signal: AbortSignal; suivi?: (x: Resultat) => void; sansPeage?: boolean }): Promise<Resultat> {
-  const zones = boites(r.ligne, r.cumul, 25_000, LARGEUR), brutes = new Map<string, Brute>(), lots: string[] = [];
-  for (let i = 0; i < zones.length; i += 20) lots.push(zones.slice(i, i + 20).map((b) => `in_bbox(geom, ${b.map((x) => x.toFixed(4)).join(', ')})`).join(' or '));
-  const c = v.carburant;
-  await Promise.all(lots.map(async (zone) => {
-    const u = new URLSearchParams({ select: `id, geom, pop, adresse, ville, ${c}_prix, ${c}_maj`, where: `${c}_prix is not null and (${zone})` });
-    const rep = await fetch(`${API}?${u}`, { signal: o.signal });
-    if (!rep.ok) throw new Error(`Prix des carburants : ${rep.status}`);
-    for (const b of await rep.json() as Brute[]) brutes.set(String(b.id), b);
-  }));
-  const t = Date.now(), toutes = [...brutes.values()].map((b) => lireStation(b, v, r, t)).filter((s): s is Station => !!s);
+  const brutes = await lireZones(boites(r.ligne, r.cumul, 25_000, LARGEUR), v, o.signal);
+  const t = Date.now(), toutes = brutes.map((b) => lireStation(b, v, r, t)).filter((s): s is Station => !!s);
   const auto = toutes.filter((s) => s.autoroute).map((s) => s.prix);
   const base = { moyenne: toutes.length ? moyenne(toutes.map((s) => s.prix)) : 0, autoroute: auto.length ? moyenne(auto) : null, nombre: toutes.length };
   // Avant vérification, le détour n'est qu'une estimation : on ne s'en sert pas encore pour éliminer.
@@ -81,3 +73,36 @@ export function espacer(l: Station[], ecart = 40_000): Station[] {
   for (const e of [ecart, 0]) for (const s of l) if (out.length < 3 && !out.includes(s) && out.every((x) => Math.abs(x.s - s.s) >= e)) out.push(s);
   return out;
 }
+async function lireZones(zones: [number, number, number, number][], v: Vehicule, signal: AbortSignal): Promise<Brute[]> {
+  const brutes = new Map<string, Brute>(), lots: string[] = [], c = v.carburant;
+  for (let i = 0; i < zones.length; i += 20) lots.push(zones.slice(i, i + 20).map((b) => `in_bbox(geom, ${b.map((x) => x.toFixed(4)).join(', ')})`).join(' or '));
+  await Promise.all(lots.map(async (zone) => {
+    const u = new URLSearchParams({ select: `id, geom, pop, adresse, ville, ${c}_prix, ${c}_maj`, where: `${c}_prix is not null and (${zone})` });
+    const rep = await fetch(`${API}?${u}`, { signal });
+    if (!rep.ok) throw new Error(`Prix des carburants : ${rep.status}`);
+    for (const b of await rep.json() as Brute[]) brutes.set(String(b.id), b);
+  }));
+  return [...brutes.values()];
+}
+/** Les stations les moins chères autour d'un point, aller-retour compris. */
+export async function autour(p: Point, v: Vehicule, signal: AbortSignal, rayon = 8000): Promise<Resultat> {
+  const l = [{ lat: p.lat, lon: p.lon }, { lat: p.lat, lon: p.lon + 1e-5 }], ici = { ligne: l, cumul: [0, 1] };
+  const brutes = await lireZones(boites(l, [0, 1], 1, rayon), v, signal), t = Date.now();
+  const toutes = brutes.map((b) => lireStation(b, v, ici as Route, t, rayon)).filter((s): s is Station => !!s);
+  const choix = [...toutes].sort((a, b) => a.cout - b.cout).slice(0, 9), d = choix.length ? await detours(p, p, choix, {}, signal).catch((e) => { if (signal.aborted) throw e; return null; }) : null;
+  const stations = choix.map((s, i) => (d?.[i] ? completer({ ...s, s: d[i]!.m / 2, detour: d[i]!.m, detourS: d[i]!.s, reel: true }, v) : { ...s, s: s.ecart })).sort((a, b) => a.cout - b.cout).slice(0, 4);
+  return { stations, moyenne: toutes.length ? moyenne(toutes.map((s) => s.prix)) : 0, autoroute: null, nombre: toutes.length };
+}
+const moyens = new Map<Carburant, Promise<number | null>>();
+/** Prix moyen du moment en France, pour estimer le carburant d'un trajet. */
+export function prixMoyen(c: Carburant): Promise<number | null> {
+  let p = moyens.get(c);
+  if (!p) moyens.set(c, (p = fetch(`${JEU}/records?${new URLSearchParams({ select: `avg(${c}_prix) as prix`, limit: '1' })}`).then(async (r) => (r.ok ? ((await r.json()) as { results: { prix: number }[] }).results[0]?.prix ?? null : null)).catch(() => { moyens.delete(c); return null; })));
+  return p;
+}
+/**
+ * Péage estimé, en euros, pour une voiture (classe 1). Aucun tarif officiel n'est en accès libre : on applique une moyenne,
+ * calée sur quatre trajets publiés pour 2026 (Paris–Lyon, Paris–Marseille, Paris–Bordeaux, Lyon–Marseille : de 0,100 à 0,110 € par km).
+ */
+export const EURO_KM = 0.104;
+export const peageEstime = (r: Route) => (r.peage > 500 ? Math.max(1, Math.round((r.peage / 1000) * EURO_KM)) : 0);

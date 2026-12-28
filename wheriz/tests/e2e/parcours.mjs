@@ -13,8 +13,10 @@ for (let i = 0; i < 50; i++) { try { if ((await fetch(`${BASE}/healthz`)).ok) br
 const nav = await chromium.launch();
 let enPanne = false;
 async function telephone(nom, o = {}) {
-  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', geolocation: { latitude: 48.8566, longitude: 2.3522, accuracy: 10 }, permissions: ['geolocation'], serviceWorkers: 'block', ...o });
+  const { neuf, ...reste } = o; void neuf;
+  const ctx = await nav.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'fr-FR', timezoneId: 'Europe/Paris', geolocation: { latitude: 48.8566, longitude: 2.3522, accuracy: 10 }, permissions: ['geolocation'], serviceWorkers: 'block', ...reste });
   ctx.setDefaultTimeout(9000); await brancher(ctx, { panneRoute: () => enPanne });
+  if (!o.neuf) await ctx.addInitScript(() => { try { localStorage.setItem('wheriz:accueilli', 'true'); } catch { /* page d’erreur du navigateur */ } });
   await ctx.addInitScript(() => { window.dits = []; if (window.speechSynthesis) window.speechSynthesis.speak = (u) => window.dits.push(u.text); });
   const p = await ctx.newPage(); p.on('pageerror', (e) => erreurs.push(`${nom}: ${e.message}`)); p.on('console', (m) => { if (m.type() === 'error' && !/503/.test(m.text())) erreurs.push(`${nom}: ${m.text()}`); });
   return p;
@@ -24,11 +26,11 @@ const vers = async (p, q) => { await p.click('#ou'); await p.fill('#recherche', 
 /** Rien ne doit dépasser de l'écran sur le côté. */
 const deborde = (p) => p.evaluate(() => [...document.querySelectorAll('#app *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('svg'); }).map((e) => e.className || e.tagName).slice(0, 5));
 async function convoi() {
-  const a = await telephone('Alex');
-  await a.goto(BASE); await a.waitForSelector('#ou'); await dormir(900); await photo(a, '01-accueil');
+  const a = await telephone('Alex', { neuf: true });
+  await a.goto(BASE); await a.waitForSelector('#cest-parti'); await dormir(600); await photo(a, '00-bienvenue'); await a.click('#cest-parti'); await dormir(900); await photo(a, '01-accueil');
   await a.click('#ou'); await a.fill('#recherche', 'Lyon'); await a.waitForSelector('.fenetre .lieux button'); await photo(a, '02-recherche'); await a.click('.fenetre .lieux button:has-text("Rhône")');
   await a.waitForSelector('.choix'); await a.waitForFunction(() => document.querySelectorAll('.choix').length === 2);
-  verifie(true, 'deux itinéraires : le plus rapide et sans péage'); await dormir(900); await photo(a, '03-apercu');
+  verifie(/≈ \d+ €/.test(await a.innerText('.choix')) && /Sans péage/.test(await a.innerText('.choix-liste')) && /de moins/.test(await a.innerText('.compare')), 'deux itinéraires avec le prix du péage, et leur comparaison'); await dormir(900); await photo(a, '03-apercu');
   await a.click('#trouver-plein'); await a.waitForSelector('.fenetre .puces'); await photo(a, '04-voiture'); await a.click('.puces button:has-text("SP95-E10")'); await a.click('.fenetre .principal');
   await a.waitForSelector('.stations .top', { timeout: 20000 });
   const st = await a.locator('.essence').innerText(); verifie(/moins que/.test(st) && !/Trop Loin/i.test(st), 'une meilleure station avec l’économie, sans celles hors de la route'); await a.locator('.stations').scrollIntoViewIfNeeded(); await photo(a, '05-plein');
@@ -47,13 +49,13 @@ async function convoi() {
   // Guidage simulé
   await dormir(1500); await a.click('#simuler'); await a.waitForSelector('.panneau:not([hidden])'); await dormir(2500); await photo(a, '09-guidage');
   verifie((await a.evaluate(() => window.dits)).some((t) => t.includes('Conduisez vers le sud')), 'la voix donne le départ');
-  const reste1 = await a.innerText('.bilan'); await a.click('#vitesse-sim'); verifie((await a.innerText('#vitesse-sim')).includes('×20'), 'la simulation accélère'); await dormir(9000);
-  verifie(reste1 !== await a.innerText('.bilan'), 'le trajet avance'); verifie(await a.locator('.cartouche').count() > 0, 'les cartouches de route s’affichent'); await photo(a, '10-guidage-route'); verifie(!(await deborde(a)).length, `rien ne dépasse (${await deborde(a)})`);
+  const reste1 = await a.innerText('.bilan'); await a.click('#options'); await a.waitForSelector('#vitesse-sim'); await photo(a, '09b-options'); await a.click('#vitesse-sim'); verifie((await a.innerText('#vitesse-sim')).includes('×20'), 'la simulation accélère'); await dormir(9000);
+  await a.click('#options'); verifie(reste1 !== await a.innerText('.bilan'), 'le trajet avance'); verifie(await a.locator('.cartouche').count() > 0, 'les cartouches de route s’affichent'); await photo(a, '10-guidage-route'); verifie(/^\d+$/.test(await a.innerText('.limite')), 'la limitation de vitesse s’affiche'); verifie(!(await deborde(a)).length, `rien ne dépasse (${await deborde(a)})`);
   await b.click('#simuler'); await b.waitForSelector('.panneau:not([hidden])');
-  await a.click('.rond[aria-label=Signaler]'); await photo(a, '11-signaler'); await a.click('.signaler button:has-text("Danger")'); await b.waitForSelector('.bulle:has-text("Danger signalé par Alex")'); verifie(await b.locator('.signal').count() === 1, 'le danger signalé arrive chez Samia'); await dormir(800); await photo(b, '12-guidage-nuit');
+  await a.click('.rond[aria-label=Signaler]'); await photo(a, '11-signaler'); await a.click('.signaler-grille button:has-text("Danger")'); await b.waitForSelector('.bulle:has-text("Danger signalé par Alex")'); verifie(await b.locator('.signal').count() === 1, 'le danger signalé arrive chez Samia'); await dormir(800); await photo(b, '12-guidage-nuit');
   verifie((await b.evaluate(() => window.dits)).some((t) => t.includes('Danger signalé')), 'et il est dit à voix haute');
   await a.click('.rond[aria-label=Convoi]'); await dormir(800); verifie(/devant|derrière|à \d/.test(await a.innerText('.membres')), 'on sait qui est devant'); await photo(a, '13-membres'); await a.click('.fenetre header button');
-  await a.click('#station'); await a.waitForSelector('.fenetre .essence'); await a.click('#trouver-plein'); await a.waitForSelector('.stations .top, .essence .note:not(.attente)', { timeout: 20000 }); verifie(true, 'recherche de station en roulant'); await a.click('.fenetre header button');
+  await a.click('#options'); await a.click('#station'); await a.waitForSelector('.fenetre .essence'); await a.waitForSelector('.stations .top, .essence .note:not(.attente)', { timeout: 20000 }); verifie(true, 'recherche de station en roulant'); await a.click('.fenetre header button');
 
   // Coupure de réseau, puis retour
   await b.context().setOffline(true); await b.evaluate(() => 0); await dormir(300);
@@ -69,18 +71,27 @@ async function seul() {
   for (let i = 0; i < 8; i++) { await c.context().setGeolocation({ latitude: 48.85 - i * 0.0004, longitude: 2.30, accuracy: 8 }); await dormir(1000); }
   verifie(pres() > 0, 'hors itinéraire : la route est recalculée');
   await c.context().setGeolocation({ latitude: 48.5406, longitude: 2.6608, accuracy: 8 }); await c.waitForSelector('#fini'); verifie(true, 'arrivée détectée'); await photo(c, '16-arrivee'); await c.click('#fini'); await c.waitForSelector('#ou');
-  enPanne = true; await c.click('.lieux button'); await c.waitForSelector('.avis'); verifie((await c.innerText('.avis')).includes('panne'), 'panne du service : message clair'); enPanne = false; await c.click('button:has-text("Réessayer")'); await c.waitForSelector('.choix'); verifie(true, 'et on peut réessayer');
+  enPanne = true; await c.click('.poignee'); await c.click('.lieux button'); await c.waitForSelector('.avis'); verifie((await c.innerText('.avis')).includes('panne'), 'panne du service : message clair'); enPanne = false; await c.click('button:has-text("Réessayer")'); await c.waitForSelector('.choix'); verifie(true, 'et on peut réessayer');
 
 }
 async function sansGps() {
+  // Lien de partage, thème, repères, plein autour de moi
+  const e = await telephone('Eva', { viewport: { width: 320, height: 568 } }); await e.goto(BASE);
+  await e.click('.reperes button:has-text("Maison")'); await e.fill('#recherche', 'Melun'); await e.click('.fenetre .lieux button:has-text("Melun")'); await e.click('.reperes button:has-text("Maison")'); await e.waitForSelector('.choix'); verifie((await e.innerText('.trajet h2')).includes('Melun'), 'le raccourci Maison lance le trajet');
+  await e.evaluate(() => { navigator.share = async (x) => { window.partage = x; }; }); await e.click('#partager'); const lien = await e.evaluate(() => window.partage); verifie(/min.*km/.test(lien.text) && !/48[.,]85/.test(lien.text), `le partage donne durée et distance (${lien.text})`);
+  const g = await telephone('Gus', { geolocation: { latitude: 48.7, longitude: 2.5, accuracy: 10 } }); await g.goto(lien.url); await g.waitForSelector('.choix'); verifie((await g.innerText('.trajet')).includes('Melun') && (await g.innerText('#depart')).includes('Ma position'), 'le lien ouvre le même trajet, sans révéler le départ');
+  await e.click('.trajet .rond'); await e.click('#profil'); await dormir(400); await photo(e, '18-profil'); await e.click('.puces button:has-text("Nuit")'); verifie(await e.evaluate(() => document.documentElement.dataset.theme) === 'nuit', 'le mode nuit se choisit à la main'); await photo(e, '19-profil-nuit'); verifie(!(await deborde(e)).length, `profil à 320 px : rien ne dépasse (${await deborde(e)})`); await e.click('.fenetre header button');
+  await e.click('#plein'); await e.click('#trouver-plein'); await e.click('.fenetre .principal'); await e.waitForSelector('.stations .top'); verifie((await e.innerText('.stations')).includes('Paris') && !(await e.innerText('.stations')).includes('Auxerre'), 'plein pas cher autour de moi'); await dormir(300); await photo(e, '20-autour');
+}
+async function sansPosition() {
   // Sans GPS, faux code, grand écran
   const d = await telephone('Dom', { permissions: [], geolocation: undefined, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false }); await d.goto(BASE);
   await d.click('#convoi'); await d.fill('#code', 'ABCD-2345'); await d.click('.rejoindre button'); await d.fill('#prenom', 'Dom'); await d.click('#valider-nom'); await d.waitForSelector('.avis:has-text("Aucun convoi")'); verifie(true, 'code inconnu refusé'); await d.click('.fenetre header button');
   await d.click('#ou'); await d.fill('#recherche', 'Lyon'); await d.click('.fenetre .lieux button:has-text("Rhône")'); await d.click('#depart'); await d.fill('#recherche', 'Melun'); await d.click('.fenetre .lieux button:has-text("Melun")'); await d.waitForSelector('.choix'); verifie(!await d.locator('#demarrer').count(), 'sans GPS : trajet préparé et simulable'); await dormir(1200); await photo(d, '17-ordinateur');
 }
 try {
-  // Les trois parcours sont indépendants : ils se jouent en même temps.
-  await Promise.all([convoi(), seul(), sansGps()]);
+  // Les quatre parcours sont indépendants : ils se jouent en même temps.
+  await Promise.all([convoi(), seul(), sansGps(), sansPosition()]);
   verifie(!erreurs.length, `aucune erreur dans les pages ${erreurs.join(' | ')}`);
   console.log(`\n${ok} vérifications réussies.`);
 } catch (e) { console.error(e.message, erreurs); for (const [i, x] of nav.contexts().entries()) await x.pages()[0]?.screenshot({ path: `${CAP}/echec-${i}.png` }).catch(() => 0); process.exitCode = 1; } finally { await nav.close(); srv?.kill(); }

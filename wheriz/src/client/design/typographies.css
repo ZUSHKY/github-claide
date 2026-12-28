@@ -1,0 +1,7 @@
+@import '@fontsource-variable/nunito-sans/wght.css';
+@import '@fontsource-variable/fredoka/wght.css';
+:root {
+  --texte-police: 'Nunito Sans Variable', system-ui, sans-serif; --titre-police: 'Fredoka Variable', 'Nunito Sans Variable', system-ui, sans-serif;
+  /* En rem : les tailles suivent le réglage d'accessibilité du téléphone. */
+  --t-petit: .8125rem; --t-note: .9375rem; --t-texte: 1rem; --t-bouton: 1.0625rem; --t-sous-titre: 1.125rem; --t-titre: 1.5rem; --t-grand: 1.875rem; --t-gps: 2.25rem; --t-vitesse: 2rem;
+}

@@ -3,7 +3,7 @@ export interface Endroit { nom: string; lat: number; lon: number }
 export interface Pos { lat: number; lon: number; cap: number | null; vitesse: number | null; reste: number | null; arrivee: number | null }
 export const PHRASES = { pause: 'On fait une pause ?', essence: 'Je dois faire le plein', attends: 'Je vous attends', perdu: 'Je suis perdu, aidez-moi', ok: 'Ça marche !', arrive: 'Je suis arrivé' } as const;
 export type Phrase = keyof typeof PHRASES;
-export const SIGNAUX = { danger: 'Danger', bouchon: 'Bouchon', travaux: 'Travaux' } as const;
+export const SIGNAUX = { danger: 'Danger', bouchon: 'Bouchon', travaux: 'Travaux', accident: 'Accident', vehicule: 'Véhicule arrêté', meteo: 'Mauvaise visibilité' } as const;
 export type TypeSignal = keyof typeof SIGNAUX;
 export interface Signal { id: number; k: TypeSignal; lat: number; lon: number; de: string; t: number }
 export interface Membre { id: string; nom: string; couleur: number; enLigne: boolean; vu: number; pos: Pos | null }

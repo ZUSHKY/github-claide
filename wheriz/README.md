@@ -4,15 +4,24 @@ La navigation des longs trajets entre proches : itinéraire, **plein intelligent
 C'est un prototype pour tester l'idée dans Safari, avant l'app iPhone.
 
 ## Ce qu'il fait
-- **Itinéraire** : recherche d'adresses et de lieux, le plus rapide ou sans péage, arrêt en route.
-- **Guidage** : panneau aux couleurs des routes françaises, voix, vitesse, recalcul si on sort de la route, écran gardé allumé.
-- **Plein intelligent** : prix officiels des stations à 3 km de la route, vrai détour calculé pour les meilleures, coût du plein détour compris, limite d'autonomie.
-- **Convoi** (12 voitures au plus) : lien, QR code ou code, positions en direct, qui est devant, pause commune, messages en un geste, signalements (danger, bouchon, travaux).
+- **Itinéraire** : recherche d'adresses et de lieux, raccourcis Maison et Travail, le plus rapide ou le moins cher, arrêt en route.
+- **Coût du trajet** : péage estimé (moyenne au kilomètre calée sur les tarifs publiés en 2026, à 7 % près sur les grands axes) et carburant au prix moyen du jour.
+- **Partage d'un trajet** : tout tient dans le lien, rien n'est enregistré. Le lien ne contient jamais la position de départ, sauf si elle a été choisie à la main.
+- **Guidage** : voies à suivre, limitation de vitesse et alerte (quand OpenStreetMap les connaît), voix, recalcul, écran gardé allumé.
+- **Plein intelligent** : prix officiels sur la route ou autour de soi, vrai détour calculé, coût du plein détour compris, limite d'autonomie.
+- **Convoi** (12 voitures au plus) : lien, QR code ou code, positions en direct, qui est devant, pause commune, messages en un geste, six signalements.
+- **Apparence** : jour, nuit, ou automatique selon la hauteur du soleil.
 - **Simulation** : rejoue un trajet sans bouger (×1 à ×60), convoi compris.
+
+## Système de design
+Tout est dans `src/client/design` : un fichier par famille (couleurs, typographies, espacements, rayons, ombres, dégradés, mouvements) et un par thème (`clair.css`, `sombre.css`). Les écrans n'utilisent que les rôles (`--surface`, `--action`, `--texte`…), la carte lit les mêmes (`--carte-*`, dessin dans `fond.ts`).
+Les composants communs sont dans `composants.ts`. La mascotte y a cinq humeurs : pour ajouter une expression ou une tenue, déposer l'image dans `public/marque` et changer une ligne de `HUMEURS`.
+Logo, mascotte et icône officiels : `public/marque` et `public/icone-*.png`.
 
 ## Ce qu'il ne fait pas encore
 - Pas de guidage écran éteint : Safari coupe le GPS. Il faudra l'app iPhone.
-- Pas de trafic en direct, pas de limite de vitesse, pas de zones de danger.
+- Pas de trafic en direct ni de zones de danger.
+- Les signalements restent dans le convoi : pas encore de communauté ouverte, de compte ni de récompenses.
 - Pas de carte hors ligne.
 
 ## Vie privée

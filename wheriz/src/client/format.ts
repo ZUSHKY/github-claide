@@ -15,9 +15,9 @@ export const heure = (t: number) => new Intl.DateTimeFormat('fr-FR', { hour: '2-
 export function ilYA(ms: number): string {
   const min = Math.round(ms / 60_000);
   if (min < 1) return 'à l’instant';
-  if (min < 60) return `il y a ${min} min`;
+  if (min < 60) return `il y a ${min}\u00a0min`;
   const h = Math.round(min / 60);
-  return h < 48 ? `il y a ${h} h` : `il y a ${Math.round(h / 24)} j`;
+  return h < 48 ? `il y a ${h}\u00a0h` : `il y a ${Math.round(h / 24)}\u00a0j`;
 }
 /** Distance dite à voix haute. */
 export function kmDits(m: number): string {

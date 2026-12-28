@@ -1,0 +1,9 @@
+/* Thème de nuit : mêmes rôles, sans blanc éblouissant. */
+[data-theme=nuit] {
+  color-scheme: dark;
+  --fond: #17141c; --surface: #25212c; --verre: rgb(37 33 44 / .96); --verre-flou: rgb(37 33 44 / .88); --contour-flottant: #443c4d; --douce: #352e3d; --texte: #fff; --texte-2: #c6bece; --bordure: #443c4d; --inactif: #81798c;
+  --lien: #ff6b95; --marque: #ff3974; --accent: #ff9142; --choisi: #3d2734;
+  --gain: #7fe3b0; --gain-fond: #1d3a30; --alerte: #ffc2c8; --alerte-fond: #4a2029; --voile: rgb(0 0 0 / .55);
+  --carte-fond: #201e27; --carte-route: #494451; --carte-contour: #17141c; --carte-grande: #5d5668; --carte-bati: #302c38; --carte-parc: #203d36; --carte-nature: #20332f; --carte-eau: #183a50; --carte-rue: #c6bece; --carte-ville: #fff; --carte-eau-texte: #8fc4e0;
+  --carte-trajet: #ff3974; --carte-trajet-bord: #5c0f2a; --carte-autre: #81798c; --carte-autre-bord: #17141c; --carte-moi: #ff9142; --carte-but: #ff3974;
+}

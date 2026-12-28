@@ -5,15 +5,18 @@ const SERVEUR = 'https://valhalla1.openstreetmap.de';
 export interface Lieu extends Point { nom: string; detail?: string }
 export interface Manoeuvre {
   type: number; texte: string; rues: string[]; s: number; longueur: number; temps: number; peage: boolean;
-  alerte?: string; avant?: string; apres?: string; sortie?: string; vers?: string; rondPoint?: number;
+  alerte?: string; avant?: string; apres?: string; sortie?: string; vers?: string; rondPoint?: number; voies?: Voie[];
 }
+/** Une voie de circulation : ses flèches au sol (codes de Valhalla) et celle à suivre. */
+export interface Voie { sens: number; suivre: number }
 export interface Route {
   ligne: Point[]; cumul: number[]; manoeuvres: Manoeuvre[]; longueur: number; temps: number; peage: number; etapes: number[];
+  /** Tracé compressé de chaque étape, tel que reçu : sert à demander les limitations de vitesse. */ formes: { trace: string; debut: number }[];
 }
 interface Options { sansPeage?: boolean; cap?: number }
 interface MVal {
   type: number; instruction: string; street_names?: string[]; begin_street_names?: string[]; length: number; time: number; begin_shape_index: number; toll?: boolean;
-  verbal_transition_alert_instruction?: string; verbal_pre_transition_instruction?: string; verbal_post_transition_instruction?: string; roundabout_exit_count?: number;
+  verbal_transition_alert_instruction?: string; verbal_pre_transition_instruction?: string; verbal_post_transition_instruction?: string; roundabout_exit_count?: number; lanes?: { directions: number; valid?: number; active?: number }[];
   sign?: Record<'exit_number_elements' | 'exit_branch_elements' | 'exit_toward_elements' | 'exit_name_elements', { text: string }[] | undefined>;
 }
 interface RVal { trip: { legs: { shape: string; maneuvers: MVal[] }[]; summary: { length: number; time: number } } }
@@ -44,10 +47,11 @@ function ensemble(a: AbortSignal | undefined, b: AbortSignal): AbortSignal {
 export class ErreurRoute extends Error {}
 
 export function lireRoute(r: RVal): Route {
-  const ligne: Point[] = [], manoeuvres: Manoeuvre[] = [], etapes: number[] = [];
+  const ligne: Point[] = [], manoeuvres: Manoeuvre[] = [], etapes: number[] = [], formes: Route['formes'] = [];
   const brutes: { m: MVal; i: number }[] = [];
   for (const leg of r.trip.legs) {
     const pts = decoder(leg.shape), base = ligne.length ? ligne.length - 1 : 0;
+    formes.push({ trace: leg.shape, debut: base });
     ligne.push(...(ligne.length ? pts.slice(1) : pts));
     for (const m of leg.maneuvers) brutes.push({ m, i: base + m.begin_shape_index });
     etapes.push(ligne.length - 1);
@@ -60,16 +64,16 @@ export function lireRoute(r: RVal): Route {
     manoeuvres.push({
       type: m.type, texte: m.instruction, rues: m.begin_street_names?.length ? m.begin_street_names : m.street_names ?? [], s: cumul[Math.min(i, cumul.length - 1)], longueur: m.length * 1000, temps: m.time, peage: !!m.toll,
       alerte: m.verbal_transition_alert_instruction, avant: m.verbal_pre_transition_instruction ?? m.instruction, apres: m.verbal_post_transition_instruction,
-      sortie: el('exit_number_elements')[0], vers: [...el('exit_branch_elements'), ...el('exit_toward_elements'), ...el('exit_name_elements')].slice(0, 3).join(', ') || undefined, rondPoint: m.roundabout_exit_count,
+      sortie: el('exit_number_elements')[0], vers: [...el('exit_branch_elements'), ...el('exit_toward_elements'), ...el('exit_name_elements')].slice(0, 3).join(', ') || undefined, rondPoint: m.roundabout_exit_count, voies: m.lanes?.some((v) => v.active || v.valid) ? m.lanes.map((v) => ({ sens: v.directions, suivre: v.active ?? v.valid ?? 0 })) : undefined,
     });
   }
-  return { ligne, cumul, manoeuvres, longueur: cumul.at(-1) ?? 0, temps: r.trip.summary.time, peage, etapes: etapes.map((i) => cumul[i]) };
+  return { ligne, cumul, manoeuvres, longueur: cumul.at(-1) ?? 0, temps: r.trip.summary.time, peage, etapes: etapes.map((i) => cumul[i]), formes };
 }
 
 export async function calculer(points: Point[], o: Options = {}, signal?: AbortSignal): Promise<Route> {
   const demande = {
     locations: points.map((p, i) => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), type: 'break', ...(i === 0 && o.cap !== undefined ? { heading: Math.round(o.cap), heading_tolerance: 60 } : {}) })),
-    costing: 'auto', costing_options: { auto: { use_tolls: o.sansPeage ? 0 : 0.5 } }, units: 'kilometers', language: 'fr-FR',
+    costing: 'auto', costing_options: { auto: { use_tolls: o.sansPeage ? 0 : 0.5 } }, units: 'kilometers', language: 'fr-FR', turn_lanes: true,
   };
   return aTour(async () => {
     let rep: Response;
@@ -93,4 +97,26 @@ export async function detours(de: Point & { cap?: number }, a: Point & { cap?: n
     if (direct.time === null || direct.distance === null) return null;
     return lieux.map((_, i) => { const x = g[0][i], y = g[i + 1][n]; return x.time === null || y.time === null ? null : { m: (x.distance! + y.distance! - direct.distance!) * 1000, s: x.time + y.time - direct.time! }; });
   }, signal);
+}
+
+export interface Limite { s: number; kmh: number }
+/** Limitations de vitesse le long de la route, quand OpenStreetMap les connaît (0 = inconnue). */
+export async function limitations(r: Route, signal?: AbortSignal): Promise<Limite[]> {
+  const out: Limite[] = [];
+  for (const { trace, debut } of r.formes) {
+    const corps = { encoded_polyline: trace, costing: 'auto', shape_match: 'edge_walk', filters: { attributes: ['edge.speed_limit', 'edge.begin_shape_index'], action: 'include' } };
+    // Envoyé en « text/plain » : le navigateur n'a pas besoin de demander l'autorisation avant.
+    const rep = await aTour(() => fetch(`${SERVEUR}/trace_attributes`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(corps), signal }), signal);
+    if (!rep.ok) continue;
+    for (const e of ((await rep.json()) as { edges: { speed_limit?: number; begin_shape_index: number }[] }).edges) {
+      const kmh = e.speed_limit && e.speed_limit >= 5 && e.speed_limit <= 130 ? e.speed_limit : 0, s = r.cumul[Math.min(r.cumul.length - 1, debut + e.begin_shape_index)];
+      if (out.at(-1)?.kmh !== kmh) out.push({ s, kmh });
+    }
+  }
+  return out;
+}
+export function limiteA(l: Limite[], s: number): number {
+  let a = 0, b = l.length;
+  while (a < b) { const m = (a + b) >> 1; if (l[m].s <= s) a = m + 1; else b = m; }
+  return a ? l[a - 1].kmh : 0;
 }

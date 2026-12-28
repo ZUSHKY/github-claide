@@ -1,0 +1,9 @@
+/* Thème de jour : les rôles. */
+:root {
+  color-scheme: light;
+  --fond: var(--blanc-casse); --surface: #fff; --verre: rgb(255 255 255 / .96); --verre-flou: rgb(255 255 255 / .88); --contour-flottant: transparent; --douce: #fff0e5; --texte: var(--encre); --texte-2: #6d5057; --bordure: #f3ded2; --inactif: #c9bdb9;
+  --action: var(--framboise-fonce); --sur-action: #fff; --lien: var(--framboise-fonce); --marque: var(--framboise); --accent: var(--orange); --choisi: #fff1f3;
+  --gain: #0b6b42; --gain-fond: #e3f6ec; --alerte: #7a1020; --alerte-fond: #ffe6e6; --voile: rgb(43 23 32 / .42);
+  --carte-fond: #f3f0ed; --carte-route: #fff; --carte-contour: #d9d5d2; --carte-grande: #fffdf9; --carte-bati: #e5e1de; --carte-parc: #cde8ce; --carte-nature: #ddebdd; --carte-eau: #a9dcf4; --carte-rue: #625c61; --carte-ville: #352e35; --carte-eau-texte: #2d6c8c;
+  --carte-trajet: #f30b51; --carte-trajet-bord: #a9083c; --carte-autre: #85899b; --carte-autre-bord: #fff; --carte-moi: #fc7308; --carte-but: #d3082f;
+}

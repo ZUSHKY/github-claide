@@ -1,0 +1,6 @@
+/* Réservés à la marque : démarrage, bienvenue, arrivée, bouton de signalement. */
+:root {
+  --d-signature: linear-gradient(135deg, #fd8f2d 0%, #fc7308 40%, #f30b51 100%); --d-framboise: linear-gradient(135deg, #fa1964 0%, #d3082f 100%); --d-orange: linear-gradient(135deg, #ffb65c 0%, #fc7308 100%);
+  --d-creme: linear-gradient(145deg, #fff 0%, #fdf4eb 60%, #fde8d2 100%); --d-retro: linear-gradient(135deg, #fff 0%, #fff5e9 45%, #ffd8b5 75%, #ff9142 100%); --d-couchant: linear-gradient(135deg, #ffb347 0%, #ff791a 40%, #f30b51 100%);
+}
+[data-theme=nuit] { --d-creme: linear-gradient(145deg, #25212c 0%, #17141c 100%); --d-retro: linear-gradient(135deg, #25212c 0%, #2f2431 55%, #5c2a35 100%); }

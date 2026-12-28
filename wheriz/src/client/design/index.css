@@ -1,0 +1,10 @@
+/* Le système de design de WHERIZ. Les écrans n'utilisent que les variables définies ici, jamais une couleur en dur. */
+@import './couleurs.css';
+@import './typographies.css';
+@import './espacements.css';
+@import './rayons.css';
+@import './ombres.css';
+@import './degrades.css';
+@import './mouvements.css';
+@import './clair.css';
+@import './sombre.css';

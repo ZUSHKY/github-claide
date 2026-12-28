@@ -1,17 +1,20 @@
-import '@fontsource-variable/overpass/wght.css';
 import './style.css';
+import './theme.ts';
 import { Vuecarte, initiales } from './carte.ts';
-import { CARBURANTS, plein, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
+import { autour, CARBURANTS, peageEstime, plein, prixMoyen, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
+import { attente, bouton, bulle, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, type Fenetre } from './composants.ts';
 import { garder, h, svg } from './dom.ts';
 import { duree, euros, heure, ilYA, km, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
 import { Guide, estArrivee, type Avancee, type Fix } from './guidage.ts';
-import { fleche, ic, marque } from './icones.ts';
-import { calculer, ErreurRoute, type Lieu, type Manoeuvre, type Route } from './itineraire.ts';
+import { fleche, flecheVoie, ic, picto, type Icone } from './icones.ts';
+import { calculer, ErreurRoute, limitations, limiteA, type Lieu, type Limite, type Manoeuvre, type Route } from './itineraire.ts';
 import { chercher } from './lieux.ts';
 import { Liaison } from './liaison.ts';
 import { memoire } from './memoire.ts';
+import { ecrireLien, lireTrajet, partager as partagerLien } from './partage.ts';
 import { Position } from './position.ts';
+import { appliquer, surTheme, type Apparence } from './theme.ts';
 import { basculer, dire, estMuet, eveiller, taire } from './voix.ts';
 import { estCode, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type Phrase, type TypeSignal, type Vue } from '../shared/protocole.ts';
 import qrcode from 'qrcode-generator';
@@ -27,80 +30,76 @@ let routes: Partial<Record<Choix, Route>> = {};
 let calcul: { etat: 'repos' | 'cours' | 'erreur'; msg?: string } = { etat: 'repos' };
 let guide: Guide | null = null;
 let avancee: Avancee | null = null;
-let essence: { etat: 'repos' | 'cours' | 'ok' | 'erreur'; r?: Resultat; verifie?: boolean } = { etat: 'repos' };
+let limites: Limite[] = [];
+let essence: { etat: 'repos' | 'cours' | 'ok' | 'erreur'; r?: Resultat } = { etat: 'repos' };
 let annule = new AbortController(), annuleEssence = new AbortController();
 let voiture: Vehicule = memoire.voiture() ?? { carburant: 'gazole', conso: 6.5, litres: 40, autonomie: null, detourMax: 10 };
 let voitureReglee = memoire.voiture() !== null;
+let prixLitreMoyen: number | null = null;
+let deplie = false;
 
 const app = document.getElementById('app')!;
-const panneau = h('div.panneau', { hidden: true }), feuille = h('section.feuille', { 'aria-label': 'Trajet' }), flottants = h('div.flottants'), bulles = h('div.bulles', { role: 'status', 'aria-live': 'polite' });
-app.append(panneau, flottants, bulles, feuille);
+const haut = h('div.haut'), panneau = h('div.panneau', { hidden: true }), feuille = h('section.feuille', { 'aria-label': 'Trajet' }), flottants = h('div.flottants');
+app.append(haut, panneau, flottants, zoneBulles, feuille);
 
 const carte = new Vuecarte({
   lache: () => boutons(),
-  appui: (p) => { if (mode === 'accueil' || mode === 'apercu') void choisir({ ...p, nom: 'Point sur la carte', detail: `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` }); },
-  panne: () => bulle('Le fond de carte ne charge pas. L’itinéraire et le guidage marchent quand même.'),
+  appui: (p) => { if (mode === 'accueil' || mode === 'apercu') { vibrer(); void choisir({ ...p, nom: 'Point sur la carte', detail: `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}` }); } },
+  panne: () => bulle('Le fond de carte ne charge pas. L’itinéraire et le guidage marchent quand même.', { mascotte: 'desole' }),
 });
-const position = new Position(surPosition, (refus) => { if (refus) { if (mode === 'accueil') rendre(); else if (mode === 'apercu' && !depart) rendre(); } });
+const position = new Position(surPosition, (refus) => { if (refus && (mode === 'accueil' || (mode === 'apercu' && !depart))) rendre(); });
 const liaison = new Liaison({ vue: surVue, phrase: surPhrase, fin: surFin, etat: () => { boutons(); rafraichirConvoi(); } }, () => dest && enEndroit(dest));
 const enEndroit = (l: Lieu): Endroit => ({ nom: l.nom.slice(0, 80), lat: l.lat, lon: l.lon });
 const origine = (): Point | null => depart ?? position.dernier;
 const route = (): Route | null => routes[choix] ?? null;
-
-// ─────────── Bulles d'information ───────────
-function bulle(texte: string, action?: { nom: string; faire: () => void }, ms = action ? 15_000 : 5000) {
-  const b = h('div.bulle', h('p', texte), action && h('button', { type: 'button', onclick: () => { b.remove(); action.faire(); } }, action.nom), h('button.croix', { type: 'button', 'aria-label': 'Fermer', onclick: () => b.remove() }, ic('fermer')));
-  while (bulles.children.length > (mode === 'guidage' ? 0 : 1)) bulles.firstChild!.remove();
-  bulles.append(b); setTimeout(() => b.remove(), ms);
-}
-// ─────────── Fenêtres ───────────
-function fenetre(titre: string, contenu: Node[], o: { classe?: string; ferme?: () => void } = {}): HTMLDialogElement {
-  const d = h<'dialog'>(`dialog.fenetre${o.classe ? `.${o.classe}` : ''}`, { 'aria-label': titre }, h('header', h('h2', titre), h('button.rond', { type: 'button', 'aria-label': 'Fermer', onclick: () => d.close() }, ic('fermer'))), h('div.corps', contenu));
-  d.addEventListener('close', () => { d.remove(); o.ferme?.(); });
-  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  app.append(d); d.showModal();
-  return d;
-}
+surTheme(() => { if (document.body.dataset.mode) boutons(); });
 
 // ─────────── Recherche ───────────
-function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void) {
-  const liste = h('ul.lieux'), etat = h('p.note'); let ctrl = new AbortController(), minuteur: number | undefined;
-  const montrer = (l: Lieu[], icone: 'horloge' | 'drapeau') => liste.replaceChildren(...l.map((x) => h('li', h('button', { type: 'button', onclick: () => { d.close(); choisi(x); } }, ic(icone), h('span', h('b', x.nom), x.detail && h('small', x.detail))))));
+function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void, maPosition?: () => void) {
+  const liste = h('ul.lieux'), etat = h('div'); let ctrl = new AbortController(), minuteur: number | undefined;
+  const ligne = (icone: Icone, nom: string, detail: string | undefined, clic: () => void) => h('li', h('button', { type: 'button', onclick: () => { f.fermer(); clic(); } }, ic(icone), h('span', h('b', nom), detail && h('small', detail))));
   const champ = h<'input'>('input#recherche', { type: 'search', placeholder: 'Ville, adresse, lieu…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': titre, oninput: () => {
     clearTimeout(minuteur); ctrl.abort(); ctrl = new AbortController();
     const q = champ.value.trim(), s = ctrl.signal;
-    if (q.length < 3) { vide(); return; }
+    if (q.length < 3) { repos(); return; }
     minuteur = window.setTimeout(async () => {
-      try { const l = await chercher(q, position.dernier, s); if (s.aborted) return; montrer(l, 'drapeau'); etat.textContent = l.length ? '' : `Rien trouvé pour « ${q} ». Essaie avec la ville.`; }
-      catch { if (!s.aborted) { liste.replaceChildren(); etat.textContent = 'La recherche ne répond pas. Vérifie ta connexion, puis réessaie.'; } }
+      try {
+        const l = await chercher(q, position.dernier, s); if (s.aborted) return;
+        liste.replaceChildren(...l.map((x) => ligne('repere', x.nom, x.detail, () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('desole', 'Rien trouvé', `Aucun lieu pour « ${q} ». Essaie avec le nom de la ville.`)]));
+      } catch { if (!s.aborted) { liste.replaceChildren(); etat.replaceChildren(vide('desole', 'Pas de réponse', 'Vérifie ta connexion, puis réessaie.')); } }
     }, 280);
   } });
-  const vide = () => { const r = memoire.recents(); montrer(r, 'horloge'); etat.replaceChildren(r.length ? h('button.lien', { type: 'button', onclick: () => { memoire.oublierRecents(); vide(); } }, 'Effacer les lieux récents') : 'Tu peux aussi rester appuyé sur la carte pour choisir un point.'); };
-  const d = fenetre(titre, [h('label.champ', ic('loupe'), champ), liste, etat], { classe: 'haute' });
-  vide(); champ.focus();
+  const repos = () => {
+    const r = memoire.recents(), m = (['maison', 'travail'] as const).map((k) => [k, memoire.repere(k)] as const).filter((x) => x[1]);
+    liste.replaceChildren(...garder(maPosition && ligne('cible', 'Ma position', undefined, maPosition), ...m.map(([k, l]) => ligne(k, k === 'maison' ? 'Maison' : 'Travail', l!.nom, () => choisi(l!))), ...r.map((x) => ligne('horloge', x.nom, x.detail, () => choisi(x)))));
+    etat.replaceChildren(r.length ? bouton('lien', 'Effacer les lieux récents', () => { memoire.oublierRecents(); repos(); }) : h('p.note', 'Tu peux aussi rester appuyé sur la carte pour choisir un point.'));
+  };
+  const f = fenetre(titre, [h('label.champ', ic('loupe'), champ), liste, etat], { classe: 'haute' });
+  repos(); champ.focus();
 }
 
 // ─────────── Itinéraire ───────────
-async function choisir(l: Lieu) {
+async function choisir(l: Lieu, o: { arrets?: Lieu[]; depart?: Lieu | null; choix?: Choix } = {}) {
   if (l.nom !== 'Point sur la carte') memoire.retenir(l);
-  dest = l; arrets = []; choix = 'rapide'; mode = 'apercu';
+  dest = l; arrets = o.arrets ?? []; if (o.depart !== undefined) depart = o.depart; choix = o.choix ?? 'rapide'; mode = 'apercu';
   await tracer();
 }
 async function tracer() {
   annule.abort(); annule = new AbortController(); annuleEssence.abort(); const s = annule.signal;
   routes = {}; essence = { etat: 'repos' }; montrerStations();
-  const o = origine();
+  const o = origine(), voulu = choix;
   if (!dest) return;
   if (!o) { calcul = { etat: 'repos' }; position.demarrer(); carte.tracer([]); marquer(); carte.aller(dest, 11); rendre(); return; }
-  calcul = { etat: 'cours' }; rendre(); marquer();
+  calcul = { etat: 'cours' }; carte.tracer([]); rendre(); marquer();
+  if (voitureReglee) void prixMoyen(voiture.carburant).then((p) => { if (p !== prixLitreMoyen) { prixLitreMoyen = p; if (mode === 'apercu') rendre(); } });
   try {
     const pts = [o, ...arrets, dest];
-    routes.rapide = await calculer(pts, {}, s);
+    choix = 'rapide'; routes.rapide = await calculer(pts, {}, s);
     calcul = { etat: 'repos' }; dessiner(); rendre(); cadrer();
     if (routes.rapide.peage > 500) {
       const g = await calculer(pts, { sansPeage: true }, s).catch(() => null);
       if (s.aborted) return;
-      if (g && g.peage < routes.rapide.peage - 500) { routes.gratuit = g; dessiner(); rendre(); }
+      if (g && g.peage < routes.rapide.peage - 500) { routes.gratuit = g; if (voulu === 'gratuit') choix = 'gratuit'; dessiner(); rendre(); if (voulu === 'gratuit') cadrer(); }
     }
   } catch (e) { if (s.aborted) return; calcul = { etat: 'erreur', msg: e instanceof ErreurRoute ? e.message : 'Impossible de calculer cet itinéraire. Réessaie.' }; if (!(e instanceof ErreurRoute)) console.error(e); rendre(); }
 }
@@ -108,67 +107,84 @@ function dessiner() { const autre = routes[choix === 'rapide' ? 'gratuit' : 'rap
 function marquer() { carte.but([...(dest ? [{ nom: dest.nom, p: dest, arret: false }] : []), ...arrets.map((a) => ({ nom: a.nom, p: a, arret: true }))]); }
 const cadrer = () => { const r = route(); if (r) requestAnimationFrame(() => carte.cadrer(r.ligne, feuille.offsetHeight)); };
 function fermerApercu() {
-  annule.abort(); annuleEssence.abort(); mode = 'accueil'; dest = null; depart = null; arrets = []; routes = {}; calcul = { etat: 'repos' }; essence = { etat: 'repos' };
+  annule.abort(); annuleEssence.abort(); mode = 'accueil'; dest = null; depart = null; arrets = []; routes = {}; calcul = { etat: 'repos' }; essence = { etat: 'repos' }; deplie = false;
   carte.tracer([]); marquer(); montrerStations(); rendre();
+}
+/** Ce que coûte un trajet : péage estimé et, si la voiture est réglée, carburant au prix moyen du jour. */
+function couts(r: Route): { peage: number; carburant: number | null } {
+  return { peage: peageEstime(r), carburant: voitureReglee && prixLitreMoyen ? Math.round((r.longueur / 100_000) * voiture.conso * prixLitreMoyen) : null };
+}
+async function partagerTrajet() {
+  if (!dest) return;
+  const r = guide?.route ?? route(), a = avancee, url = `${location.origin}/${ecrireLien({ dest, arrets, depart, sansPeage: choix === 'gratuit' })}`;
+  const c = r ? couts(r) : null;
+  const t = a && mode === 'guidage' ? `Je vais à ${dest.nom} avec WHERIZ, arrivée vers ${heure(Date.now() + a.resteS * 1000)}.` : `${depart ? `${depart.nom} → ` : ''}${dest.nom} avec WHERIZ${r ? ` : ${duree(r.temps)}, ${km(r.longueur)}${c!.peage ? `, environ ${c!.peage} € de péage` : ', sans péage'}${c!.carburant ? ` et ${c!.carburant} € de carburant` : ''}` : ''}.`;
+  if (await partagerLien('Mon trajet WHERIZ', t, url) === 'copie') bulle('Trajet copié. Colle-le dans un message.');
 }
 
 // ─────────── Plein intelligent ───────────
 function reglerVoiture(ensuite?: () => void) {
   const v = { ...voiture };
   const nombre = (nom: string, unite: string, cle: 'conso' | 'litres' | 'autonomie', min: number, max: number, aide?: string) => h('label.reglage', h('span', nom, aide && h('small', aide)), h('span.saisie', h('input', { type: 'text', inputmode: 'decimal', value: v[cle] === null ? '' : String(v[cle]).replace('.', ','), placeholder: cle === 'autonomie' ? 'plein' : '', oninput: (e: Event) => { const t = (e.target as HTMLInputElement).value.replace(',', '.').trim(), n = Number(t); if (cle === 'autonomie' && !t) v.autonomie = null; else if (t && n >= min && n <= max) v[cle] = n; } }), unite));
-  const puces = h('div.puces', { role: 'group', 'aria-label': 'Carburant' }), detours = h('div.puces', { role: 'group', 'aria-label': 'Détour maximum' });
-  const peindre = () => {
-    puces.replaceChildren(...(Object.keys(CARBURANTS) as Carburant[]).map((c) => h('button', { type: 'button', 'aria-pressed': String(v.carburant === c), onclick: () => { v.carburant = c; peindre(); } }, CARBURANTS[c])));
-    detours.replaceChildren(...[5, 10, 20].map((n) => h('button', { type: 'button', 'aria-pressed': String(v.detourMax === n), onclick: () => { v.detourMax = n; peindre(); } }, `${n} min`)));
-  };
-  peindre();
-  const d = fenetre('Ma voiture', [h('h3', 'Carburant'), puces, nombre('À mettre dans le réservoir', 'litres', 'litres', 5, 150), nombre('Consommation', 'L / 100 km', 'conso', 2, 30), nombre('Autonomie restante', 'km', 'autonomie', 10, 1500, 'Pour ne proposer que des stations atteignables'), h('h3', 'Détour maximum'), detours,
-    h('button.principal', { type: 'button', onclick: () => { voiture = v; voitureReglee = true; memoire.garderVoiture({ ...v, autonomie: null }); d.close(); ensuite?.(); } }, ensuite ? 'Trouver la meilleure station' : 'Enregistrer')]);
+  const f = fenetre('Ma voiture', [h('h3', 'Carburant'), puces('Carburant', (Object.keys(CARBURANTS) as Carburant[]).map((c) => [c, CARBURANTS[c]]), () => v.carburant, (c) => { v.carburant = c; }),
+    nombre('À mettre dans le réservoir', 'litres', 'litres', 5, 150), nombre('Consommation', 'L / 100 km', 'conso', 2, 30), nombre('Autonomie restante', 'km', 'autonomie', 10, 1500, 'Pour ne proposer que des stations atteignables'),
+    h('h3', 'Détour maximum'), puces('Détour maximum', [5, 10, 20].map((n) => [n, `${n} min`]), () => v.detourMax, (n) => { v.detourMax = n; }),
+    bouton('principal', ensuite ? 'Trouver la meilleure station' : 'Enregistrer', () => {
+      voiture = v; voitureReglee = true; memoire.garderVoiture({ ...v, autonomie: null }); f.fermer();
+      void prixMoyen(v.carburant).then((p) => { prixLitreMoyen = p; if (mode === 'apercu') rendre(); }); ensuite?.();
+    })]);
 }
-async function chercherPlein(r: Route, sansPeage: boolean) {
+async function chercherPlein(faire: (signal: AbortSignal, suivi: (x: Resultat) => void) => Promise<Resultat>) {
   annuleEssence.abort(); annuleEssence = new AbortController(); const s = annuleEssence.signal;
   essence = { etat: 'cours' }; rendreEssence();
   try {
-    const x = await plein(r, voiture, { signal: s, sansPeage, suivi: (p) => { if (!s.aborted) { essence = { etat: 'cours', r: p }; montrerStations(); rendreEssence(); } } });
+    const x = await faire(s, (p) => { if (!s.aborted) { essence = { etat: 'cours', r: p }; montrerStations(); rendreEssence(); } });
     if (s.aborted) return;
-    essence = { etat: 'ok', r: x, verifie: true };
+    essence = { etat: 'ok', r: x };
   } catch (e) { if (s.aborted) return; console.error(e); essence = { etat: 'erreur' }; }
   montrerStations(); rendreEssence();
 }
+let zoneEssence = h('div'), dialoguePlein: Fenetre | null = null;
 function montrerStations() {
   const l = essence.r?.stations ?? [];
-  carte.stations(arrets.length || mode === 'guidage' && !dialogueStations ? [] : l.map((s, i) => ({ id: s.id, p: s, prix: prixLitre(s.prix), meilleure: i === 0 && essence.etat === 'ok', clic: () => carte.aller(s, 14) })));
+  carte.stations(arrets.length || mode !== 'apercu' && !dialoguePlein ? [] : l.map((s, i) => ({ id: s.id, p: s, prix: prixLitre(s.prix), meilleure: i === 0 && essence.etat === 'ok', clic: () => carte.aller(s, 14) })));
 }
 const lieuStation = (s: Station): Lieu => ({ nom: s.autoroute ? `Station autoroute, ${s.ville}` : `Station, ${s.ville}`, detail: s.adresse, lat: s.lat, lon: s.lon });
 function economie(r: Resultat): string | null {
   const s = r.stations[0]; if (!s) return null;
   const auto = r.autoroute !== null && !s.autoroute ? r.autoroute * voiture.litres - s.cout : 0, moy = r.moyenne * voiture.litres - s.cout;
-  return auto > 1 ? `${euros(auto)} de moins que sur l’autoroute, détour compris` : moy > 0.5 ? `${euros(moy)} de moins que la moyenne sur ta route, détour compris` : null;
+  return auto > 1 ? `${euros(auto)} de moins que sur l’autoroute, détour compris` : moy > 0.5 ? `${euros(moy)} de moins que la moyenne ${mode === 'accueil' ? 'du coin' : 'sur ta route'}, détour compris` : null;
 }
-let zoneEssence = h('div'), dialogueStations = false;
 function rendreEssence() { zoneEssence.replaceChildren(...contenuEssence()); }
 function contenuEssence(): Node[] {
-  const lancer = () => { const r = mode === 'guidage' ? resteRoute() : route(); if (r) void chercherPlein(r, choix === 'gratuit'); };
-  const demarrer = () => (voitureReglee ? lancer() : reglerVoiture(lancer));
-  const resume = h('button.lien', { type: 'button', onclick: () => reglerVoiture(essence.etat === 'repos' ? undefined : lancer) }, `${CARBURANTS[voiture.carburant]}, ${voiture.litres} L`);
-  const tete = h('div.titre-section', h('h3', 'Plein intelligent'), voitureReglee && resume);
-  if (essence.etat === 'repos') return [tete, h('button.secondaire', { type: 'button', id: 'trouver-plein', onclick: demarrer }, ic('pompe'), 'Trouver le plein le moins cher')];
-  if (essence.etat === 'erreur') return [tete, h('p.note', 'Les prix officiels ne répondent pas pour le moment.'), h('button.secondaire', { type: 'button', onclick: lancer }, 'Réessayer')];
+  const ici = mode === 'accueil';
+  const lancer = () => {
+    if (ici) { const p = position.dernier; if (p) void chercherPlein((s) => autour(p, voiture, s)); else { position.demarrer(); bulle('J’attends ta position pour chercher autour de toi.'); dialoguePlein?.fermer(); } return; }
+    const r = mode === 'guidage' ? resteRoute() : route(); if (r) void chercherPlein((s, suivi) => plein(r, voiture, { signal: s, sansPeage: choix === 'gratuit', suivi }));
+  };
+  const tete = h('div.titre-section', h('h3', ici ? 'Autour de toi' : 'Plein intelligent'), voitureReglee && bouton('lien', `${CARBURANTS[voiture.carburant]}, ${voiture.litres} L`, () => reglerVoiture(essence.etat === 'repos' ? undefined : lancer)));
+  if (essence.etat === 'repos') return [tete, bouton('secondaire', 'Trouver le plein le moins cher', () => (voitureReglee ? lancer() : reglerVoiture(lancer)), { id: 'trouver-plein', icone: 'pompe' })];
+  if (essence.etat === 'erreur') return [tete, h('p.note', 'Les prix officiels ne répondent pas pour le moment.'), bouton('secondaire', 'Réessayer', lancer)];
   const r = essence.r, l = r?.stations ?? [], eco = essence.etat === 'ok' && r ? economie(r) : null;
-  if (essence.etat === 'ok' && !l.length) return [tete, h('p.note', r!.nombre ? `Aucune des ${r!.nombre} stations de ta route ne respecte tes réglages (détour, autonomie).` : `Aucune station avec ${CARBURANTS[voiture.carburant]} trouvée sur ta route.`), h('button.secondaire', { type: 'button', onclick: () => reglerVoiture(lancer) }, 'Changer mes réglages')];
+  if (essence.etat === 'ok' && !l.length) return [tete, h('p.note', r!.nombre ? `Aucune des ${r!.nombre} stations de ta route ne respecte tes réglages (détour, autonomie).` : `Aucune station avec ${CARBURANTS[voiture.carburant]} trouvée ${ici ? 'à moins de 8 km' : 'sur ta route'}.`), bouton('secondaire', 'Changer mes réglages', () => reglerVoiture(lancer))];
   return garder(tete,
-    essence.etat === 'cours' && h('p.note.attente', r ? `${r.nombre} stations sur ta route. Vérification des détours…` : 'Lecture des prix officiels…'),
+    essence.etat === 'cours' && attente(r ? `${r.nombre} stations trouvées, vérification des détours` : 'Lecture des prix officiels'),
     eco && h('p.economie', eco),
     h('ol.stations', l.map((s, i) => h('li', { class: i === 0 && essence.etat === 'ok' ? 'top' : '' },
-      h('div.prix', h('b', prixLitre(s.prix)), h('small', `${euros(s.cout)} le plein`)),
-      h('div.ou', h('b', s.ville), h('small', `à ${km(s.s)}, ${s.reel ? (s.detourS < 45 ? 'sans détour' : `+${duree(s.detourS)}`) : 'détour à vérifier'}${s.autoroute ? ', sur l’autoroute' : ''}`), h('small', `${s.adresse}, prix ${ilYA(Date.now() - s.maj)}`)),
-      h('button', { type: 'button', disabled: essence.etat !== 'ok', 'aria-label': `S’arrêter à ${s.ville}`, onclick: () => ajouterArret(lieuStation(s)) }, 'Y passer')))),
+      h('div.prix', h('b', prixLitre(s.prix)), h('small', euros(s.cout)), h('small', 'le plein')),
+      h('div.ou', h('b', s.ville), h('small', `à ${km(s.s)}, ${ici ? `${duree(s.detourS)} aller-retour` : s.reel ? (s.detourS < 45 ? 'sans détour' : `+${duree(s.detourS)}`) : 'détour à vérifier'}${s.autoroute ? ', sur l’autoroute' : ''}`), h('small', `${s.adresse}, prix ${ilYA(Date.now() - s.maj)}`)),
+      h('button', { type: 'button', disabled: essence.etat !== 'ok', 'aria-label': `${ici ? 'Aller' : 'S’arrêter'} à la station de ${s.ville}`, onclick: () => { if (ici) { dialoguePlein?.fermer(); void choisir(lieuStation(s)); } else ajouterArret(lieuStation(s)); } }, ici ? 'Y aller' : 'Y passer')))),
   );
 }
+function ouvrirPlein() {
+  annuleEssence.abort(); essence = { etat: 'repos' };
+  dialoguePlein = fenetre('Faire le plein', [zoneEssence = h('div.essence')], { ferme: () => { dialoguePlein = null; annuleEssence.abort(); montrerStations(); } });
+  rendreEssence(); if (voitureReglee) zoneEssence.querySelector<HTMLElement>('#trouver-plein')?.click();
+}
 function ajouterArret(l: Lieu) {
-  arrets = [l]; document.querySelectorAll('dialog').forEach((d) => d.close());
+  arrets = [l]; document.querySelectorAll('dialog').forEach((d) => d.close()); vibrer();
   if (mode === 'guidage') { void recalculer('Arrêt ajouté'); marquer(); } else void tracer();
-  if (liaison.code && liaison.vue && liaison.vue.membres.length > 1) bulle('Arrêt ajouté à ton trajet.', { nom: 'Le proposer au convoi', faire: () => { liaison.envoyer({ t: 'arret', e: enEndroit(l) }); bulle('Arrêt proposé au convoi.'); } });
+  if (liaison.code && liaison.vue && liaison.vue.membres.length > 1) bulle('Arrêt ajouté à ton trajet.', { action: { nom: 'Proposer au convoi', faire: () => { liaison.envoyer({ t: 'arret', e: enEndroit(l) }); bulle('Arrêt proposé au convoi.'); } } });
 }
 /** Le bout de route qui reste à faire, pour chercher une station en roulant. */
 function resteRoute(): Route | null {
@@ -182,13 +198,13 @@ let arretsFaits = 0, dernierRecalcul = 0, recalcule = false, dernierEnvoi = 0;
 function demarrer(simule: boolean) {
   const r = route(); if (!r) return;
   annule.abort(); annuleEssence.abort(); essence = { etat: 'repos' };
-  mode = 'guidage'; guide = new Guide(r); avancee = null; arretsFaits = 0; dernierRecalcul = 0;
+  mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; departA = Date.now();
   dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
   if (simule) position.simuler(r); else { position.demarrer(); if (position.dernier) surPosition(position.dernier); }
   rendre();
 }
 function arreter() {
-  guide = null; avancee = null; position.arreterSimulation(); taire(); void eveiller(false); carte.suivre = false;
+  guide = null; avancee = null; limites = []; position.arreterSimulation(); taire(); void eveiller(false); carte.suivre = false;
   panneau.hidden = true; partager(true);
 }
 async function recalculer(msg = 'Nouvel itinéraire') {
@@ -197,11 +213,28 @@ async function recalculer(msg = 'Nouvel itinéraire') {
   try {
     const g = guide, r = await calculer([f, ...arrets, dest], { sansPeage: choix === 'gratuit', cap: f.cap !== null && (f.vitesse ?? 0) > 3 ? f.cap : undefined });
     if (guide !== g) return;
-    routes = { [choix]: r }; guide = new Guide(r); arretsFaits = 0; dessiner(); marquer(); bulle(msg);
+    routes = { [choix]: r }; guide = new Guide(r); chargerLimites(r); arretsFaits = 0; dessiner(); marquer(); bulle(msg);
     if (position.simulation) position.simuler(r, position.simulation.facteur); else surPosition(position.dernier ?? f);
   } catch { bulle('Pas de réseau : je recalcule dès que possible.'); } finally { recalcule = false; }
 }
+/** Les limitations arrivent après coup : le guidage n'attend jamais après elles. */
+function chargerLimites(r: Route) {
+  limites = []; excesDepuis = 0; limiteDite = '';
+  limitations(r).then((l) => { if (guide?.route === r) limites = l; }).catch(() => undefined);
+}
+let excesDepuis = 0, limiteDite = '';
+function surveillerVitesse(a: Avancee, f: Fix) {
+  const max = a.ecart < 40 ? limiteA(limites, a.s) : 0, v = Math.round((f.vitesse ?? 0) * 3.6), trop = max > 0 && v > max + 4;
+  G.vitesse.textContent = String(v); G.limite.hidden = !max; G.limite.textContent = String(max); G.limite.setAttribute('aria-label', `Limitation : ${max} km/h`);
+  G.compteur.classList.toggle('trop', trop); G.unite.textContent = trop ? 'trop vite' : 'km/h';
+  if (!trop) { excesDepuis = 0; return; }
+  excesDepuis ||= Date.now();
+  // Une seule annonce par zone, après quatre secondes de dépassement, pour ne pas devenir pénible.
+  const cle = `${max}@${limites.findLastIndex((l) => l.s <= a.s)}`;
+  if (Date.now() - excesDepuis > 4000 && limiteDite !== cle && !a.dire && !position.simulation) { limiteDite = cle; dire(`Attention, limite à ${max}.`); }
+}
 function surPosition(f: Fix) {
+  appliquer(f);
   if (mode === 'guidage' && guide) {
     const a = (avancee = guide.avancer(f));
     const net = !a.horsRoute && a.ecart < 40;
@@ -210,17 +243,20 @@ function surPosition(f: Fix) {
     if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`); }
     // Une fois l'arrêt atteint, un recalcul ne doit pas y ramener.
     if (a.horsRoute && Date.now() - dernierRecalcul > 10_000 && !position.simulation) { if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; } void recalculer(); }
-    majGuidage(a, f);
-    if (a.arrive) { arreter(); mode = 'arrivee'; if (liaison.code) liaison.envoyer({ t: 'phrase', k: 'arrive' }); rendre(); boutons(); }
+    majGuidage(a); surveillerVitesse(a, f);
+    if (a.arrive) { const r = guide.route; bilanFinal = { km: r.longueur, prevu: Date.now() - departA }; const simule = !!position.simulation; if (simule) bilanFinal.prevu = r.temps * 1000; arreter(); mode = 'arrivee'; vibrer(40); if (liaison.code && !simule) liaison.envoyer({ t: 'phrase', k: 'arrive' }); rendre(); }
   } else {
-    const premiere = !carte.suivre && mode === 'accueil' && !dejaCentre;
-    if (premiere) { dejaCentre = true; carte.aller(f, 13); }
+    const premiere = mode === 'accueil' && !dejaCentre;
+    if (premiere) { dejaCentre = true; carte.aller(f, 14); }
     carte.placer(f, { guidage: false, cap: f.cap, bas: feuille.offsetHeight, duree: 800 });
     if (mode === 'apercu' && !depart && !route() && calcul.etat === 'repos') void tracer();
-    if (premiere) rendre();
+    const roule = (f.vitesse ?? 0) > 2;
+    G.vitesse.textContent = String(Math.round((f.vitesse ?? 0) * 3.6)); G.limite.hidden = true; G.unite.textContent = 'km/h'; G.compteur.classList.remove('trop');
+    if (premiere || roule !== enRoute) { enRoute = roule; boutons(); }
   }
   partager();
 }
+let bilanFinal = { km: 0, prevu: 0 }, departA = 0, enRoute = false;
 /** Envoie ma position au convoi, au plus toutes les 2,5 secondes. */
 function partager(tout = false) {
   const f = position.dernier;
@@ -232,35 +268,38 @@ function partager(tout = false) {
 setInterval(() => { if (Date.now() - dernierEnvoi > 9000) partager(); }, 3000);
 let dejaCentre = false;
 
-/** « A 7 » → cartouche rouge, « D 906 » → jaune, « E 15 » → vert : les couleurs des panneaux français. */
+/** « A 7 » → cartouche rouge, « D 906 » → jaune, « E 15 » → vert : les couleurs des vrais panneaux français. */
 const REF = /^([ANDEMC])\s?(\d+[A-Za-z]*)$/;
 function rues(l: string[]): Node[] {
   return l.slice(0, 3).map((r) => { const m = r.match(REF); return m ? h(`span.cartouche.${m[1]}`, `${m[1]} ${m[2]}`) : h('span.rue', r); });
 }
-const G = { fleche: h('div.p-fleche'), dans: h('b.p-dans'), noms: h('div.p-noms'), vers: h('div.p-vers'), puis: h('div.p-puis'), arrivee: h('b'), duree: h('b'), reste: h('b'), vitesse: h('div.vitesse', h('b', '0'), h('small', 'km/h')) };
+const G = (() => {
+  const vitesse = h('b', '0'), unite = h('small', 'km/h'), limite = h('div.limite', { hidden: true, role: 'img' });
+  return { fleche: h('div.p-fleche'), dans: h('b.p-dans'), noms: h('div.p-noms'), vers: h('div.p-vers'), voies: h('div.p-voies', { 'aria-hidden': 'true' }), puis: h('div.p-puis'), arrivee: h('b'), reste: h('span'), vitesse, unite, limite, compteur: h('div.compteur', h('div.vitesse', vitesse, unite), limite) };
+})();
 let derniereManoeuvre: Manoeuvre | null = null;
-function majGuidage(a: Avancee, f: Fix) {
+function majGuidage(a: Avancee) {
   const m = a.prochaine;
   if (panneau.hidden || derniereManoeuvre !== m) {
-    derniereManoeuvre = m;
-    const refs = m.rues.map((r) => r.match(REF)?.[1]), fond = estArrivee(m) ? 'bleu' : refs.includes('A') ? 'bleu' : refs.includes('N') ? 'vert' : 'blanc';
-    panneau.className = `panneau ${fond}`; panneau.hidden = false;
+    derniereManoeuvre = m; panneau.hidden = false;
     G.fleche.replaceChildren(fleche(m.type));
     if (m.type === 26 && m.rondPoint) G.fleche.append(h('span.sortie-rp', String(m.rondPoint)));
     G.noms.replaceChildren(...(m.sortie ? [h('span.sortie', `Sortie ${m.sortie}`)] : []), ...(estArrivee(m) ? [h('span.rue', a.reste - a.dans < 60 ? dest?.nom ?? 'Arrivée' : arrets[0]?.nom ?? 'Arrêt')] : m.rues.length ? rues(m.rues) : m.vers ? [] : [h('span.rue', m.texte)]));
     G.vers.textContent = (m.vers ?? '').split(', ').filter((v) => v && !m.rues.includes(v)).join(', ');
-    panneau.replaceChildren(h('div.p-cadre', G.fleche, h('div.p-texte', G.dans, G.noms, G.vers)), G.puis);
+    G.voies.replaceChildren(...(m.voies ?? []).slice(0, 7).map((v) => h(v.suivre ? 'span.oui' : 'span', flecheVoie(v.suivre || v.sens))));
+    panneau.replaceChildren(h('div.p-cadre', G.fleche, h('div.p-texte', G.dans, G.noms, G.vers)), G.voies, G.puis);
   }
   G.dans.textContent = a.horsRoute ? 'Hors itinéraire' : km(a.dans);
+  // Les voies n'aident qu'à l'approche : plus tôt, elles encombrent.
+  G.voies.hidden = !m.voies || a.dans > 1500 || a.horsRoute;
   const n = a.suivante, vite = n && n.s - m.s < 400;
   G.puis.hidden = !vite; if (vite) G.puis.replaceChildren('puis', fleche(n.type));
-  G.arrivee.textContent = heure(Date.now() + a.resteS * 1000); G.duree.textContent = duree(a.resteS); G.reste.textContent = km(a.reste);
-  G.vitesse.firstElementChild!.textContent = String(Math.round((f.vitesse ?? 0) * 3.6));
+  G.arrivee.textContent = heure(Date.now() + a.resteS * 1000); G.reste.textContent = `${duree(a.resteS)} · ${km(a.reste)}`;
 }
 
 // ─────────── Convoi ───────────
-let dialogueConvoi: HTMLDialogElement | null = null;
-function rafraichirConvoi() { if (dialogueConvoi) dialogueConvoi.querySelector('.corps')!.replaceChildren(...contenuConvoi()); }
+let dialogueConvoi: Fenetre | null = null;
+function rafraichirConvoi() { dialogueConvoi?.remplir(...contenuConvoi()); }
 function ouvrirConvoi() { dialogueConvoi = fenetre('Convoi', contenuConvoi(), { classe: 'haute', ferme: () => { dialogueConvoi = null; } }); }
 const lienConvoi = (code: string) => `${location.origin}/#c=${code}`;
 function rejoindre(code: string, m: 'cree' | 'lien' | 'code') {
@@ -268,42 +307,44 @@ function rejoindre(code: string, m: 'cree' | 'lien' | 'code') {
   if (memoire.profil().nom) entrer(); else demanderNom(entrer);
 }
 function demanderNom(ensuite: () => void) {
-  const p = memoire.profil(); let couleur = p.couleur;
-  const choixCouleur = h('div.couleurs', { role: 'group', 'aria-label': 'Couleur' });
-  const peindre = () => choixCouleur.replaceChildren(...Array.from({ length: 8 }, (_, i) => h(`button.c${i}`, { type: 'button', 'aria-label': `Couleur ${i + 1}`, 'aria-pressed': String(i === couleur), onclick: () => { couleur = i; peindre(); } })));
-  peindre();
-  const champ = h<'input'>('input#prenom', { type: 'text', maxlength: 16, value: p.nom, autocomplete: 'given-name', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom' });
-  const d = fenetre('Ta voiture dans le convoi', [h('label.champ', champ), choixCouleur, h('p.note', 'Ta position ne sera visible que par les membres du convoi. Elle s’efface dès que tu le quittes.'), h('button.principal', { type: 'button', id: 'valider-nom', onclick: () => { const nom = champ.value.trim(); if (!nom) { champ.focus(); return; } memoire.garderProfil({ nom, couleur }); d.close(); ensuite(); } }, 'Continuer')]);
+  const p = { ...memoire.profil() };
+  const valider = () => { p.nom = champ.value.trim(); if (!p.nom) { champ.focus(); return; } memoire.garderProfil(p); f.fermer(); rendre(); ensuite(); };
+  const champ = h<'input'>('input#prenom', { type: 'text', maxlength: 16, value: p.nom, autocomplete: 'given-name', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') valider(); } });
+  const f = fenetre('Ta voiture dans le convoi', [h('label.champ', ic('profil'), champ), choixCouleur(p), h('p.note', 'Ta position ne sera visible que par les membres du convoi. Elle s’efface dès que tu le quittes.'), bouton('principal', 'Continuer', valider, { id: 'valider-nom' })]);
   champ.focus();
+}
+function choixCouleur(p: { couleur: number }, change?: () => void): HTMLElement {
+  const g = h('div.couleurs', { role: 'group', 'aria-label': 'Couleur' });
+  const peindre = () => g.replaceChildren(...Array.from({ length: 8 }, (_, i) => h(`button.c${i}`, { type: 'button', 'aria-label': `Couleur ${i + 1}`, 'aria-pressed': String(i === p.couleur), onclick: () => { p.couleur = i; peindre(); change?.(); } })));
+  peindre(); return g;
 }
 function contenuConvoi(): Node[] {
   const code = liaison.code;
   if (!code) {
     const champ = h<'input'>('input#code', { type: 'text', placeholder: 'Code du convoi', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 11, 'aria-label': 'Code du convoi' });
-    return [h('p', 'Voyez-vous sur la carte, choisissez une pause commune et prévenez-vous d’un danger.'),
-      h('button.principal', { type: 'button', id: 'creer-convoi', onclick: () => rejoindre(nouveauCode(), 'cree') }, 'Créer un convoi'),
-      h('form.rejoindre', { onsubmit: (e: Event) => { e.preventDefault(); const c = normaliser(champ.value); if (estCode(c)) rejoindre(c, 'code'); else bulleFenetre('Le code fait 8 caractères, par exemple KZT4-8MPQ.'); } }, h('label.champ', champ), h('button.secondaire', { type: 'submit' }, 'Rejoindre'))];
+    return [h('div.vide', mascotte('coucou', 128), h('p.note', 'Voyez-vous sur la carte, choisissez une pause commune et prévenez-vous d’un danger.')),
+      bouton('principal', 'Créer un convoi', () => rejoindre(nouveauCode(), 'cree'), { id: 'creer-convoi' }),
+      h('form.rejoindre', { onsubmit: (e: Event) => { e.preventDefault(); const c = normaliser(champ.value); if (estCode(c)) rejoindre(c, 'code'); else dialogueConvoi?.avis('Le code fait 8 caractères, par exemple KZT4-8MPQ.'); } }, h('label.champ', champ), h('button.secondaire', { type: 'submit' }, 'Rejoindre'))];
   }
   const v = liaison.vue, partager = async () => {
     const x = { title: 'Convoi WHERIZ', text: 'Rejoins mon convoi sur WHERIZ :', url: lienConvoi(code) };
-    try { if (navigator.share) await navigator.share(x); else { await navigator.clipboard.writeText(x.url); bulleFenetre('Lien copié.'); } } catch { /* partage annulé */ }
+    try { if (navigator.share) await navigator.share(x); else { await navigator.clipboard.writeText(x.url); dialogueConvoi?.avis('Lien copié.'); } } catch { /* partage annulé */ }
   };
   const qr = () => { const q = qrcode(0, 'M'); q.addData(lienConvoi(code)); q.make(); const n = q.getModuleCount(); let p = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`; return svg(`<path fill="#fff" d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z"/><path fill="#0f1b33" d="${p}"/>`, `-3 -3 ${n + 6} ${n + 6}`, 'qr'); };
   const seul = (v?.membres.length ?? 1) < 2;
   return garder(
-    h('div.code', h('span', h('small', 'Code'), h('b#code-convoi', joli(code))), h('button.principal', { type: 'button', onclick: () => void partager() }, ic('partager'), 'Inviter')),
+    h('div.code', h('span', h('small', 'Code'), h('b#code-convoi', joli(code))), bouton('principal', 'Inviter', () => void partager(), { icone: 'partager' })),
     seul && qr(),
-    !liaison.enLigne && h('p.note.attente', 'Connexion au convoi…'),
+    !liaison.enLigne && attente('Connexion au convoi'),
     v && h('ul.membres', v.membres.map((m) => ligneMembre(m, v))),
-    v?.destination && (!dest || distance(dest, v.destination) > 200) && h('div.proposition', h('span', h('small', 'Destination du convoi'), h('b', v.destination.nom)), h('button.secondaire', { type: 'button', onclick: () => { dialogueConvoi?.close(); if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); } }, 'Y aller')),
-    v && dest && (!v.destination || distance(dest, v.destination) > 200) && h('button.secondaire', { type: 'button', onclick: () => { liaison.envoyer({ t: 'destination', e: enEndroit(dest!) }); } }, `Emmener le convoi à ${dest.nom}`),
+    v?.destination && (!dest || distance(dest, v.destination) > 200) && h('div.proposition', h('span', h('small', 'Destination du convoi'), h('b', v.destination.nom)), bouton('principal', 'Y aller', () => { dialogueConvoi?.fermer(); if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); })),
+    v && dest && (!v.destination || distance(dest, v.destination) > 200) && bouton('secondaire', `Emmener le convoi à ${dest.nom}`, () => { liaison.envoyer({ t: 'destination', e: enEndroit(dest!) }); }, { icone: 'repere' }),
     v && !seul && h('h3', 'Prévenir le convoi'),
-    v && !seul && h('div.phrases', (Object.keys(PHRASES) as Phrase[]).filter((k) => k !== 'arrive').map((k) => h('button', { type: 'button', onclick: () => { if (liaison.envoyer({ t: 'phrase', k })) { dialogueConvoi?.close(); bulle(`Envoyé : ${PHRASES[k]}`); } } }, PHRASES[k]))),
+    v && !seul && h('div.phrases', (Object.keys(PHRASES) as Phrase[]).filter((k) => k !== 'arrive').map((k) => h('button', { type: 'button', onclick: () => { if (liaison.envoyer({ t: 'phrase', k })) { dialogueConvoi?.fermer(); bulle(`Envoyé : ${PHRASES[k]}`); } } }, PHRASES[k]))),
     h('p.note', 'Ta position n’est visible que par ce convoi.'),
-    h('button.lien.rouge', { type: 'button', id: 'quitter-convoi', onclick: () => { liaison.quitter(); carte.convoi([], [], ''); if (mode === 'accueil') rendre(); boutons(); rafraichirConvoi(); if (location.hash) history.replaceState(null, '', location.pathname); } }, 'Quitter le convoi et effacer ma position'),
+    bouton('lien', 'Quitter le convoi et effacer ma position', () => { liaison.quitter(); carte.convoi([], [], ''); if (mode === 'accueil') rendre(); boutons(); rafraichirConvoi(); if (location.hash) history.replaceState(null, '', location.pathname); }, { id: 'quitter-convoi' }),
   );
 }
-const bulleFenetre = (t: string) => { const c = dialogueConvoi?.querySelector('.corps'); c?.querySelector('.avis')?.remove(); c?.prepend(h('p.avis', { role: 'alert' }, t)); };
 function ligneMembre(m: Membre, v: Vue): HTMLElement {
   const moi = m.id === v.moi, ici = position.dernier; let ou = 'position pas encore reçue';
   if (moi) ou = 'toi';
@@ -327,90 +368,151 @@ function surVue(v: Vue, avant: Vue | null) {
     }
   }
   if (v.destination && v.destination.nom + v.destination.lat !== (avant?.destination ? avant.destination.nom + avant.destination.lat : '') && (!dest || distance(dest, v.destination) > 200) && !dialogueConvoi)
-    bulle(`Le convoi va à ${v.destination.nom}.`, { nom: 'Y aller', faire: () => { if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); } });
+    bulle(`Le convoi va à ${v.destination.nom}.`, { action: { nom: 'Y aller', faire: () => { if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); } } });
   if (v.arret && v.arret.de !== v.moi && (v.arret.lat !== avant?.arret?.lat || v.arret.lon !== avant?.arret?.lon)) {
     const a = v.arret, t = `${nom(a.de)} propose une pause : ${a.nom}.`;
     if (mode === 'guidage') dire(t);
-    bulle(t, dest ? { nom: 'Ajouter', faire: () => { arrets = [{ ...a }]; if (mode === 'guidage') { marquer(); void recalculer('Pause ajoutée'); } else void tracer(); } } : { nom: 'Y aller', faire: () => void choisir({ ...a }) });
+    bulle(t, dest ? { action: { nom: 'Ajouter', faire: () => { arrets = [{ ...a }]; if (mode === 'guidage') { marquer(); void recalculer('Pause ajoutée'); } else void tracer(); } } } : { action: { nom: 'Y aller', faire: () => void choisir({ ...a }) } });
   }
   if (mode === 'accueil' && v.membres.length !== avant?.membres.length) rendre();
   boutons(); rafraichirConvoi();
 }
 function surPhrase(de: string, k: Phrase) {
   const n = liaison.vue?.membres.find((m) => m.id === de)?.nom ?? 'Quelqu’un', t = `${n} : ${PHRASES[k]}`;
-  bulle(t, k === 'pause' || k === 'attends' ? { nom: PHRASES.ok, faire: () => liaison.envoyer({ t: 'phrase', k: 'ok' }) } : undefined, 12_000);
+  bulle(t, k === 'pause' || k === 'attends' ? { action: { nom: PHRASES.ok, faire: () => liaison.envoyer({ t: 'phrase', k: 'ok' }) }, ms: 12_000 } : { ms: 12_000 });
   if (mode === 'guidage') dire(t.replace(' : ', ' dit : '));
 }
 function surFin(r: 'introuvable' | 'complet' | 'ailleurs') {
   carte.convoi([], [], ''); if (mode === 'accueil') rendre(); boutons(); rafraichirConvoi();
   const t = r === 'introuvable' ? 'Aucun convoi en cours avec ce code. Vérifie-le avec la personne qui t’a invité.' : r === 'complet' ? 'Ce convoi est complet (12 voitures).' : 'Ce convoi est ouvert sur un autre écran.';
-  if (dialogueConvoi) bulleFenetre(t); else bulle(t);
+  if (dialogueConvoi) dialogueConvoi.avis(t); else bulle(t);
 }
 function signaler() {
-  const f = position.dernier; if (!f) { bulle('J’attends ta position GPS.'); return; }
-  const ici = { lat: f.lat, lon: f.lon };
-  const d = fenetre('Signaler au convoi', [h('div.signaler', (Object.keys(SIGNAUX) as TypeSignal[]).map((k) => h('button', { type: 'button', onclick: () => { d.close(); bulle(liaison.envoyer({ t: 'signal', k, ...ici }) ? `${SIGNAUX[k]} signalé au convoi.` : 'Convoi hors ligne : signalement non envoyé.'); } }, SIGNAUX[k])))]);
+  if (!liaison.code) {
+    const f = fenetre('Signaler', [h('div.vide', mascotte('coucou', 128), h('h3', 'Préviens ton convoi'), h('p.note', 'Pour l’instant, les signalements sont partagés avec les voitures de ton convoi. Crée-en un pour commencer.')), bouton('principal', 'Ouvrir le convoi', () => { f.fermer(); ouvrirConvoi(); }, { icone: 'convoi' })]);
+    return;
+  }
+  const p = position.dernier; if (!p) { position.demarrer(); bulle('J’attends ta position GPS.'); return; }
+  const ici = { lat: p.lat, lon: p.lon };
+  const f = fenetre('Que se passe-t-il ?', [h('div.signaler-grille', (Object.keys(SIGNAUX) as TypeSignal[]).map((k) => h(`button.s-${k}`, { type: 'button', onclick: () => { f.fermer(); vibrer(25); if (liaison.envoyer({ t: 'signal', k, ...ici })) bulle(`Merci ! ${SIGNAUX[k]} signalé au convoi.`, { mascotte: 'merci' }); else bulle('Convoi hors ligne : signalement non envoyé.', { mascotte: 'desole' }); } }, h('i', picto(k)), SIGNAUX[k])))]);
+}
+
+// ─────────── Profil ───────────
+function definirRepere(k: 'maison' | 'travail', ensuite?: () => void) { ouvrirRecherche(k === 'maison' ? 'Où habites-tu ?' : 'Où travailles-tu ?', (l) => { memoire.garderRepere(k, l); rendre(); ensuite?.(); }); }
+function ouvrirProfil() {
+  const p = { ...memoire.profil() }, garderProfil = () => { memoire.garderProfil(p); rendre(); };
+  const champ = h<'input'>('input#mon-prenom', { type: 'text', maxlength: 16, value: p.nom, autocomplete: 'given-name', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom', onchange: () => { p.nom = champ.value.trim(); garderProfil(); } });
+  const repere = (k: 'maison' | 'travail') => { const l = memoire.repere(k); return h('li', h('button', { type: 'button', onclick: () => { f.fermer(); definirRepere(k, ouvrirProfil); } }, ic(k), h('span', h('b', k === 'maison' ? 'Maison' : 'Travail'), h('small', l ? `${l.nom}${l.detail ? `, ${l.detail}` : ''}` : 'Ajouter une adresse')))); };
+  let voix = estMuet() ? 'non' : 'oui';
+  const f = fenetre('Mon profil', [
+    h('div.identite', mascotte('coucou', 92), h('div', logo(150), h('small', 'Tes réglages restent sur ce téléphone.'))),
+    h('label.champ', ic('profil'), champ), choixCouleur(p, garderProfil),
+    h('ul.lieux', repere('maison'), repere('travail'), h('li', h('button', { type: 'button', id: 'ma-voiture', onclick: () => { f.fermer(); reglerVoiture(); } }, ic('voiture'), h('span', h('b', 'Ma voiture'), h('small', voitureReglee ? `${CARBURANTS[voiture.carburant]}, ${String(voiture.conso).replace('.', ',')} L / 100 km` : 'Pour estimer le carburant et trouver le bon plein'))))),
+    h('h3', 'Apparence'), puces<Apparence>('Apparence', [['auto', 'Auto', 'auto'], ['jour', 'Jour', 'soleil'], ['nuit', 'Nuit', 'lune']], memoire.apparence, (a) => { memoire.garderApparence(a); appliquer(); }),
+    h('p.note', 'En auto, la nuit s’allume au coucher du soleil, là où tu te trouves.'),
+    h('h3', 'Voix du guidage'), puces('Voix du guidage', [['oui', 'Activée', 'son'], ['non', 'Coupée', 'muet']], () => voix, (v) => { if (v !== voix) basculer(); voix = v; }),
+  ], { classe: 'haute' });
+}
+function bienvenue() {
+  memoire.accueillir();
+  const ligne = (i: Icone, t: string, d: string) => h('li', h('i', ic(i)), h('span', h('b', t), h('small', d)));
+  const f = fenetre('Bienvenue sur WHERIZ', [h('div.accueil', logo(280), mascotte('coucou', 150), h('h2', 'La route, mais ensemble'),
+    h('ul', ligne('pompe', 'Le plein au meilleur prix', 'Prix officiels, vrai détour compris'), ligne('convoi', 'Roulez en convoi', 'Tout le monde sur la même carte'), ligne('peage', 'Le vrai coût du trajet', 'Temps, péage et carburant avant de partir')),
+    bouton('principal', 'C’est parti', () => { f.fermer(); position.demarrer(); }, { id: 'cest-parti' }), h('p.note', 'WHERIZ va demander ta position pour te guider.'))], { classe: 'bienvenue' });
 }
 
 // ─────────── Affichage ───────────
 function boutons() {
-  const rond = (n: Parameters<typeof ic>[0], nom: string, f: () => void, classe = '') => h(`button.rond${classe}`, { type: 'button', 'aria-label': nom, onclick: f }, ic(n));
   const n = liaison.vue?.membres.filter((m) => m.enLigne).length ?? 0;
-  const convoi = rond('convoi', 'Convoi', ouvrirConvoi, liaison.code ? '.actif' : ''); if (n > 1) convoi.append(h('span.badge', String(n)));
-  const recentrer = mode === 'guidage' ? !carte.suivre : mode === 'accueil';
+  const convoi = rond('convoi', 'Convoi', ouvrirConvoi, { classe: liaison.code ? '.actif' : '' }); if (n > 1) convoi.append(h('span.badge', String(n)));
+  const recentrer = mode === 'guidage' ? !carte.suivre : mode === 'accueil', conduite = mode === 'guidage' || (mode === 'accueil' && enRoute);
   flottants.replaceChildren(...garder(
-    mode === 'guidage' && G.vitesse,
-    h('div.pile', liaison.code && mode === 'guidage' && rond('alerte', 'Signaler', signaler), mode !== 'accueil' && convoi,
-      mode === 'guidage' && rond(estMuet() ? 'muet' : 'son', estMuet() ? 'Remettre la voix' : 'Couper la voix', () => { basculer(); boutons(); }),
-      recentrer && rond('cible', 'Recentrer sur ma position', () => { if (position.dernier) { if (mode === 'guidage') { carte.suivre = true; boutons(); surPosition(position.dernier); } else carte.aller(position.dernier); } else { position.demarrer(); if (position.refusee) bulle('La position est bloquée. Sur iPhone : Réglages, Confidentialité, Service de localisation, Safari.'); } }, mode === 'guidage' ? '.grand' : '')),
+    conduite && G.compteur,
+    h('div.pile',
+      recentrer && rond('cible', 'Recentrer sur ma position', () => {
+        if (!position.dernier) { position.demarrer(); if (position.refusee) bulle('La position est bloquée. Sur iPhone : Réglages, Confidentialité, Service de localisation, Safari.', { mascotte: 'desole' }); return; }
+        if (mode === 'guidage') { carte.suivre = true; boutons(); surPosition(position.dernier); } else carte.aller(position.dernier);
+      }, { classe: mode === 'guidage' ? '.recentrer' : '' }),
+      mode !== 'accueil' && mode !== 'arrivee' && convoi,
+      (mode === 'accueil' || mode === 'guidage') && rond('alerte', 'Signaler', signaler, { classe: '.signaler' })),
   ));
 }
 function carteChoix(c: Choix, r: Route): HTMLElement {
-  const autre = routes[c === 'rapide' ? 'gratuit' : 'rapide'], ecart = autre ? r.temps - autre.temps : 0;
-  const conso = (r.longueur / 100_000) * voiture.conso;
+  const x = couts(r);
   return h('button.choix', { type: 'button', 'aria-pressed': String(choix === c), onclick: () => { if (choix === c) return; choix = c; annuleEssence.abort(); essence = { etat: 'repos' }; montrerStations(); dessiner(); rendre(); cadrer(); } },
-    h('small', c === 'gratuit' ? 'Sans péage' : routes.gratuit ? 'Le plus rapide' : 'Itinéraire'), h('b', duree(r.temps)), h('span', km(r.longueur)),
-    h('small', c === 'gratuit' && ecart > 60 ? `+${duree(ecart)}, ` : '', r.peage > 500 ? `${km(r.peage)} à péage` : 'aucun péage'), voitureReglee && h('small', `environ ${Math.round(conso)} L`));
+    h('small', c === 'gratuit' ? 'Le moins cher' : routes.gratuit ? 'Le plus rapide' : 'Itinéraire'), h('b', duree(r.temps)), h('span', km(r.longueur)),
+    h('div.prix-trajet', h('span', ic('peage'), x.peage ? `≈ ${x.peage} € péage` : 'Sans péage'), x.carburant !== null && h('span', ic('pompe'), `≈ ${x.carburant} € carburant`)));
 }
+function comparaison(): HTMLElement | null {
+  const a = routes.rapide, b = routes.gratuit; if (!a) return null;
+  const x = couts(a), detail = x.peage ? h('small', `Péage estimé pour une voiture${x.carburant !== null ? ', carburant au prix moyen du jour' : ''}.`) : null;
+  if (!b) return detail && h('p.compare', detail);
+  const y = couts(b), gain = x.peage + (x.carburant ?? 0) - y.peage - (y.carburant ?? 0);
+  return h('p.compare', gain > 0 ? `Sans péage : environ ${gain} € de moins, ${duree(b.temps - a.temps)} de plus.` : `L’autoroute revient au même prix et fait gagner ${duree(b.temps - a.temps)}.`, detail);
+}
+let modeAffiche = '';
 function rendre() {
   document.body.dataset.mode = mode;
-  if (mode === 'accueil') {
-    const r = memoire.recents().slice(0, 3), vc = liaison.vue;
-    feuille.replaceChildren(h('div.enseigne', marque(), h('h1', 'WHERIZ')),
-      h('button.recherche', { type: 'button', id: 'ou', onclick: () => ouvrirRecherche('On va où ?', (l) => void choisir(l)) }, ic('loupe'), 'On va où ?'),
-      ...(r.length ? [h('ul.lieux', r.map((x) => h('li', h('button', { type: 'button', onclick: () => void choisir(x) }, ic('horloge'), h('span', h('b', x.nom), x.detail && h('small', x.detail))))))] : []),
-      h('div.duo', h('button.secondaire', { type: 'button', id: 'convoi', onclick: ouvrirConvoi }, ic('convoi'), liaison.code ? `Convoi (${vc?.membres.length ?? 1})` : 'Convoi'), h('button.secondaire', { type: 'button', onclick: () => reglerVoiture() }, ic('voiture'), 'Ma voiture')),
-      position.refusee && h('p.note', 'Sans ta position, tu peux quand même préparer un trajet et le simuler.') || '');
-  } else if (mode === 'apercu') {
-    const o = origine(), rt = route();
-    zoneEssence = h('div.essence', contenuEssence());
-    feuille.replaceChildren(...garder(
-      h('div.entete', h('div', h('h2', dest!.nom), h('button.lien', { type: 'button', id: 'depart', onclick: () => ouvrirRecherche('Point de départ', (l) => { depart = l; void tracer(); }) }, depart ? `Depuis ${depart.nom}` : o ? 'Depuis ma position' : 'Choisir un point de départ')), h('button.rond', { type: 'button', 'aria-label': 'Annuler ce trajet', onclick: fermerApercu }, ic('fermer'))),
-      arrets.length > 0 && h('div.etape', ic('pompe'), h('span', h('small', 'Arrêt'), h('b', arrets[0].nom)), h('button.lien', { type: 'button', onclick: () => { arrets = []; void tracer(); } }, 'Retirer')),
-      !o && calcul.etat === 'repos' && h('p.note.attente', position.refusee ? 'Position bloquée : choisis un point de départ.' : 'Recherche de ta position…'),
-      calcul.etat === 'cours' && h('p.note.attente', 'Calcul de l’itinéraire…'),
-      calcul.etat === 'erreur' && h('div', h('p.avis', { role: 'alert' }, calcul.msg!), h('button.secondaire', { type: 'button', onclick: () => void tracer() }, 'Réessayer')),
-      rt && h('div.choix-liste', (['rapide', 'gratuit'] as const).filter((c) => routes[c]).map((c) => carteChoix(c, routes[c]!))),
-      rt && !arrets.length && zoneEssence,
-      rt && h('div.duo.partir', h('button.secondaire', { type: 'button', id: 'simuler', onclick: () => demarrer(true) }, 'Simuler'), !depart && h('button.principal', { type: 'button', id: 'demarrer', onclick: () => demarrer(false) }, 'Démarrer')),
-      rt && depart && h('p.note', 'Pour être guidé en vrai, pars de ta position.'),
-    ));
-  } else if (mode === 'guidage') {
-    const sim = position.simulation;
-    feuille.replaceChildren(...[
-      h('div.bilan', h('div', G.arrivee, h('small', 'arrivée')), h('div', G.duree, h('small', 'restant')), h('div', G.reste, h('small', 'distance'))),
-      h('div.duo', h('button.secondaire', { type: 'button', id: 'station', onclick: () => { dialogueStations = true; essence = { etat: 'repos' }; zoneEssence = h('div.essence', contenuEssence()); fenetre('Faire le plein', [zoneEssence], { ferme: () => { dialogueStations = false; annuleEssence.abort(); montrerStations(); } }); } }, ic('pompe'), 'Plein'),
-        h('button.secondaire', { type: 'button', id: 'vitesse-sim', hidden: !sim, onclick: (e: Event) => { const s = position.simulation; if (!s) return; s.facteur = s.facteur === 1 ? 5 : s.facteur === 5 ? 20 : s.facteur === 20 ? 60 : 1; (e.currentTarget as HTMLElement).textContent = `Simulation ×${s.facteur}`; } }, `Simulation ×${sim?.facteur ?? 5}`),
-        h('button.arret', { type: 'button', id: 'arreter', onclick: () => { arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer(); } }, 'Arrêter')),
-    ]);
-  } else {
-    feuille.replaceChildren(h('div.entete', h('div', h('h2', 'Tu es arrivé'), h('p', dest?.nom ?? ''))), h('button.principal', { type: 'button', id: 'fini', onclick: () => { fermerApercu(); boutons(); } }, 'Terminer'));
-  }
+  // Le panneau ne glisse qu'en changeant d'écran, pas à chaque mise à jour.
+  const entre = modeAffiche !== mode; modeAffiche = mode;
+  feuille.className = `feuille${mode === 'arrivee' ? ' arrivee' : ''}${entre ? ' entree' : ''}`; if (entre) feuille.scrollTop = 0;
+  haut.hidden = mode !== 'accueil';
+  if (mode === 'accueil') rendreAccueil(); else if (mode === 'apercu') rendreApercu(); else if (mode === 'guidage') rendreGuidage(); else rendreArrivee();
   boutons();
+}
+function plier(o: boolean) { deplie = o; vibrer(8); rendre(); }
+function rendreAccueil() {
+  const p = memoire.profil(), r = memoire.recents().slice(0, 4), n = liaison.vue?.membres.length ?? 0;
+  const raccourci = (k: 'maison' | 'travail') => h('button', { type: 'button', onclick: () => { const l = memoire.repere(k); if (l) void choisir(l); else definirRepere(k); } }, ic(k), k === 'maison' ? 'Maison' : 'Travail');
+  haut.replaceChildren(
+    h('div.barre', h('button.recherche', { type: 'button', id: 'ou', onclick: () => ouvrirRecherche('On va où ?', (l) => void choisir(l)) }, h('img', { src: '/marque/icone.webp', alt: '', width: 46, height: 46 }), 'On va où ?', ic('loupe')),
+      h('button.rond', { type: 'button', id: 'profil', 'aria-label': 'Mon profil', onclick: ouvrirProfil }, p.nom ? h(`span.initiales.c${p.couleur}`, initiales(p.nom)) : ic('profil'))),
+    h('div.reperes', raccourci('maison'), raccourci('travail')));
+  feuille.replaceChildren(...garder(
+    r.length > 0 && poignee(() => deplie, plier),
+    h('div.tuiles', tuile('pompe', 'Plein pas cher', ouvrirPlein, { id: 'plein' }), tuile('convoi', liaison.code ? `Convoi (${n || 1})` : 'Convoi', ouvrirConvoi, { id: 'convoi' }), tuile('voiture', 'Ma voiture', () => reglerVoiture())),
+    deplie && r.length > 0 && h('div', h('h3', 'Récents'), h('ul.lieux', r.map((x) => h('li', h('button', { type: 'button', onclick: () => void choisir(x) }, ic('horloge'), h('span', h('b', x.nom), x.detail && h('small', x.detail))))))),
+    position.refusee && h('p.note', 'Sans ta position, tu peux quand même préparer un trajet et le simuler.'),
+  ));
+}
+function rendreApercu() {
+  const o = origine(), rt = route();
+  zoneEssence = h('div.essence', contenuEssence());
+  feuille.replaceChildren(...garder(
+    h('div.trajet',
+      h('i.point'), h('button.etapes', { type: 'button', id: 'depart', onclick: () => ouvrirRecherche('Point de départ', (l) => { depart = l; void tracer(); }, () => { depart = null; void tracer(); }) }, h('span', depart ? depart.nom : o ? 'Ma position' : 'Choisir un départ')), rond('fermer', 'Annuler ce trajet', fermerApercu),
+      ...arrets.flatMap((a, i) => [h('i.point.halte'), h('div.etapes.etape', h('span', a.nom), bouton('lien', 'Retirer', () => { arrets = arrets.filter((_, j) => j !== i); void tracer(); }))]),
+      h('i.point.fin'), h('h2.etapes', h('span', dest!.nom))),
+    !o && calcul.etat === 'repos' && (position.refusee ? h('p.note', 'Position bloquée : choisis un point de départ.') : attente('Recherche de ta position')),
+    calcul.etat === 'cours' && attente('Calcul de l’itinéraire'),
+    calcul.etat === 'erreur' && h('div.vide', mascotte('desole', 110), h('p.avis', { role: 'alert' }, calcul.msg!), bouton('secondaire', 'Réessayer', () => void tracer())),
+    rt && h('div.choix-liste', (['rapide', 'gratuit'] as const).filter((c) => routes[c]).map((c) => carteChoix(c, routes[c]!))),
+    rt && comparaison(),
+    rt && !arrets.length && zoneEssence,
+    rt && depart && h('p.note', 'Pour être guidé en vrai, pars de ta position.'),
+    rt && h('div.duo.partir', rond('partager', 'Partager ce trajet', () => void partagerTrajet(), { id: 'partager' }), bouton('secondaire', 'Simuler', () => demarrer(true), { id: 'simuler' }), !depart && bouton('principal', 'Démarrer', () => demarrer(false), { id: 'demarrer' })),
+  ));
+}
+function rendreGuidage() {
+  const sim = position.simulation;
+  const plieur = rond('chevron', deplie ? 'Replier les options' : 'Plus d’options', () => plier(!deplie), { classe: '.plier', id: 'options' }); plieur.setAttribute('aria-expanded', String(deplie));
+  feuille.replaceChildren(...garder(
+    h('div.bilan', rond('fermer', 'Arrêter le guidage', () => { arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer(); }, { classe: '.quitter', id: 'arreter' }), h('div', G.arrivee, G.reste), plieur),
+    deplie && h('div.tuiles', tuile('pompe', 'Plein', ouvrirPlein, { id: 'station' }), tuile('partager', 'Partager', () => void partagerTrajet()), tuile(estMuet() ? 'muet' : 'son', estMuet() ? 'Voix coupée' : 'Voix', () => { basculer(); rendre(); }, { id: 'voix' }),
+      sim && tuile('lecture', `Vitesse ×${sim.facteur}`, (e) => { const s = position.simulation; if (!s) return; s.facteur = s.facteur === 1 ? 5 : s.facteur === 5 ? 20 : s.facteur === 20 ? 60 : 1; (e.currentTarget as HTMLElement).lastElementChild!.textContent = `Vitesse ×${s.facteur}`; }, { id: 'vitesse-sim' })),
+  ));
+}
+function rendreArrivee() {
+  feuille.replaceChildren(mascotte('bravo', 150), h('h2', 'Tu es arrivé !'), h('p', h('b', dest?.nom ?? ''), h('br'), `${km(bilanFinal.km)} en ${duree(bilanFinal.prevu / 1000)}`), bouton('principal', 'Terminer', fermerApercu, { id: 'fini' }));
 }
 
 // ─────────── Démarrage ───────────
-function lireLien() {
+function lireLien(): boolean {
+  const t = lireTrajet(location.hash);
+  if (t) {
+    history.replaceState(null, '', location.pathname); if (mode === 'guidage') { bulle(`On t’a envoyé un trajet vers ${t.dest.nom}.`, { action: { nom: 'Y aller', faire: () => { arreter(); void choisir(t.dest, { arrets: t.arrets, depart: t.depart, choix: t.sansPeage ? 'gratuit' : 'rapide' }); } } }); return true; }
+    void choisir(t.dest, { arrets: t.arrets, depart: t.depart, choix: t.sansPeage ? 'gratuit' : 'rapide' }); return true;
+  }
   const c = normaliser(location.hash.match(/^#c=([^&]+)/)?.[1] ?? '');
   if (!estCode(c)) return false;
   history.replaceState(null, '', location.pathname);
@@ -419,9 +521,15 @@ function lireLien() {
   return true;
 }
 rendre();
-if (!lireLien()) { const s = memoire.seance(); if (s) liaison.rejoindre(s.code, 'retour', s.jeton); }
+const parLien = lireLien();
+if (!parLien || dest) { const s = memoire.seance(); if (s) liaison.rejoindre(s.code, 'retour', s.jeton); }
 window.addEventListener('hashchange', lireLien);
 // Si la position a déjà été autorisée, on la prend tout de suite ; sinon on attend que la personne en ait besoin.
 void navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') position.demarrer(); }).catch(() => undefined);
 // Les boutons flottants restent posés juste au-dessus de la feuille, quelle que soit sa hauteur.
-new ResizeObserver(() => app.style.setProperty('--bas', `${feuille.offsetHeight}px`)).observe(feuille);
+const mesurer = () => { app.style.setProperty('--bas', `${feuille.offsetHeight}px`); carte.gauche = feuille.offsetWidth < innerWidth * .8 ? feuille.offsetLeft + feuille.offsetWidth : 0; };
+new ResizeObserver(mesurer).observe(feuille); window.addEventListener('resize', mesurer); mesurer();
+window.addEventListener('offline', () => bulle('Plus de réseau. Le guidage en cours continue.', { mascotte: 'desole' }));
+// L'écran de démarrage s'efface dès que la carte est prête, et jamais plus tard qu'une seconde et demie.
+const ouvrir = () => { const d = document.getElementById('demarrage'); if (!d || d.classList.contains('fini')) return; d.classList.add('fini'); setTimeout(() => d.remove(), 300); if (!parLien && !memoire.accueilli()) bienvenue(); };
+carte.m.once('load', ouvrir); setTimeout(ouvrir, 1500);

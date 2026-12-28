@@ -1,0 +1,14 @@
+/* Palette officielle : les couleurs brutes. Les écrans passent par les rôles de clair.css et sombre.css. */
+:root {
+  --framboise: #f30b51; --rose-lumineux: #fa1964; --framboise-fonce: #d3082f; --orange: #fc7308; --orange-lumineux: #fd8f2d;
+  --corail: #f56262; --creme: #fde8d2; --blanc-casse: #fdf4eb; --blanc: #ffffff; --bordeaux: #700213; --encre: #2b1720;
+  /* Circulation et signalements */
+  --fluide: #22b573; --ralenti: #ffbe32; --dense: #ff791a; --embouteillage: #e32935; --bloque: #891b32; --info: #3478f6; --communaute: #8954e8; --travaux: #ff791a; --valide: #22b573;
+  /* Cartouches des routes françaises : ce sont les couleurs des vrais panneaux, on les garde pour s'y retrouver. */
+  --route-a: #c8202b; --route-e: #00713f; --route-d: #ffcd1c; --route-m: #7cc8ee; --noir-panneau: #111;
+}
+/* Voitures du convoi : --c le fond, --ct le texte lisible dessus. */
+.c0 { --c: #e00a4a; --ct: #fff; } .c1 { --c: #fc7308; --ct: #2b1720; } .c2 { --c: #7d47de; --ct: #fff; } .c3 { --c: #2563dc; --ct: #fff; }
+.c4 { --c: #22b573; --ct: #2b1720; } .c5 { --c: #ffbe32; --ct: #2b1720; } .c6 { --c: #700213; --ct: #fff; } .c7 { --c: #12a5a5; --ct: #1a1013; }
+/* Signalements : une couleur ET un pictogramme. */
+.s-danger { --c: #e32935; --ct: #fff; } .s-accident { --c: #891b32; --ct: #fff; } .s-bouchon { --c: #e32935; --ct: #fff; } .s-travaux { --c: #ff791a; --ct: #2b1720; } .s-vehicule { --c: #ffbe32; --ct: #2b1720; } .s-meteo { --c: #2563dc; --ct: #fff; }

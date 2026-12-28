@@ -1,0 +1,61 @@
+/** Composants communs à tous les écrans. */
+import { garder, h } from './dom.ts';
+import { ic, type Icone } from './icones.ts';
+
+const app = () => document.getElementById('app')!;
+type Clic = (e: MouseEvent) => void;
+
+/** Petite vibration quand le téléphone le permet (les iPhone l'ignorent dans Safari). */
+export const vibrer = (ms = 12) => { try { navigator.vibrate?.(ms); } catch { /* sans importance */ } };
+
+export const bouton = (style: 'principal' | 'secondaire' | 'lien', texte: string, onclick: Clic, o: { id?: string; icone?: Icone; type?: string; classe?: string } = {}) =>
+  h<'button'>(`button.${style}${o.classe ?? ''}`, { type: o.type ?? 'button', id: o.id, onclick }, o.icone && ic(o.icone), h('span', texte));
+export const rond = (icone: Icone, nom: string, onclick: Clic, o: { classe?: string; id?: string } = {}) => h<'button'>(`button.rond${o.classe ?? ''}`, { type: 'button', id: o.id, 'aria-label': nom, onclick }, ic(icone));
+export const tuile = (icone: Icone, texte: string, onclick: Clic, o: { id?: string; badge?: string } = {}) => h<'button'>('button.tuile', { type: 'button', id: o.id, onclick }, h('i', ic(icone), o.badge && h('span.badge', o.badge)), h('span', texte));
+export const attente = (texte: string) => h('p.note.attente', h('i', h('b'), h('b'), h('b')), texte);
+export function puces<T extends string | number>(nom: string, l: [T, string, Icone?][], choisi: () => T, choisir: (v: T) => void): HTMLElement {
+  const g = h('div.puces', { role: 'group', 'aria-label': nom });
+  const peindre = () => g.replaceChildren(...l.map(([v, t, i]) => h('button', { type: 'button', 'aria-pressed': String(choisi() === v), onclick: () => { choisir(v); peindre(); } }, i && ic(i), t)));
+  peindre();
+  return g;
+}
+
+/**
+ * La mascotte officielle. Chaque humeur a son dessin et son mouvement : pour ajouter une expression ou une tenue,
+ * il suffit de déposer l'image dans public/marque et de changer la ligne correspondante.
+ */
+const HUMEURS = {
+  coucou: { image: '/marque/mascotte.webp', geste: 'coucou' }, bravo: { image: '/marque/mascotte.webp', geste: 'saut' },
+  cherche: { image: '/marque/mascotte.webp', geste: 'coucou' }, merci: { image: '/marque/mascotte.webp', geste: 'saut' }, desole: { image: '/marque/mascotte.webp', geste: 'calme' },
+} as const;
+export type Humeur = keyof typeof HUMEURS;
+export const mascotte = (humeur: Humeur, taille = 120) => h('img.mascotte', { src: HUMEURS[humeur].image, alt: '', width: taille, height: Math.round(taille * 712 / 720), 'data-geste': HUMEURS[humeur].geste, draggable: 'false' });
+export const logo = (largeur = 240) => h('img.logo', { src: '/marque/logo.webp', alt: 'WHERIZ', width: largeur, height: Math.round(largeur * 372 / 960), draggable: 'false' });
+/** Écran vide ou en erreur : la mascotte, une phrase, une action. */
+export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node) => h('div.vide', mascotte(humeur, 128), h('h3', titre), h('p.note', texte), action);
+
+const bulles = h('div.bulles', { role: 'status', 'aria-live': 'polite' });
+export const zoneBulles = bulles;
+export function bulle(texte: string, o: { action?: { nom: string; faire: () => void }; mascotte?: Humeur; ms?: number } = {}) {
+  const b = h('div.bulle', o.mascotte && mascotte(o.mascotte, 44), h('p', texte), o.action && h('button', { type: 'button', onclick: () => { b.remove(); o.action!.faire(); } }, o.action.nom), h('button.croix', { type: 'button', 'aria-label': 'Fermer', onclick: () => b.remove() }, ic('fermer')));
+  while (bulles.children.length > (document.body.dataset.mode === 'guidage' ? 0 : 1)) bulles.firstChild!.remove();
+  bulles.append(b); setTimeout(() => b.remove(), o.ms ?? (o.action ? 15_000 : 5000));
+}
+
+export interface Fenetre { el: HTMLDialogElement; fermer(): void; remplir(...l: Node[]): void; avis(t: string): void }
+export function fenetre(titre: string, contenu: Node[], o: { classe?: string; ferme?: () => void } = {}): Fenetre {
+  const corps = h('div.corps', contenu);
+  const el = h<'dialog'>(`dialog.fenetre${o.classe ? `.${o.classe}` : ''}`, { 'aria-label': titre }, h('header', h('h2', titre), rond('fermer', 'Fermer', () => el.close())), corps);
+  el.addEventListener('close', () => { el.remove(); o.ferme?.(); });
+  el.addEventListener('click', (e) => { if (e.target === el) el.close(); });
+  app().append(el); el.showModal();
+  return { el, fermer: () => el.close(), remplir: (...l) => { const y = corps.scrollTop; corps.replaceChildren(...garder(...l)); corps.scrollTop = y; }, avis: (t) => { corps.querySelector('.avis')?.remove(); corps.prepend(h('p.avis', { role: 'alert' }, t)); } };
+}
+/** Poignée d'un panneau rétractable : un appui ou un glissement du doigt l'ouvre et le ferme. */
+export function poignee(ouvert: () => boolean, changer: (o: boolean) => void): HTMLButtonElement {
+  let y0: number | null = null, glisse = false;
+  const b = h<'button'>('button.poignee', { type: 'button', 'aria-label': ouvert() ? 'Replier le panneau' : 'Déplier le panneau', 'aria-expanded': String(ouvert()), onclick: () => { if (glisse) { glisse = false; return; } changer(!ouvert()); } }, h('i'));
+  b.addEventListener('pointerdown', (e) => { y0 = e.clientY; glisse = false; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointerup', (e) => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (Math.abs(d) < 24) return; glisse = true; if ((d < 0) !== ouvert()) changer(d < 0); });
+  return b;
+}

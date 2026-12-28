@@ -1,0 +1,8 @@
+:root { --m-appui: 120ms; --m-element: 220ms; --m-panneau: 320ms; --m-courbe: cubic-bezier(.2, .8, .2, 1); }
+@keyframes monter { from { transform: translateY(40px); opacity: 0; } }
+@keyframes paraitre { from { opacity: 0; } }
+@keyframes eclore { from { transform: scale(.85); opacity: 0; } }
+@keyframes perle { 0%, 70%, 100% { transform: scale(.55); opacity: .5; } 35% { transform: scale(1); opacity: 1; } }
+@keyframes coucou { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg) translateY(-3px); } }
+@keyframes saut { 0%, 55%, 100% { transform: translateY(0) scale(1); } 12% { transform: translateY(0) scale(1.05, .94); } 32% { transform: translateY(-16px) scale(.98, 1.03); } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
