@@ -25,17 +25,30 @@ const jours = n => n + (n > 1 ? " jours" : " jour");
 const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
 const gray = (s, font = 15, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
 
-// Tout ce que les tailles affichent, calculé une seule fois.
-const trip = ctx => {
-  const day = dayOf(settingsOf(ctx).date, ctx.timeZone), n = daysUntil(day, ctx.now, ctx.timeZone), a = Math.abs(n), w = Math.floor(a / 7), d = a % 7;
-  return { day, n, today: day - n,
-    head: n > 0 ? "Japon dans" : n ? "Japon depuis" : "Japon",
-    big: n ? String(a) : "Jour J", unit: n ? (a > 1 ? "jours" : "jour") : "départ",
-    title: n > 0 ? "Départ au Japon" : n ? "Parti au Japon" : "Départ au Japon",
-    weeks: !n ? "Aujourd’hui" : [w ? w + (w > 1 ? " semaines" : " semaine") : "", d || !w ? jours(d) : ""].filter(Boolean).join(" et "),
-    full: sayDay(day, FR, { day: "numeric", month: "long", year: "numeric" }), weekday: cap(sayDay(day, FR, { weekday: "long" })) };
+// « 14:35 », « 14h35 », « 7 » ou « 7:30 pm ». Sans heure valable, le décompte vise minuit, au début du jour du départ.
+const clockOf = text => {
+  const m = /^\s*(\d{1,2})\s*(?:[:h.]\s*(\d{2})?)?\s*(am|pm)?\s*$/i.exec(text ?? ""); if (!m) return null;
+  const h = m[3] ? +m[1] % 12 + (/pm/i.test(m[3]) ? 12 : 0) : +m[1], min = +(m[2] ?? 0);
+  return h < 24 && min < 60 ? { h, min, says: h + ":" + String(min).padStart(2, "0") } : null;
 };
-const number = (v, font = 48) => t(v.big, v.n ? font : 34, "bold", { color: WHITE, minScale: 0.6, contentTransition: "numericText", accentable: true });
+// Tout ce que les tailles affichent. n : jours du calendrier (les points). days : jours pleins, le reste est dans le décompte.
+const trip = ctx => {
+  const set = settingsOf(ctx), day = dayOf(set.date, ctx.timeZone), n = daysUntil(day, ctx.now, ctx.timeZone), time = clockOf(set.time);
+  const at = d => { const p = partsOf(d); return new Date(p.year, p.month - 1, p.n, time?.h ?? 0, time?.min ?? 0).getTime(); };   // l'heure du vol, ce jour-là, en heure locale
+  const end = at(day), ahead = end > ctx.now, turn = day - n + (at(day - n) > ctx.now ? 0 : 1);   // turn : le prochain jour où le nombre baisse
+  const days = ahead ? day - turn : Math.max(-n, 0), today = !ahead && n >= 0, w = Math.floor(days / 7), d = days % 7;
+  return { day, n, ahead, today, days, target: at(turn), turns: ahead ? [turn, turn + 1, turn + 2].filter(x => x <= day).map(at) : [],
+    head: ahead ? "Japon dans" : today ? "Japon" : "Japon depuis",
+    big: today ? "Jour J" : String(days), unit: today ? "départ" : days > 1 ? "jours" : "jour",
+    title: ahead || today ? "Départ au Japon" : "Parti au Japon",
+    weeks: today ? "Aujourd’hui" : !days ? "Dernière ligne droite" : [w ? w + (w > 1 ? " semaines" : " semaine") : "", d ? jours(d) : ""].filter(Boolean).join(" et "),
+    full: sayDay(day, FR, { day: "numeric", month: "long", year: "numeric" }), weekday: cap(sayDay(day, FR, { weekday: "long" })), hour: time ? " à " + time.says : "" };
+};
+const number = (v, font = 48) => t(v.big, v.today ? 28 : font, "bold", { color: WHITE, minScale: 0.6, contentTransition: "numericText", accentable: true });
+// Heures, minutes et secondes : iOS les fait défiler lui-même.
+const ticking = (v, ctx, font, width) => v.ahead ? Text({ timerInterval: [ctx.now, v.target], countsDown: true }, { font, weight: "semibold", color: WHITE, monospacedDigit: true, lineLimit: 1, minScale: 0.8, textAlign: "center", width }) : null;
+const inSun = (v, ctx, head, font, width) => VStack({ spacing: 0, width },
+  onSun(v.head, head), HStack({ align: "baseline", spacing: 4 }, number(v), v.today ? null : onSun(v.unit)), ticking(v, ctx, font, width));
 const onSun = (s, font = 15, o = {}) => t(s, font, "semibold", { color: WHITE, ...o });
 const disc = (d, x, y, side) => Path({ d: [["A", (x + d / 2) / side, (y + d / 2) / side, d / 2 / side, 0, 360], ["Z"]], fill: SUN, width: side, height: side }); // le bas du soleil passe sous le bord
 
@@ -52,9 +65,9 @@ const grid = (v, w, h, labels) => {
     HStack({ spacing: 0 }, VStack({ spacing: 0, width: side }, Array.from({ length: 7 }, (_, r) => gray(sayDay(first + r, FR, { weekday: "narrow" }), 13, { width: side, height: p, frameAlign: "leading" }))), dots));
 };
 
-const hero = (v, d) => HStack({ spacing: 16, ...LEFT, height: d },
-  ZStack({ width: d, height: d }, Circle({ fill: SUN, width: d, height: d }), VStack({ spacing: 0, width: d - 28 }, number(v), onSun(v.unit))),
-  VStack({ align: "leading", spacing: 6, ...LEFT }, t(v.title, 17, "semibold"), t(v.weekday, 15), t(v.full, 15), gray(v.weeks, 15, { lineLimit: 2 })));
+const hero = (v, ctx, d) => HStack({ spacing: 16, ...LEFT, height: d },
+  ZStack({ width: d, height: d }, Circle({ fill: SUN, width: d, height: d }), VStack({ spacing: 0, width: d - 28 }, number(v), onSun(v.unit), ticking(v, ctx, 15, d - 44))),
+  VStack({ align: "leading", spacing: 6, ...LEFT }, t(v.title, 17, "semibold"), t(v.weekday + v.hour, 15), t(v.full, 15), gray(v.weeks, 15, { lineLimit: 2 })));
 
 // Taux de change : Coinbase en continu, sinon le taux du jour de la Banque centrale européenne.
 const EVERY = 15, STALE = 2 * EVERY * 60000;
@@ -97,7 +110,7 @@ const facts = (v, ctx) => {
 
 widget = {
   layout: 2,
-  settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" } },
+  settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" }, time: { title: "Heure du vol", type: "text", default: "" } },
   initialState: { rate: null, says: "", at: 0 },
   refreshMinutes: EVERY,
   async load(ctx) {
@@ -107,28 +120,32 @@ widget = {
   },
   actions: { async refresh(ctx) { await widget.load(ctx); } },
   leftOut: { small: ["refresh"], large: ["refresh"] }, // le taux est affiché en moyenne et en très grande taille
-  timeline(ctx) { const old = ctx.state.at + STALE + 1000; return [...(old > ctx.now ? [{ at: old, state: {} }] : []), ...midnights(ctx.now)].sort((a, b) => a.at - b.at); },
+  timeline(ctx) {
+    const v = trip(ctx), stale = ctx.state.at + STALE;
+    const all = [stale, ...v.turns].filter(at => at > ctx.now).map(at => ({ at: at + 1000, state: {} })).concat(midnights(ctx.now)).sort((a, b) => a.at - b.at);
+    return all.filter((e, i) => !i || e.at - all[i - 1].at > 2000);
+  },
   relevantNow(ctx) { const { n } = trip(ctx); return n === 0 || n === 1; },
   lockScreen: {
-    circular: ctx => { const v = trip(ctx); return VStack({ spacing: 0 }, Text(v.n ? v.big : "J", { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 }), Text(v.unit, { font: 13, lineLimit: 1, minScale: 0.6 })); },
-    rectangular: ctx => { const v = trip(ctx); return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(v.title, { font: 15, weight: "semibold", lineLimit: 1 }), Text(v.n > 0 ? "Dans " + jours(v.n) : v.n ? "Depuis " + jours(-v.n) : "Aujourd’hui", { font: 15, lineLimit: 1 }), Text(v.full, { font: 15, color: "secondary", lineLimit: 1, minScale: 0.8 })); },
-    inline: ctx => { const v = trip(ctx); return Text(v.n ? v.head + " " + jours(Math.abs(v.n)) : "Japon : c’est le jour J"); },
+    circular: ctx => { const v = trip(ctx); return VStack({ spacing: 0 }, Text(v.today ? "J" : v.big, { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 }), Text(v.unit, { font: 13, lineLimit: 1, minScale: 0.6 })); },
+    rectangular: ctx => { const v = trip(ctx); return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(v.title, { font: 15, weight: "semibold", lineLimit: 1 }), Text(v.today ? "Aujourd’hui" : !v.ahead ? "Depuis " + jours(v.days) : v.days ? "Dans " + jours(v.days) : "Dans moins de 24 h", { font: 15, lineLimit: 1 }), Text(v.full, { font: 15, color: "secondary", lineLimit: 1, minScale: 0.8 })); },
+    inline: ctx => { const v = trip(ctx); return Text(v.today ? "Japon : c’est le jour J" : v.ahead && !v.days ? "Japon dans moins de 24 h" : v.head + " " + jours(v.days)); },
   },
   extraWide: ctx => widget.render(ctx),
   render(ctx) {
     const f = ctx.family, v = trip(ctx), root = { containerBackground: { linear: [GROUND, GROUND] }, tint: SUN, color: INK, lineGap: 3, ...FULL };
     const bleed = { ...root, fullBleed: true, padding: 0, align: "topLeading", frameAlign: "topLeading" };
     if (f === "small") return ZStack(bleed, disc(180, ctx.width / 2 - 90, 14, ctx.width),
-      VStack({ spacing: 0, width: ctx.width, height: ctx.height, padding: { top: 28, bottom: 20, horizontal: 20 } }, onSun(v.head, 13), number(v), onSun(v.unit), Spacer({ minLength: 0 }), onSun(v.full, 13, { weight: "regular", minScale: 0.8 })));
-    if (f === "medium") return ZStack(bleed, disc(180, -22, 14, ctx.height),
+      VStack({ spacing: 0, width: ctx.width, height: ctx.height, padding: { top: 26, bottom: 20, horizontal: 20 } }, inSun(v, ctx, 13, 15, 122), Spacer({ minLength: 0 }), onSun(v.full, 13, { weight: "regular", minScale: 0.8 })));
+    if (f === "medium") return ZStack(bleed, disc(180, -20, 14, ctx.height),
       HStack({ spacing: 0, width: ctx.width, height: ctx.height },
-        VStack({ spacing: 0, width: 136, height: ctx.height, padding: { top: 24 } }, onSun(v.head), number(v), onSun(v.unit)),
-        VStack({ align: "leading", spacing: 8, ...FULL, frameAlign: "topLeading", padding: { top: 20, bottom: 20, leading: 36, trailing: 20 } },
+        VStack({ spacing: 0, width: 141, height: ctx.height, padding: { top: 30 } }, inSun(v, ctx, 15, 20, 110)),
+        VStack({ align: "leading", spacing: 8, ...FULL, frameAlign: "topLeading", padding: { top: 20, bottom: 20, leading: 31, trailing: 20 } },
           t(v.full, 15, "semibold", { minScale: 0.87 }), gray(v.weeks, 13), HStack({ spacing: 8, ...LEFT, height: 47 }, grid(v, ctx.width - 232, 47), Spacer({ minLength: 0 }), refresh({ frameAlign: "trailing" })), rateLine(ctx))));
     if (f === "extraWide") return HStack({ ...root, padding: 4, spacing: 32 },
-      ZStack({ ...FULL }, Circle({ fill: SUN, width: 300, height: 300 }), VStack({ spacing: 4 }, onSun(v.head, 20), number(v), onSun(v.unit, 20))),
-      VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "leading" }, t(v.weekday + " " + v.full, 20, "semibold"), gray(v.weeks, 17), Spacer({ minLength: 12 }), grid(v, 335, 215, true)));
-    const top = [hero(v, 124), Spacer({ minLength: 12 }), grid(v, ctx.width - 40, 178, true)];
+      ZStack({ ...FULL }, Circle({ fill: SUN, width: 300, height: 300 }), VStack({ spacing: 4 }, onSun(v.head, 20), number(v), onSun(v.unit, 20), ticking(v, ctx, 34, 220))),
+      VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "leading" }, t(v.weekday + " " + v.full, 20, "semibold"), gray(v.weeks + (v.hour ? ", vol" + v.hour : ""), 17), Spacer({ minLength: 12 }), grid(v, 335, 215, true)));
+    const top = [hero(v, ctx, 124), Spacer({ minLength: 12 }), grid(v, ctx.width - 40, 178, true)];
     return VStack({ ...root, padding: 4, align: "leading", spacing: 0 }, top, f === "extraLarge" ? [Spacer({ minLength: 16 }), facts(v, ctx)] : null);
   },
 };
