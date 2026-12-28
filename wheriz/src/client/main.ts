@@ -10,10 +10,12 @@ import { Guide, estArrivee, type Avancee, type Fix } from './guidage.ts';
 import { fleche, flecheVoie, ic, picto, type Icone } from './icones.ts';
 import { calculer, ErreurRoute, limitations, limiteA, type Lieu, type Limite, type Manoeuvre, type Route } from './itineraire.ts';
 import { chercher } from './lieux.ts';
+import { Journal, villeDe } from './journal.ts';
 import { Liaison } from './liaison.ts';
 import { memoire } from './memoire.ts';
 import { ecrireLien, lireTrajet, partager as partagerLien } from './partage.ts';
 import { Position } from './position.ts';
+import { dessiner as dessinerSouvenir, HAUTEUR, LARGEUR, lirePhoto, preparer, type Place, type Reglages, type Voyage } from './souvenir.ts';
 import { appliquer, surTheme, type Apparence } from './theme.ts';
 import { basculer, dire, estMuet, eveiller, taire } from './voix.ts';
 import { estCode, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type Phrase, type TypeSignal, type Vue } from '../shared/protocole.ts';
@@ -198,7 +200,7 @@ let arretsFaits = 0, dernierRecalcul = 0, recalcule = false, dernierEnvoi = 0;
 function demarrer(simule: boolean) {
   const r = route(); if (!r) return;
   annule.abort(); annuleEssence.abort(); essence = { etat: 'repos' };
-  mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; departA = Date.now();
+  mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; journal = new Journal();
   dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
   if (simule) position.simuler(r); else { position.demarrer(); if (position.dernier) surPosition(position.dernier); }
   rendre();
@@ -239,12 +241,13 @@ function surPosition(f: Fix) {
     const a = (avancee = guide.avancer(f));
     const net = !a.horsRoute && a.ecart < 40;
     carte.placer(net ? { ...f, lat: a.lat, lon: a.lon } : f, { guidage: true, cap: net ? a.cap : f.cap, bas: feuille.offsetHeight + 20, duree: position.simulation ? 500 : 1000 });
+    journal.noter(guide.route, a, f);
     if (a.dire) dire(a.dire);
     if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`); }
     // Une fois l'arrêt atteint, un recalcul ne doit pas y ramener.
     if (a.horsRoute && Date.now() - dernierRecalcul > 10_000 && !position.simulation) { if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; } void recalculer(); }
     majGuidage(a); surveillerVitesse(a, f);
-    if (a.arrive) { const r = guide.route; bilanFinal = { km: r.longueur, prevu: Date.now() - departA }; const simule = !!position.simulation; if (simule) bilanFinal.prevu = r.temps * 1000; arreter(); mode = 'arrivee'; vibrer(40); if (liaison.code && !simule) liaison.envoyer({ t: 'phrase', k: 'arrive' }); rendre(); }
+    if (a.arrive) arriver();
   } else {
     const premiere = mode === 'accueil' && !dejaCentre;
     if (premiere) { dejaCentre = true; carte.aller(f, 14); }
@@ -256,7 +259,24 @@ function surPosition(f: Fix) {
   }
   partager();
 }
-let bilanFinal = { km: 0, prevu: 0 }, departA = 0, enRoute = false;
+let journal = new Journal(), voyage: Voyage | null = null, enRoute = false;
+/** Fige le trajet qui se termine, pour l'écran d'arrivée et la carte souvenir. */
+function figer(): Voyage {
+  const simule = !!position.simulation;
+  return { trace: journal.trace, metres: journal.metres, ms: simule ? (guide?.route.temps ?? 0) * 1000 - (avancee?.resteS ?? 0) * 1000 : Date.now() - journal.depuis, ville: villeDe(dest), jour: Date.now(), voitures: liaison.vue?.membres.length ?? 1, simule };
+}
+function arriver() {
+  voyage = figer(); arreter(); mode = 'arrivee'; vibrer(40);
+  if (liaison.code && !voyage.simule) liaison.envoyer({ t: 'phrase', k: 'arrive' });
+  rendre();
+}
+/** On coupe souvent le guidage en cherchant une place, juste avant le but : c'est une arrivée aussi. */
+function quitterGuidage() {
+  if (avancee && avancee.reste < 500 && journal.metres > 500) { arriver(); return; }
+  const v = figer();
+  arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer();
+  if (v.metres > 2000) bulle(`${km(v.metres)} parcourus.`, { action: { nom: 'Carte souvenir', faire: () => { voyage = v; ouvrirSouvenir(); } } });
+}
 /** Envoie ma position au convoi, au plus toutes les 2,5 secondes. */
 function partager(tout = false) {
   const f = position.dernier;
@@ -497,13 +517,57 @@ function rendreGuidage() {
   const sim = position.simulation;
   const plieur = rond('chevron', deplie ? 'Replier les options' : 'Plus d’options', () => plier(!deplie), { classe: '.plier', id: 'options' }); plieur.setAttribute('aria-expanded', String(deplie));
   feuille.replaceChildren(...garder(
-    h('div.bilan', rond('fermer', 'Arrêter le guidage', () => { arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer(); }, { classe: '.quitter', id: 'arreter' }), h('div', G.arrivee, G.reste), plieur),
+    h('div.bilan', rond('fermer', 'Arrêter le guidage', quitterGuidage, { classe: '.quitter', id: 'arreter' }), h('div', G.arrivee, G.reste), plieur),
     deplie && h('div.tuiles', tuile('pompe', 'Plein', ouvrirPlein, { id: 'station' }), tuile('partager', 'Partager', () => void partagerTrajet()), tuile(estMuet() ? 'muet' : 'son', estMuet() ? 'Voix coupée' : 'Voix', () => { basculer(); rendre(); }, { id: 'voix' }),
       sim && tuile('lecture', `Vitesse ×${sim.facteur}`, (e) => { const s = position.simulation; if (!s) return; s.facteur = s.facteur === 1 ? 5 : s.facteur === 5 ? 20 : s.facteur === 20 ? 60 : 1; (e.currentTarget as HTMLElement).lastElementChild!.textContent = `Vitesse ×${s.facteur}`; }, { id: 'vitesse-sim' })),
   ));
 }
 function rendreArrivee() {
-  feuille.replaceChildren(mascotte('bravo', 150), h('h2', 'Tu es arrivé !'), h('p', h('b', dest?.nom ?? ''), h('br'), `${km(bilanFinal.km)} en ${duree(bilanFinal.prevu / 1000)}`), bouton('principal', 'Terminer', fermerApercu, { id: 'fini' }));
+  const v = voyage!;
+  feuille.replaceChildren(mascotte('bravo', 150), h('h2', 'Tu es arrivé !'), h('p', h('b', dest?.nom ?? ''), h('br'), `${km(v.metres)} en ${duree(v.ms / 1000)}`),
+    bouton('principal', 'On immortalise ?', ouvrirSouvenir, { id: 'souvenir', icone: 'photo' }), bouton('secondaire', 'Terminer', fermerApercu, { id: 'fini' }));
+}
+
+// ─────────── Carte souvenir ───────────
+function ouvrirSouvenir() {
+  const v = voyage; if (!v) return;
+  const toile = h<'canvas'>('canvas.apercu-souvenir', { width: LARGEUR, height: HAUTEUR, role: 'img', 'aria-label': `Carte souvenir : ${km(v.metres)}` }), c = toile.getContext('2d')!;
+  const r: Reglages = { titre: v.ville, place: 'milieu', photo: null, x: .5, y: .5 };
+  let cadre: HTMLImageElement | null = null, fichier: File | null = null, prevu = 0, minuteur: number | undefined;
+  const peut = (f: File) => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
+  // L'image est prête avant l'appui : l'iPhone refuse le partage si on la fabrique trop tard.
+  const fabriquer = () => toile.toBlob((b) => { if (!b) return; fichier = new File([b], 'wheriz-souvenir.jpg', { type: 'image/jpeg' }); envoyer.disabled = false; envoyer.lastElementChild!.textContent = peut(fichier) ? 'Partager' : 'Enregistrer l’image'; aide.hidden = !peut(fichier); }, 'image/jpeg', .92);
+  const redessiner = () => { cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => { if (!cadre) return; dessinerSouvenir(c, cadre, v, r); envoyer.disabled = true; clearTimeout(minuteur); minuteur = window.setTimeout(fabriquer, 250); }); };
+  const envoyer = bouton('principal', 'Partager', () => {
+    if (!fichier) return;
+    if (peut(fichier)) { navigator.share({ files: [fichier] }).catch(() => undefined); return; }
+    const url = URL.createObjectURL(fichier), a = h<'a'>('a', { href: url, download: fichier.name }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }, { id: 'partager-souvenir', icone: 'partager' });
+  envoyer.disabled = true;
+  const aide = h('p.note', { hidden: true }, 'Pour la garder, choisis « Enregistrer l’image » dans le menu de partage.');
+  const source = (id: string, nom: string, icone: Icone, appareil: boolean) => {
+    const champ = h<'input'>(`input#${id}`, { type: 'file', accept: 'image/*', capture: appareil ? 'environment' : undefined, hidden: true, onchange: async () => {
+      const p = champ.files?.[0]; champ.value = ''; if (!p) return;
+      try { r.photo = await lirePhoto(p); r.x = r.y = .5; glisser.hidden = false; redessiner(); } catch { f.avis('Cette photo ne s’ouvre pas. Essaie avec une autre.'); }
+    } });
+    return h('div', champ, bouton('secondaire', nom, () => champ.click(), { icone }));
+  };
+  const glisser = h('p.note', { hidden: true }, 'Glisse la photo avec le doigt pour la recadrer.');
+  let doigt: { x: number; y: number } | null = null;
+  toile.addEventListener('pointerdown', (e) => { if (r.photo) { doigt = { x: e.clientX, y: e.clientY }; toile.setPointerCapture(e.pointerId); } });
+  toile.addEventListener('pointermove', (e) => {
+    if (!doigt || !r.photo) return;
+    const k = LARGEUR / toile.clientWidth, z = Math.max(960 / r.photo.width, 1358 / r.photo.height), borne = (n: number) => Math.max(0, Math.min(1, n)), sx = r.photo.width * z - 960, sy = r.photo.height * z - 1358;
+    if (sx > 1) r.x = borne(r.x - ((e.clientX - doigt.x) * k) / sx);
+    if (sy > 1) r.y = borne(r.y - ((e.clientY - doigt.y) * k) / sy);
+    doigt = { x: e.clientX, y: e.clientY }; redessiner();
+  });
+  for (const t of ['pointerup', 'pointercancel'] as const) toile.addEventListener(t, () => { doigt = null; });
+  const titre = h<'input'>('input#titre-souvenir', { type: 'text', maxlength: 28, value: r.titre, placeholder: 'Un titre, par exemple « Week-end à Lyon »', 'aria-label': 'Titre de la carte', oninput: () => { r.titre = titre.value.trim(); redessiner(); } });
+  const f = fenetre('Carte souvenir', [toile, glisser, h('div.duo', source('photo-prise', 'Photo', 'photo', true), source('photo-choisie', 'Galerie', 'galerie', false)),
+    h('label.champ', ic('crayon'), titre), h('div.reglage', h('span', 'Tracé'), puces<Place>('Place du tracé', [['haut', 'Haut'], ['milieu', 'Milieu'], ['bas', 'Bas']], () => r.place, (p) => { r.place = p; redessiner(); })),
+    aide, h('p.note', 'La carte est fabriquée sur ton téléphone : ni la photo ni ton tracé ne sont envoyés.'), h('div.pied', envoyer)], { classe: 'haute', ferme: () => clearTimeout(minuteur) });
+  preparer().then((i) => { cadre = i; redessiner(); }).catch(() => f.avis('Le cadre ne charge pas. Vérifie ta connexion, puis rouvre la carte.'));
 }
 
 // ─────────── Démarrage ───────────

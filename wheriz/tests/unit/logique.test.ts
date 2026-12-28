@@ -5,6 +5,7 @@ import { classer, espacer, lireStation, peageEstime, tronconner, type Vehicule }
 import { limiteA, lireRoute, type Route } from '../../src/client/itineraire.ts';
 import { lireLieu, ranger } from '../../src/client/lieux.ts';
 import { ecrireLien, lireTrajet } from '../../src/client/partage.ts';
+import { cadrerTrace, Journal, kilometres, villeDe } from '../../src/client/journal.ts';
 import { duree, km, kmDits } from '../../src/client/format.ts';
 
 export function encoder(l: Point[]): string {
@@ -96,4 +97,18 @@ describe('partage', () => {
 describe('coûts et limites', () => {
   it('estime le péage à moins de 7 % des tarifs publiés en 2026', () => { for (const [k, e] of [[412, 41.28], [688, 69.44], [552, 60.9], [269, 28.17]]) expect(Math.abs(peageEstime({ peage: k * 1000 } as Route) - e) / e).toBeLessThan(0.07); expect(peageEstime({ peage: 0 } as Route)).toBe(0); });
   it('retrouve la limitation en cours', () => { const l = [{ s: 0, kmh: 50 }, { s: 900, kmh: 0 }, { s: 2000, kmh: 130 }]; expect([0, 899, 900, 5000].map((s) => limiteA(l, s))).toEqual([50, 50, 0, 130]); expect(limiteA([], 10)).toBe(0); });
+});
+describe('carte souvenir', () => {
+  const rouler = (l: Fix[]) => { const g = new Guide(route), j = new Journal(0); for (const f of l) j.noter(route, g.avancer(f), f); return j; };
+  it('mesure le chemin parcouru, même avec peu de positions', () => {
+    const j = rouler([0, 2000, 6000, 11_000, 14_990].map((s, i) => fix(s, i * 1000)));
+    expect(j.metres).toBeCloseTo(14_990, -2); expect(j.trace.length).toBeGreaterThan(140);
+  });
+  it('ne compte pas les tremblements du GPS à l’arrêt', () => { const j = rouler(Array.from({ length: 60 }, (_, i) => ({ ...fix(3000, i * 1000), lon: 4.002 + (i % 2) * 0.00005, vitesse: 0 }))); expect(j.metres).toBeLessThan(30); });
+  it('garde les détours hors de la route prévue', () => { const j = rouler([0, 1, 2, 3, 4, 5, 6].map((i) => ({ lat: 45.01 + i * 0.001, lon: 4.005, vitesse: 20, cap: 0, precision: 8, t: i * 1000 }))); expect(j.metres).toBeCloseTo(667, -1); });
+  it('met le tracé à l’échelle sans le déformer', () => { const p = cadrerTrace(route.ligne, 600, 400), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); expect(Math.min(...xs, ...ys)).toBeGreaterThanOrEqual(-0.01); expect(Math.max(...ys)).toBeCloseTo(400, 1); expect(Math.max(...xs)).toBeLessThanOrEqual(600.01); expect((Math.max(...ys) - Math.min(...ys)) / (Math.max(...xs) - Math.min(...xs))).toBeCloseTo(2, 1); expect(p[0][1]).toBeGreaterThan(p.at(-1)![1]); });
+  it('n’affiche jamais une adresse', () => {
+    expect(villeDe({ nom: '12 Rue de Lyon', detail: '75012 Paris' })).toBe('Paris'); expect(villeDe({ nom: 'Gare', detail: 'Station de métro, 75012 Paris' })).toBe('Paris'); expect(villeDe({ nom: 'Lyon', detail: '69001, Rhône, Auvergne-Rhône-Alpes' })).toBe('Lyon');
+    expect(villeDe({ nom: 'Point sur la carte', detail: '48.1, 2.3' })).toBe(''); expect(villeDe({ nom: '3 rue sans ville' })).toBe(''); expect(kilometres(462_300)).toBe('462'); expect(kilometres(4230)).toBe('4,2');
+  });
 });

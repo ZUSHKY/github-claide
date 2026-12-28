@@ -70,7 +70,12 @@ async function seul() {
   await c.click('#demarrer'); await c.waitForSelector('.panneau:not([hidden])'); await photo(c, '15-guidage-petit'); const pres = () => compteur.demandes.filter((d) => Math.abs(d.locations[0].lon - 2.3) < 1e-6).length;
   for (let i = 0; i < 8; i++) { await c.context().setGeolocation({ latitude: 48.85 - i * 0.0004, longitude: 2.30, accuracy: 8 }); await dormir(1000); }
   verifie(pres() > 0, 'hors itinéraire : la route est recalculée');
-  await c.context().setGeolocation({ latitude: 48.5406, longitude: 2.6608, accuracy: 8 }); await c.waitForSelector('#fini'); verifie(true, 'arrivée détectée'); await photo(c, '16-arrivee'); await c.click('#fini'); await c.waitForSelector('#ou');
+  await c.context().setGeolocation({ latitude: 48.5406, longitude: 2.6608, accuracy: 8 }); await c.waitForSelector('#fini'); verifie(true, 'arrivée détectée'); await photo(c, '16-arrivee');
+  await c.click('#souvenir'); await c.waitForSelector('#partager-souvenir:not([disabled])'); await dormir(400); await photo(c, '21-souvenir'); verifie(!(await deborde(c)).length, 'carte souvenir à 320 px : rien ne dépasse'); verifie(await c.inputValue('#titre-souvenir') === 'Melun', 'la carte propose la ville, pas l’adresse');
+  await c.setInputFiles('#photo-choisie', { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(await c.evaluate(() => { const t = document.createElement('canvas'); t.width = 1600; t.height = 900; const x = t.getContext('2d'); x.fillStyle = '#0000ff'; x.fillRect(0, 0, 1600, 900); return t.toDataURL().split(',')[1]; }), 'base64') });
+  await c.waitForFunction(() => { const x = document.querySelector('.apercu-souvenir').getContext('2d').getImageData(100, 1300, 1, 1).data; return x[2] > 150 && x[0] < 60; }); verifie(true, 'la photo choisie remplit le cadre');
+  await dormir(300); await c.waitForSelector('#partager-souvenir:not([disabled])'); const [tel] = await Promise.all([c.waitForEvent('download'), c.click('#partager-souvenir')]); verifie(tel.suggestedFilename() === 'wheriz-souvenir.jpg', 'l’image s’enregistre'); await c.setInputFiles('#photo-choisie', { name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('rien') }); await c.waitForSelector('.avis:has-text("ne s’ouvre pas")'); verifie(true, 'photo illisible : message clair'); await c.click('.fenetre header button');
+  await c.click('#fini'); await c.waitForSelector('#ou');
   enPanne = true; await c.click('.poignee'); await c.click('.lieux button'); await c.waitForSelector('.avis'); verifie((await c.innerText('.avis')).includes('panne'), 'panne du service : message clair'); enPanne = false; await c.click('button:has-text("Réessayer")'); await c.waitForSelector('.choix'); verifie(true, 'et on peut réessayer');
 
 }
