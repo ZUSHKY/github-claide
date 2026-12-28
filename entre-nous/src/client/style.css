@@ -256,7 +256,7 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0
   .vote { gap: .75rem; } .vote .question { padding: .5rem .75rem; } .vote .question footer { display: none; } .vote .portraits { gap: .5rem; }
   .phase-vote .pied, .phase-defense .pied { gap: .4rem; padding-top: .5rem; padding-bottom: calc(.5rem + var(--bas)); } .phase-vote .bouton, .phase-defense .bouton { min-height: 3rem; } .chrono { height: 1.375rem; } .chrono b, .chrono.presse b { font-size: .875rem; } .duo .bouton { font-size: 1.2rem; }
   .podium:not(.grille) { padding-top: .5rem; } .podium:not(.grille) .scene { min-height: 12.5rem; } .podium:not(.grille) .rang1 .bloc { height: 4.6rem; } .podium:not(.grille) .rang2 .bloc { height: 3.6rem; } .podium:not(.grille) .rang3 .bloc { height: 2.9rem; } .podium:not(.grille) .bloc b { font-size: 1.4rem; } .podium:not(.grille) .rang1 .bloc b { font-size: 2.1rem; } .podium:not(.grille) .bloc span { font-size: 1.05rem; }
-  .podium:not(.grille) .rang1[data-n="1"] .laureat { width: 4.8rem; } .podium:not(.grille) .laureat { width: 3.7rem; } .sentence .geant { font-size: 2.9rem; } .sentence .geant[data-long="1"] { font-size: 2.4rem; }
+  .podium:not(.grille) .rang1[data-n="1"] .laureat { width: 4.8rem; } .podium:not(.grille) .laureat { width: 3.7rem; } .podium:not(.grille) .rang1[data-n="2"] .laureat { width: calc(50% - .2rem); } .podium:not(.grille) .rang1[data-n="2"] .coupable { font-size: .85rem; } .sentence .geant { font-size: 2.9rem; } .sentence .geant[data-long="1"] { font-size: 2.4rem; }
   .general .titre.geant { font-size: 2.4rem; } .suspense { font-size: 1.5rem; }
   .logo { margin-top: .25rem; font-size: 4rem; } .accueil .pied small { display: none; } .a-vote .mascotte { width: 8rem; }
 }

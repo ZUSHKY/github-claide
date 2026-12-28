@@ -137,7 +137,7 @@ export function Sentence({ v }: { v: Vue }) {
       {t.bulletins && <ul className="publics">{t.bulletins.map((b) => <li key={b.de}><b>{joueur(v, b.de)?.nom}</b> → {b.pour ? joueur(v, b.pour)?.nom : 'abstention'}</li>)}</ul>}
       {v.phase === 'defense' && <div className="plaidoirie">
         <p>{v.echeance === null ? 'Le temps de parole est écoulé.' : avocat && !tete.ids.includes(avocat.id) ? (avocat.id === moi ? `À toi, maître : 20 secondes pour défendre ${liste(noms)}.` : `Maître ${avocat.nom} a 20 secondes pour défendre ${cestMoi ? 'ton cas' : liste(noms)}.`)
-          : cestMoi ? (plusieurs ? 'Vous avez 20 secondes pour défendre votre réputation.' : 'Tu as 20 secondes pour défendre ta réputation.') : plusieurs ? 'La défense a 20 secondes.' : `La réputation ${de(noms[0] ?? '')} se joue maintenant : 20 secondes de défense.`}</p>{!v.moi && <Chrono echeance={v.echeance} duree={v.duree} />}</div>}
+          : cestMoi ? (plusieurs ? 'Vous avez 20 secondes pour défendre votre réputation.' : 'Tu as 20 secondes pour défendre ta réputation.') : plusieurs ? 'La défense a 20 secondes.' : `La réputation ${de(noms[0] ?? '')} se joue maintenant : 20 secondes de défense.`}</p>{!v.moi && <Chrono echeance={v.echeance} duree={v.duree} />}</div>}
       <p className="note">Une seule gorgée, de ce qu’on veut. Eau et softs bienvenus, chacun peut passer.</p>
     </div>
   );
