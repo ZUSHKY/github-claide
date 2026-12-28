@@ -72,3 +72,24 @@ export function boites(l: Point[], c: number[], troncon: number, marge: number):
   }
   return out;
 }
+/** Tracé compressé, l'inverse de `decoder`. */
+export function encoder(l: Point[], decimales = 5): string {
+  const f = 10 ** decimales; let out = '', a = 0, b = 0;
+  const e = (v: number) => { let x = v < 0 ? ~(v << 1) : v << 1, r = ''; while (x >= 32) { r += String.fromCharCode((32 | (x & 31)) + 63); x >>= 5; } return r + String.fromCharCode(x + 63); };
+  for (const p of l) { const la = Math.round(p.lat * f), lo = Math.round(p.lon * f); out += e(la - a) + e(lo - b); a = la; b = lo; }
+  return out;
+}
+/** Allège un tracé (Douglas-Peucker) jusqu'à `max` points, en gardant sa forme. */
+export function alleger(l: Point[], max = 300): Point[] {
+  if (l.length <= max) return l;
+  for (let tolerance = 15; ; tolerance *= 1.8) {
+    const garde = new Uint8Array(l.length), pile: [number, number][] = [[0, l.length - 1]]; garde[0] = garde[l.length - 1] = 1;
+    while (pile.length) {
+      const [i, j] = pile.pop()!, A = l[i], B = l[j], kx = Math.cos(A.lat * RAD) * R * RAD, ky = R * RAD, dx = (B.lon - A.lon) * kx, dy = (B.lat - A.lat) * ky, n = dx * dx + dy * dy;
+      let pire = 0, k = -1;
+      for (let m = i + 1; m < j; m++) { const x = (l[m].lon - A.lon) * kx, y = (l[m].lat - A.lat) * ky, t = n ? Math.max(0, Math.min(1, (x * dx + y * dy) / n)) : 0, d = Math.hypot(x - dx * t, y - dy * t); if (d > pire) { pire = d; k = m; } }
+      if (pire > tolerance) { garde[k] = 1; pile.push([i, k], [k, j]); }
+    }
+    const out = l.filter((_, i) => garde[i]); if (out.length <= max) return out;
+  }
+}

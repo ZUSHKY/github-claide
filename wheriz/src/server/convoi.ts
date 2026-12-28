@@ -1,10 +1,10 @@
 /** Un convoi : tout reste en mémoire, rien n'est écrit sur disque ni dans un journal. */
 import { COULEURS, MAX, OUBLI_MS, PHRASES, SIGNAL_MS, SIGNAUX, type C2S, type Endroit, type Fin, type Membre, type Phrase, type Pos, type S2C, type Signal, type TypeSignal } from '../shared/protocole.ts';
 
-const nombre = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
-const ouNul = (v: unknown, a: number, b: number) => (nombre(v, a, b) ? v : null);
+export const nombre = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
+export const ouNul = (v: unknown, a: number, b: number) => (nombre(v, a, b) ? v : null);
 // eslint-disable-next-line no-control-regex
-const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, max) : '');
+export const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, max) : '');
 function endroit(v: unknown): Endroit | null {
   const e = v as Endroit | null;
   if (!e || typeof e !== 'object' || !nombre(e.lat, -90, 90) || !nombre(e.lon, -180, 180)) return null;
@@ -17,7 +17,7 @@ function position(v: unknown): Pos | null {
 }
 /** Texte reçu → message, ou null s'il est illisible. */
 export function decode(brut: unknown): C2S | null {
-  if (typeof brut !== 'string' || brut.length > 4096) return null;
+  if (typeof brut !== 'string' || brut.length > 8192) return null;
   try { const m = JSON.parse(brut) as C2S; return m && typeof m === 'object' && typeof m.t === 'string' ? m : null; } catch { return null; }
 }
 /** Au plus 4 messages par seconde en moyenne, 20 d'affilée. */
@@ -102,7 +102,7 @@ export class Convoi {
 export class Diffuseur {
   private prevu: ReturnType<typeof setTimeout> | null = null;
   private dernier = 0;
-  constructor(private c: Convoi) {}
+  constructor(private c: { diffuser(): void }) {}
   demander(): void { this.prevu ??= setTimeout(() => { this.prevu = null; this.dernier = Date.now(); this.c.diffuser(); }, Math.max(0, this.dernier + 700 - Date.now())); }
   arreter(): void { if (this.prevu) clearTimeout(this.prevu); this.prevu = null; }
 }
@@ -110,4 +110,11 @@ export class Diffuseur {
 export function origineOk(origine: string | null | undefined, hote: string | null | undefined): boolean {
   if (!origine) return true;
   try { return new URL(origine).host === hote || new URL(origine).hostname === 'localhost'; } catch { return false; }
+}
+/** Ce qu'il faut à un hébergeur pour faire vivre un convoi ou un suivi. */
+export interface Salle { readonly vide: boolean; recevoir(cx: string, m: never): boolean | Promise<boolean>; couper(cx: string): boolean; menage(): boolean; diffuser(): void }
+/** Traite les messages d'une connexion un par un, dans l'ordre, même quand l'un d'eux demande une vérification. */
+export function enFile(): (f: () => void | Promise<void>) => void {
+  let file: Promise<void> = Promise.resolve();
+  return (f) => { file = file.then(f).catch((e: unknown) => console.error('Message refusé :', e instanceof Error ? e.message : 'erreur')); };
 }

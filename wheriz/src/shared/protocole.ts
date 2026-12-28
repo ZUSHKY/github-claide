@@ -23,3 +23,18 @@ export const nouveauCode = () => [...crypto.getRandomValues(new Uint8Array(8))].
 export const normaliser = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const estCode = (c: string) => new RegExp(`^[${ALPHABET}]{8}$`).test(c);
 export const joli = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
+
+// ─────────── « Suis-moi » : une personne roule, ses proches regardent ───────────
+export interface EtatSuivi { lat: number; lon: number; cap: number | null; ville: string; but: { lat: number; lon: number }; arrivee: number; reste: number; simule: boolean }
+export interface VueSuivi { nom: string; enLigne: boolean; vu: number; maintenant: number; etat: EtatSuivi | null; fini: 'arrive' | 'arrete' | null; /** Absent si le tracé n'a pas changé. */ trace?: string }
+export type SuiviC2S = { t: 'meneur'; jeton: string; nom: string } | { t: 'voir' } | { t: 'etat'; e: EtatSuivi } | { t: 'trace'; trace: string } | { t: 'fini'; arrive: boolean };
+export type SuiviS2C = { t: 'suivi'; v: VueSuivi } | { t: 'spectateurs'; n: number } | { t: 'fin' };
+export const estCodeSuivi = (c: string) => new RegExp(`^[${ALPHABET}]{12}$`).test(c);
+/**
+ * Le code du lien est l'empreinte du jeton secret de la personne qui roule. Connaître le lien permet donc de regarder,
+ * jamais de se faire passer pour elle, et le serveur n'a rien à retenir pour le vérifier.
+ */
+export async function codeSuivi(jeton: string): Promise<string> {
+  const o = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`wheriz-suivi:${jeton}`)));
+  return [...o.slice(0, 12)].map((x) => ALPHABET[x % 32]).join('');
+}

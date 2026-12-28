@@ -15,17 +15,19 @@ import { gainPlein, partFrais, peageJusqua, prevoirPlein, totalEconomies, totalF
 import { Journal, villeDe } from './journal.ts';
 import { Liaison } from './liaison.ts';
 import { memoire } from './memoire.ts';
+import { Meneur } from './meneur.ts';
 import { ecrireLien, lireTrajet, partager as partagerLien } from './partage.ts';
 import { Position } from './position.ts';
 import { dessiner as dessinerSouvenir, HAUTEUR, LARGEUR, lirePhoto, preparer, type Place, type Reglages, type Voyage } from './souvenir.ts';
+import { regarder } from './spectateur.ts';
 import { appliquer, surTheme, type Apparence } from './theme.ts';
 import { basculer, dire, estMuet, eveiller, taire } from './voix.ts';
-import { estCode, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type Phrase, type TypeSignal, type Vue } from '../shared/protocole.ts';
+import { estCode, estCodeSuivi, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type Phrase, type TypeSignal, type Vue } from '../shared/protocole.ts';
 import qrcode from 'qrcode-generator';
 
 // ─────────── État ───────────
 type Choix = 'rapide' | 'gratuit';
-let mode: 'accueil' | 'apercu' | 'guidage' | 'arrivee' = 'accueil';
+let mode: 'accueil' | 'apercu' | 'guidage' | 'arrivee' | 'spectateur' = 'accueil';
 let depart: Lieu | null = null;
 let dest: Lieu | null = null;
 let arrets: Lieu[] = [];
@@ -41,6 +43,9 @@ let voiture: Vehicule = memoire.voiture() ?? { carburant: 'gazole', conso: 6.5, 
 let voitureReglee = memoire.voiture() !== null;
 let prixLitreMoyen: number | null = null;
 let deplie = false;
+/** Choisi pour chaque trajet : sans lui, le partage des frais n'apparaît nulle part. */
+let enGroupe = false;
+let spectacle: { recentrer(): void } | null = null;
 
 const app = document.getElementById('app')!;
 const haut = h('div.haut'), panneau = h('div.panneau', { hidden: true }), feuille = h('section.feuille', { 'aria-label': 'Trajet' }), flottants = h('div.flottants');
@@ -53,6 +58,7 @@ const carte = new Vuecarte({
 });
 const position = new Position(surPosition, (refus) => { if (refus && (mode === 'accueil' || (mode === 'apercu' && !depart))) rendre(); });
 const liaison = new Liaison({ vue: surVue, phrase: surPhrase, fin: surFin, etat: () => { boutons(); rafraichirConvoi(); } }, () => dest && enEndroit(dest));
+const meneur = new Meneur(() => memoire.profil().nom, () => { if (mode === 'guidage' || mode === 'apercu') rendre(); });
 const enEndroit = (l: Lieu): Endroit => ({ nom: l.nom.slice(0, 80), lat: l.lat, lon: l.lon });
 const origine = (): Point | null => depart ?? position.dernier;
 const route = (): Route | null => routes[choix] ?? null;
@@ -85,7 +91,7 @@ function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void, maPosition?: 
 // ─────────── Itinéraire ───────────
 async function choisir(l: Lieu, o: { arrets?: Lieu[]; depart?: Lieu | null; choix?: Choix } = {}) {
   if (l.nom !== 'Point sur la carte') memoire.retenir(l);
-  dest = l; arrets = o.arrets ?? []; if (o.depart !== undefined) depart = o.depart; choix = o.choix ?? 'rapide'; mode = 'apercu'; quitterLibre();
+  dest = l; arrets = o.arrets ?? []; if (o.depart !== undefined) depart = o.depart; choix = o.choix ?? 'rapide'; mode = 'apercu'; enGroupe = false; quitterLibre();
   await tracer();
 }
 async function tracer() {
@@ -112,7 +118,7 @@ function marquer() { carte.but([...(dest ? [{ nom: dest.nom, p: dest, arret: fal
 const cadrer = () => { const r = route(); if (r) requestAnimationFrame(() => carte.cadrer(r.ligne, feuille.offsetHeight)); };
 function fermerApercu() {
   annule.abort(); annuleEssence.abort(); mode = 'accueil'; dest = null; depart = null; arrets = []; routes = {}; calcul = { etat: 'repos' }; essence = { etat: 'repos' }; deplie = false;
-  carte.tracer([]); marquer(); montrerStations(); rendre();
+  carte.tracer([]); marquer(); montrerStations(); meneur.finir(false); rendre();
 }
 /** Ce que coûte un trajet : péage estimé et, si la voiture est réglée, carburant au prix moyen du jour. */
 function couts(r: Route): { peage: number; carburant: number | null } {
@@ -124,6 +130,32 @@ async function partagerTrajet() {
   const c = r ? couts(r) : null;
   const t = a && mode === 'guidage' ? `Je vais à ${dest.nom} avec WHERIZ, arrivée vers ${heure(Date.now() + a.resteS * 1000)}.` : `${depart ? `${depart.nom} → ` : ''}${dest.nom} avec WHERIZ${r ? ` : ${duree(r.temps)}, ${km(r.longueur)}${c!.peage ? `, environ ${c!.peage} € de péage` : ', sans péage'}${c!.carburant ? ` et ${c!.carburant} € de carburant` : ''}` : ''}.`;
   if (await partagerLien('Mon trajet WHERIZ', t, url) === 'copie') bulle('Trajet copié. Colle-le dans un message.');
+}
+
+// ─────────── Suis-moi ───────────
+const lienSuivi = (code: string) => `${location.origin}/#s=${code}`;
+function ouvrirPartage() {
+  const f = fenetre('Partager', [h('ul.lieux', 
+    h('li', h('button', { type: 'button', id: 'suis-moi', onclick: () => { f.fermer(); suisMoi(); } }, ic('direct'), h('span', h('b', 'Suis-moi en direct'), h('small.long', 'Tes proches voient ta voiture avancer et ton heure d’arrivée, jusqu’à ton arrivée.')))),
+    h('li', h('button', { type: 'button', id: 'envoyer-trajet', onclick: () => { f.fermer(); void partagerTrajet(); } }, ic('partager'), h('span', h('b', 'Envoyer le trajet'), h('small.long', 'Pour faire la même route : durée, distance et prix.')))))]);
+}
+function suisMoi() {
+  if (meneur.actif) { gererSuivi(); return; }
+  if (!memoire.profil().nom) { demanderNom(suisMoi, 'Qui suit-on ?', 'Ton prénom s’affiche chez les proches qui ouvrent le lien.'); return; }
+  void meneur.ouvrir().then(() => { if (mode === 'guidage' && guide) commencerDirect(); gererSuivi(); });
+}
+function gererSuivi() {
+  if (!meneur.code) return;
+  const url = lienSuivi(meneur.code), ville = villeDe(dest), a = avancee;
+  const f = fenetre('Suis-moi en direct', [h('div.vide', mascotte('coucou', 110), h('h3', mode === 'guidage' ? 'Ton trajet est en direct' : 'Ton lien est prêt'), h('p.note', mode === 'guidage' ? 'Toute personne qui a le lien voit ta position. Le direct s’arrête à l’arrivée.' : 'Envoie-le maintenant : ta position ne partira que quand tu toucheras « Démarrer ».')),
+    bouton('principal', 'Envoyer le lien', async () => { if (await partagerLien('Suis-moi sur WHERIZ', `Suis mon trajet${ville ? ` vers ${ville}` : ''} en direct${a ? `, arrivée vers ${heure(Date.now() + a.resteS * 1000)}` : ''} :`, url) === 'copie') f.avis('Lien copié. Colle-le dans un message.'); }, { id: 'envoyer-suivi', icone: 'partager' }),
+    bouton('lien', 'Arrêter le direct', () => { meneur.finir(false); f.fermer(); bulle('Direct arrêté : ta position n’est plus visible.'); }, { id: 'arreter-suivi' })]);
+}
+/** Au départ du guidage, ou quand on active le direct en roulant : seul le chemin restant est montré. */
+function commencerDirect() { const r = resteRoute() ?? guide?.route; if (r) meneur.tracer(r.ligne); publierDirect(); }
+function publierDirect() {
+  const f = position.dernier, a = avancee; if (!meneur.actif || !f || !a || !dest) return;
+  meneur.publier({ lat: a.ecart < 40 ? a.lat : f.lat, lon: a.ecart < 40 ? a.lon : f.lon, cap: a.cap, ville: villeDe(dest), but: { lat: dest.lat, lon: dest.lon }, arrivee: Date.now() + a.resteS * 1000, reste: Math.max(0, a.reste), simule: !!position.simulation });
 }
 
 // ─────────── Plein intelligent ───────────
@@ -204,6 +236,7 @@ function demarrer(simule: boolean) {
   mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; journal = new Journal(); gainRoute = economieRoute();
   dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
   if (simule) position.simuler(r); else { position.demarrer(); if (position.dernier) surPosition(position.dernier); }
+  if (meneur.actif) commencerDirect();
   rendre();
 }
 function arreter() {
@@ -217,7 +250,7 @@ async function recalculer(msg = 'Nouvel itinéraire') {
     const g = guide, r = await calculer([f, ...arrets, dest], { sansPeage: choix === 'gratuit', cap: f.cap !== null && (f.vitesse ?? 0) > 3 ? f.cap : undefined });
     if (guide !== g) return;
     if (avancee) journal.peage += peageJusqua(g.route, avancee.s);
-    routes = { [choix]: r }; guide = new Guide(r); chargerLimites(r); arretsFaits = 0; dessiner(); marquer(); bulle(msg);
+    routes = { [choix]: r }; guide = new Guide(r); meneur.tracer(r.ligne); chargerLimites(r); arretsFaits = 0; dessiner(); marquer(); bulle(msg);
     if (position.simulation) position.simuler(r, position.simulation.facteur); else surPosition(position.dernier ?? f);
   } catch { bulle('Pas de réseau : je recalcule dès que possible.'); } finally { recalcule = false; }
 }
@@ -256,6 +289,7 @@ function conduireLibre(f: Fix) {
   surveillerLibre(f);
 }
 function surPosition(f: Fix) {
+  if (mode === 'spectateur') return;
   appliquer(f);
   if (mode === 'guidage' && guide) {
     const a = (avancee = guide.avancer(f));
@@ -266,6 +300,7 @@ function surPosition(f: Fix) {
     if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; const p = noterPlein(); bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`, p ? { action: { nom: 'J’ai fait le plein', faire: confirmerPlein }, ms: 60_000 } : {}); }
     // Une fois l'arrêt atteint, un recalcul ne doit pas y ramener.
     if (a.horsRoute && Date.now() - dernierRecalcul > 10_000 && !position.simulation) { if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; } void recalculer(); }
+    publierDirect();
     majGuidage(a); surveillerVitesse(f, a.ecart < 40 ? limiteA(limites, a.s) : 0, String(limites.findLastIndex((l) => l.s <= a.s)), !!a.dire);
     if (a.arrive) arriver();
   } else {
@@ -300,7 +335,7 @@ function noterPlein(): PleinPrevu | null {
   return prevu;
 }
 function arriver() {
-  voyage = figer(); noterPlein(); arreter(); mode = 'arrivee'; vibrer(40);
+  voyage = figer(); noterPlein(); meneur.finir(true); arreter(); mode = 'arrivee'; vibrer(40);
   // Le péage évité ne compte que si on est vraiment arrivé sans en prendre.
   gagne = gainRoute >= 1 && voyage.peage < 500 ? gainRoute : 0;
   if (gagne && !voyage.simule) memoire.ajouterEconomie({ t: Date.now(), type: 'peage', lieu: voyage.ville, euros: gagne });
@@ -310,7 +345,7 @@ function arriver() {
 /** On coupe souvent le guidage en cherchant une place, juste avant le but : c'est une arrivée aussi. */
 function quitterGuidage() {
   if (avancee && avancee.reste < 500 && journal.metres > 500) { arriver(); return; }
-  const v = figer(); noterPlein();
+  const v = figer(); noterPlein(); meneur.finir(false);
   arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer();
   if (v.metres > 2000) bulle(`${km(v.metres)} parcourus.`, { action: { nom: 'Carte souvenir', faire: () => { voyage = v; ouvrirSouvenir(); } } });
 }
@@ -363,11 +398,11 @@ function rejoindre(code: string, m: 'cree' | 'lien' | 'code') {
   const entrer = () => { liaison.rejoindre(code, m); position.demarrer(); boutons(); rafraichirConvoi(); if (!dialogueConvoi) ouvrirConvoi(); };
   if (memoire.profil().nom) entrer(); else demanderNom(entrer);
 }
-function demanderNom(ensuite: () => void) {
+function demanderNom(ensuite: () => void, titre = 'Ta voiture dans le convoi', note = 'Ta position ne sera visible que par les membres du convoi. Elle s’efface dès que tu le quittes.') {
   const p = { ...memoire.profil() };
   const valider = () => { p.nom = champ.value.trim(); if (!p.nom) { champ.focus(); return; } memoire.garderProfil(p); f.fermer(); rendre(); ensuite(); };
   const champ = h<'input'>('input#prenom', { type: 'text', maxlength: 16, value: p.nom, autocomplete: 'given-name', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom', onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') valider(); } });
-  const f = fenetre('Ta voiture dans le convoi', [h('label.champ', ic('profil'), champ), choixCouleur(p), h('p.note', 'Ta position ne sera visible que par les membres du convoi. Elle s’efface dès que tu le quittes.'), bouton('principal', 'Continuer', valider, { id: 'valider-nom' })]);
+  const f = fenetre(titre, [h('label.champ', ic('profil'), champ), choixCouleur(p), h('p.note', note), bouton('principal', 'Continuer', valider, { id: 'valider-nom' })]);
   champ.focus();
 }
 function choixCouleur(p: { couleur: number }, change?: () => void): HTMLElement {
@@ -481,6 +516,7 @@ function bienvenue() {
 
 // ─────────── Affichage ───────────
 function boutons() {
+  if (mode === 'spectateur') { flottants.replaceChildren(h('div.pile', rond('cible', 'Recadrer le trajet', () => spectacle?.recentrer()))); return; }
   const n = liaison.vue?.membres.filter((m) => m.enLigne).length ?? 0;
   const convoi = rond('convoi', 'Convoi', ouvrirConvoi, { classe: liaison.code ? '.actif' : '' }); if (n > 1) convoi.append(h('span.badge', String(n)));
   const recentrer = mode === 'guidage' || (mode === 'accueil' && enRoute) ? !carte.suivre : mode === 'accueil', conduite = mode === 'guidage' || (mode === 'accueil' && enRoute);
@@ -510,6 +546,7 @@ function comparaison(): HTMLElement | null {
 }
 let modeAffiche = '';
 function rendre() {
+  if (mode === 'spectateur') return;
   document.body.dataset.mode = mode;
   // Le panneau ne glisse qu'en changeant d'écran, pas à chaque mise à jour.
   const entre = modeAffiche !== mode; modeAffiche = mode;
@@ -541,24 +578,24 @@ function rendreApercu() {
     h('div.trajet',
       h('i.point'), h('button.etapes', { type: 'button', id: 'depart', onclick: () => ouvrirRecherche('Point de départ', (l) => { depart = l; void tracer(); }, () => { depart = null; void tracer(); }) }, h('span', depart ? depart.nom : o ? 'Ma position' : 'Choisir un départ')), rond('fermer', 'Annuler ce trajet', fermerApercu),
       ...arrets.flatMap((a, i) => [h('i.point.halte'), h('div.etapes.etape', h('span', a.nom), bouton('lien', 'Retirer', () => { arrets = arrets.filter((_, j) => j !== i); void tracer(); }))]),
-      h('i.point.fin'), h('h2.etapes', h('span', dest!.nom))),
+      h('i.point.fin'), h('h2.etapes', h('span', dest!.nom)),
+      rt && h('div.discrets', h('button.discret', { type: 'button', id: 'groupe', 'aria-pressed': String(enGroupe), onclick: () => { enGroupe = !enGroupe; vibrer(8); rendre(); } }, ic('groupe'), enGroupe ? 'En groupe' : 'Trajet en groupe'), enGroupe && h('button.discret.lie', { type: 'button', id: 'frais', onclick: () => ouvrirFrais(rt.longueur, rt.peage) }, ic('frais'), 'Partager les frais'))),
     !o && calcul.etat === 'repos' && (position.refusee ? h('p.note', 'Position bloquée : choisis un point de départ.') : attente('Recherche de ta position')),
     calcul.etat === 'cours' && attente('Calcul de l’itinéraire'),
     calcul.etat === 'erreur' && h('div.vide', mascotte('desole', 110), h('p.avis', { role: 'alert' }, calcul.msg!), bouton('secondaire', 'Réessayer', () => void tracer())),
     rt && h('div.choix-liste', (['rapide', 'gratuit'] as const).filter((c) => routes[c]).map((c) => carteChoix(c, routes[c]!))),
     rt && comparaison(),
-    rt && bouton('secondaire', 'Partager les frais', () => ouvrirFrais(rt.longueur, rt.peage), { id: 'frais', icone: 'frais' }),
     rt && !arrets.length && zoneEssence,
     rt && depart && h('p.note', 'Pour être guidé en vrai, pars de ta position.'),
-    rt && h('div.duo.partir', rond('partager', 'Partager ce trajet', () => void partagerTrajet(), { id: 'partager' }), bouton('secondaire', 'Simuler', () => demarrer(true), { id: 'simuler' }), !depart && bouton('principal', 'Démarrer', () => demarrer(false), { id: 'demarrer' })),
+    rt && h('div.duo.partir', rond(meneur.actif ? 'direct' : 'partager', 'Partager ce trajet', ouvrirPartage, { id: 'partager' }), bouton('secondaire', 'Simuler', () => demarrer(true), { id: 'simuler' }), !depart && bouton('principal', 'Démarrer', () => demarrer(false), { id: 'demarrer' })),
   ));
 }
 function rendreGuidage() {
   const sim = position.simulation;
   const plieur = rond('chevron', deplie ? 'Replier les options' : 'Plus d’options', () => plier(!deplie), { classe: '.plier', id: 'options' }); plieur.setAttribute('aria-expanded', String(deplie));
   feuille.replaceChildren(...garder(
-    h('div.bilan', rond('fermer', 'Arrêter le guidage', quitterGuidage, { classe: '.quitter', id: 'arreter' }), h('div', G.arrivee, G.reste), plieur),
-    deplie && h('div.tuiles', tuile('pompe', 'Plein', ouvrirPlein, { id: 'station' }), tuile('partager', 'Partager', () => void partagerTrajet()), tuile(estMuet() ? 'muet' : 'son', estMuet() ? 'Voix coupée' : 'Voix', () => { basculer(); rendre(); }, { id: 'voix' }),
+    h('div.bilan', rond('fermer', 'Arrêter le guidage', quitterGuidage, { classe: '.quitter', id: 'arreter' }), h('div', G.arrivee, G.reste, meneur.actif && h('p.direct', meneur.proches ? `En direct pour ${meneur.proches} proche${meneur.proches > 1 ? 's' : ''}` : 'Direct actif')), plieur),
+    deplie && h('div.tuiles', tuile('pompe', 'Plein', ouvrirPlein, { id: 'station' }), tuile('direct', 'Suis-moi', suisMoi, { id: 'direct', badge: meneur.proches ? String(meneur.proches) : undefined }), tuile(estMuet() ? 'muet' : 'son', estMuet() ? 'Voix coupée' : 'Voix', () => { basculer(); rendre(); }, { id: 'voix' }),
       sim && tuile('lecture', `Vitesse ×${sim.facteur}`, (e) => { const s = position.simulation; if (!s) return; s.facteur = s.facteur === 1 ? 5 : s.facteur === 5 ? 20 : s.facteur === 20 ? 60 : 1; (e.currentTarget as HTMLElement).lastElementChild!.textContent = `Vitesse ×${s.facteur}`; }, { id: 'vitesse-sim' })),
   ));
 }
@@ -566,7 +603,7 @@ function rendreArrivee() {
   const v = voyage!;
   feuille.replaceChildren(mascotte('bravo', 150), h('h2', 'Tu es arrivé !'), h('p', h('b', dest?.nom ?? ''), h('br'), `${km(v.metres)} en ${duree(v.ms / 1000)}`),
     ...garder(gagne > 0 && h('p.economie', v.simule ? `En vrai, tu aurais économisé ${gagne} € en évitant le péage.` : `Environ ${gagne} € économisés en évitant le péage !`), questionPlein(),
-      bouton('principal', 'On immortalise ?', ouvrirSouvenir, { id: 'souvenir', icone: 'photo' }), h('div.duo', bouton('secondaire', 'Frais', () => ouvrirFrais(v.metres, v.peage), { id: 'frais', icone: 'frais' }), bouton('secondaire', 'Terminer', fermerApercu, { id: 'fini' }))));
+      bouton('principal', 'On immortalise ?', ouvrirSouvenir, { id: 'souvenir', icone: 'photo' }), h('div.duo', enGroupe && bouton('secondaire', 'Frais', () => ouvrirFrais(v.metres, v.peage), { id: 'frais', icone: 'frais' }), bouton('secondaire', 'Terminer', fermerApercu, { id: 'fini' }))));
 }
 
 // ─────────── Partage des frais ───────────
@@ -675,6 +712,14 @@ function ouvrirSouvenir() {
 
 // ─────────── Démarrage ───────────
 function lireLien(): boolean {
+  const suivi = normaliser(location.hash.match(/^#s=([^&]+)/)?.[1] ?? '');
+  if (estCodeSuivi(suivi)) {
+    if (mode === 'guidage') { history.replaceState(null, '', location.pathname); bulle('Termine ton trajet avant d’en suivre un autre.'); return true; }
+    if (mode === 'spectateur' || document.body.dataset.mode && modeAffiche !== 'accueil') { location.reload(); return true; }
+    mode = 'spectateur'; document.body.dataset.mode = mode; haut.hidden = true; haut.replaceChildren();
+    spectacle = regarder(suivi, carte, feuille, () => { location.assign(location.pathname); }); boutons();
+    return true;
+  }
   const t = lireTrajet(location.hash);
   if (t) {
     history.replaceState(null, '', location.pathname); if (mode === 'guidage') { bulle(`On t’a envoyé un trajet vers ${t.dest.nom}.`, { action: { nom: 'Y aller', faire: () => { arreter(); void choisir(t.dest, { arrets: t.arrets, depart: t.depart, choix: t.sansPeage ? 'gratuit' : 'rapide' }); } } }); return true; }
@@ -689,10 +734,10 @@ function lireLien(): boolean {
 }
 rendre();
 const parLien = lireLien();
-if (!parLien || dest) { const s = memoire.seance(); if (s) liaison.rejoindre(s.code, 'retour', s.jeton); }
+if ((!parLien || dest) && !spectacle) { const s = memoire.seance(); if (s) liaison.rejoindre(s.code, 'retour', s.jeton); }
 window.addEventListener('hashchange', lireLien);
 // Si la position a déjà été autorisée, on la prend tout de suite ; sinon on attend que la personne en ait besoin.
-void navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted') position.demarrer(); }).catch(() => undefined);
+void navigator.permissions?.query({ name: 'geolocation' }).then((p) => { if (p.state === 'granted' && !spectacle) position.demarrer(); }).catch(() => undefined);
 // Les boutons flottants restent posés juste au-dessus de la feuille, quelle que soit sa hauteur.
 const mesurer = () => { app.style.setProperty('--bas', `${feuille.offsetHeight}px`); carte.gauche = feuille.offsetWidth < innerWidth * .8 ? feuille.offsetLeft + feuille.offsetWidth : 0; };
 new ResizeObserver(mesurer).observe(feuille); window.addEventListener('resize', mesurer); mesurer();

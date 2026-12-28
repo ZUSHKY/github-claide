@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auMetre, boites, decoder, distance, projeter, type Point } from '../../src/client/geo.ts';
+import { alleger, auMetre, boites, decoder, distance, encoder as encoder5, projeter, type Point } from '../../src/client/geo.ts';
 import { Guide, type Fix } from '../../src/client/guidage.ts';
 import { classer, espacer, lireStation, peageEstime, tronconner, type Vehicule } from '../../src/client/carburant.ts';
 import { limiteA, lireRoute, lireTroncon, type Route, type Troncon } from '../../src/client/itineraire.ts';
@@ -35,6 +35,13 @@ describe('géométrie', () => {
     const b = boites(route.ligne, route.cumul, 3000, 500);
     expect(b.length).toBeGreaterThan(4);
     for (const p of route.ligne) expect(b.some(([s, o, n, e]) => p.lat >= s && p.lat <= n && p.lon >= o && p.lon <= e)).toBe(true);
+  });
+});
+describe('tracé partagé', () => {
+  it('allège une longue route sans perdre sa forme', () => {
+    const l = Array.from({ length: 20_000 }, (_, i) => ({ lat: 45 + i * 0.0002, lon: 4 + Math.sin(i / 700) * 0.2 })), a = alleger(l), c = a.reduce<number[]>((t, p, i) => [...t, i ? t[i - 1] + distance(a[i - 1], p) : 0], []);
+    expect(a.length).toBeLessThanOrEqual(300); expect(a[0]).toBe(l[0]); expect(a.at(-1)).toBe(l.at(-1)); for (let i = 0; i < l.length; i += 997) expect(projeter(l[i], a, c).ecart).toBeLessThan(400);
+    expect(encoder5(a).length).toBeLessThan(6000); expect(decoder(encoder5(a), 5)[50].lat).toBeCloseTo(a[50].lat, 4);
   });
 });
 describe('itinéraire', () => {
