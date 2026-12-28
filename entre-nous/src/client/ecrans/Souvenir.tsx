@@ -4,6 +4,7 @@ import type { Vue } from '../../shared/protocol.ts';
 import { nVoix, pluriel } from '../../shared/texte.ts';
 import { imageMascotte } from '../art/Mascotte.tsx';
 import { imagePortrait } from '../art/Portrait.tsx';
+import logo from '../images/logo.webp';
 import { Bouton, Dialogue } from '../ui/commun.tsx';
 
 const L = 1080, H = 1920, CREME = '#FFF4E6', OR = '#FFD583', ROSE = '#F7A8BF';
@@ -20,7 +21,7 @@ const lueur = (g: CanvasRenderingContext2D, x: number, y: number, r: number, c: 
 export async function dessiner(cv: HTMLCanvasElement, v: Vue): Promise<void> {
   const moi = v.joueurs.find((j) => j.id === v.moi!.id)!, p = v.palmares!;
   await Promise.all(['800 100px Poppins', '700 40px Poppins', '700 40px "Nunito Variable"', '700 30px "Space Grotesk"'].map((f) => document.fonts.load(f, 'ÇAœ0'))).catch(() => {});
-  const [ip, im] = await Promise.all([image(imagePortrait(moi.avatar)), image(imageMascotte('marteau'))]);
+  const [ip, im, il] = await Promise.all([image(imagePortrait(moi.avatar)), image(imageMascotte('marteau')), image(logo)]);
   const g = cv.getContext('2d')!, place = p.classement.find((c) => c.ids.includes(moi.id)), titres = p.prix.filter((x) => x.ids.includes(moi.id)).map((x) => x.titre), couronnes = p.couronnes[moi.id] ?? 0;
   cv.width = L; cv.height = H;
   g.fillStyle = degrade(g, 0, H, '#4B1124', '#7a1d3b', '#4a1128', '#210C1C'); g.fillRect(0, 0, L, H);
@@ -28,8 +29,8 @@ export async function dessiner(cv: HTMLCanvasElement, v: Vue): Promise<void> {
   // Projecteur
   g.fillStyle = degrade(g, 0, 1000, 'rgba(255,190,190,.4)', 'rgba(255,140,160,0)'); g.beginPath(); g.moveTo(480, 0); g.lineTo(600, 0); g.lineTo(980, 1000); g.lineTo(100, 1000); g.fill();
   g.textAlign = 'center';
-  const logo = (t: string, y: number, c: string) => { const f = '800 $px Poppins, sans-serif'; g.fillStyle = '#6b2337'; ecrire(g, t, 0, y + 13, 150, 960, f); g.fillStyle = '#8E3B4D'; ecrire(g, t, 0, y + 8, 150, 960, f); g.fillStyle = c; ecrire(g, t, 0, y, 150, 960, f); };
-  g.save(); g.translate(L / 2, 0); g.rotate(-0.06); logo('ÇA RESTE', 220, '#FFF4DF'); logo('ENTRE NOUS', 370, '#FFD07C'); g.restore();
+  lueur(g, L / 2, 250, 420, 'rgba(255,60,130,.45)');
+  g.drawImage(il, L / 2 - 310, 26, 620, (620 * il.height) / il.width);
   // Carte
   g.save(); g.shadowColor = 'rgba(16,3,12,.6)'; g.shadowBlur = 60; g.shadowOffsetY = 24; g.fillStyle = degrade(g, 460, 1530, '#6a1a38', '#3f1026'); g.beginPath(); g.roundRect(100, 460, 880, 1090, 64); g.fill(); g.restore();
   g.strokeStyle = 'rgba(247,168,191,.5)'; g.lineWidth = 3; g.beginPath(); g.roundRect(100, 460, 880, 1090, 64); g.stroke();
