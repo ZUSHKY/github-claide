@@ -1,0 +1,25 @@
+/** Messages échangés entre les téléphones d'un convoi. */
+export interface Endroit { nom: string; lat: number; lon: number }
+export interface Pos { lat: number; lon: number; cap: number | null; vitesse: number | null; reste: number | null; arrivee: number | null }
+export const PHRASES = { pause: 'On fait une pause ?', essence: 'Je dois faire le plein', attends: 'Je vous attends', perdu: 'Je suis perdu, aidez-moi', ok: 'Ça marche !', arrive: 'Je suis arrivé' } as const;
+export type Phrase = keyof typeof PHRASES;
+export const SIGNAUX = { danger: 'Danger', bouchon: 'Bouchon', travaux: 'Travaux' } as const;
+export type TypeSignal = keyof typeof SIGNAUX;
+export interface Signal { id: number; k: TypeSignal; lat: number; lon: number; de: string; t: number }
+export interface Membre { id: string; nom: string; couleur: number; enLigne: boolean; vu: number; pos: Pos | null }
+export interface Vue { moi: string; maintenant: number; membres: Membre[]; destination: Endroit | null; arret: (Endroit & { de: string }) | null; signaux: Signal[] }
+/** `mode` : créer un convoi, y entrer par le lien, entrer avec un code tapé à la main (il doit exister), ou revenir après une coupure. */
+export type C2S =
+  | { t: 'salut'; jeton: string; nom: string; couleur: number; mode: 'cree' | 'lien' | 'code' | 'retour'; destination: Endroit | null }
+  | { t: 'pos'; pos: Pos | null } | { t: 'phrase'; k: Phrase } | { t: 'signal'; k: TypeSignal; lat: number; lon: number }
+  | { t: 'destination'; e: Endroit } | { t: 'arret'; e: Endroit | null } | { t: 'quitte' };
+export type Fin = 'introuvable' | 'complet' | 'ailleurs';
+export type S2C = { t: 'vue'; v: Vue } | { t: 'phrase'; de: string; k: Phrase } | { t: 'fin'; raison: Fin };
+
+export const MAX = 12, COULEURS = 8, SIGNAL_MS = 30 * 60_000, OUBLI_MS = 10 * 60_000;
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Huit signes tirés au sort : plus de mille milliards de codes, impossible à deviner. */
+export const nouveauCode = () => [...crypto.getRandomValues(new Uint8Array(8))].map((o) => ALPHABET[o % 32]).join('');
+export const normaliser = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const estCode = (c: string) => new RegExp(`^[${ALPHABET}]{8}$`).test(c);
+export const joli = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;

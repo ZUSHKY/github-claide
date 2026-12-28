@@ -1,0 +1,38 @@
+{
+  "name": "wheriz",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "WHERIZ — prototype web : navigation, plein intelligent et convoi.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "vite build && node scripts/build-server.mjs",
+    "build:client": "vite build",
+    "start": "node dist/server/node.js",
+    "cf:dev": "npm run build:client && wrangler dev --port 8787",
+    "deploy": "npm run build:client && wrangler deploy",
+    "deploy:inline": "npm run build:client && node scripts/deploy-inline.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "test:e2e": "npm run build && node tests/e2e/parcours.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource-variable/overpass": "^6.0.1",
+    "maplibre-gl": "^6.23.1",
+    "qrcode-generator": "^2.0.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

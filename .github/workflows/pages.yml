@@ -25,6 +25,8 @@ jobs:
       # Ce jeu est hébergé ailleurs, et ses questions ne doivent pas être lisibles ici.
       - name: Retirer « Ça reste entre nous » de la publication
         run: rm -rf entre-nous
+      - name: Retirer WHERIZ de la publication (il a besoin de son propre serveur)
+        run: rm -rf wheriz
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
