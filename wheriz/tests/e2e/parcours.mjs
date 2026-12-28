@@ -50,7 +50,7 @@ async function convoi() {
   await dormir(1500); await a.click('#simuler'); await a.waitForSelector('.panneau:not([hidden])'); await dormir(2500); await photo(a, '09-guidage');
   verifie((await a.evaluate(() => window.dits)).some((t) => t.includes('Conduisez vers le sud')), 'la voix donne le départ');
   const reste1 = await a.innerText('.bilan'); await a.click('#options'); await a.waitForSelector('#vitesse-sim'); await photo(a, '09b-options'); await a.click('#vitesse-sim'); verifie((await a.innerText('#vitesse-sim')).includes('×20'), 'la simulation accélère'); await dormir(9000);
-  await a.click('#options'); verifie(reste1 !== await a.innerText('.bilan'), 'le trajet avance'); verifie(await a.locator('.cartouche').count() > 0, 'les cartouches de route s’affichent'); await photo(a, '10-guidage-route'); verifie(/^\d+$/.test(await a.innerText('.limite')), 'la limitation de vitesse s’affiche'); verifie(!(await deborde(a)).length, `rien ne dépasse (${await deborde(a)})`);
+  await a.click('#options'); verifie(reste1 !== await a.innerText('.bilan'), 'le trajet avance'); verifie(await a.locator('.cartouche').count() > 0, 'les cartouches de route s’affichent'); await photo(a, '10-guidage-route'); verifie(!await a.evaluate(() => localStorage.getItem('wheriz:economies')), 'une simulation ne remplit pas la tirelire'); verifie(/^\d+$/.test(await a.innerText('.limite')), 'la limitation de vitesse s’affiche'); verifie(!(await deborde(a)).length, `rien ne dépasse (${await deborde(a)})`);
   await b.click('#simuler'); await b.waitForSelector('.panneau:not([hidden])');
   await a.click('.rond[aria-label=Signaler]'); await photo(a, '11-signaler'); await a.click('.signaler-grille button:has-text("Danger")'); await b.waitForSelector('.bulle:has-text("Danger signalé par Alex")'); verifie(await b.locator('.signal').count() === 1, 'le danger signalé arrive chez Samia'); await dormir(800); await photo(b, '12-guidage-nuit');
   verifie((await b.evaluate(() => window.dits)).some((t) => t.includes('Danger signalé')), 'et il est dit à voix haute');
@@ -99,6 +99,17 @@ async function sansDestination() {
   await dormir(1500); verifie(await l.locator('.limite:not([hidden])').count() === 1, 'à un feu rouge, le compteur reste');
   await vers(l, 'Lyon'); verifie(!await l.locator('.compteur').count(), 'choisir une destination rend la main à l’aperçu');
 }
+async function argent() {
+  const m = await telephone('Max', { viewport: { width: 320, height: 640 } }); await m.addInitScript(() => localStorage.setItem('wheriz:voiture', '{"carburant":"gazole","conso":6.5,"litres":40,"autonomie":null,"detourMax":20}'));
+  await m.goto(BASE); verifie(!await m.locator('#economies').count(), 'pas de compteur tant qu’il n’y a rien'); await m.click('#ou'); await m.fill('#recherche', 'Lyon'); await m.click('.fenetre .lieux button:has-text("Rhône")'); await m.waitForFunction(() => document.querySelectorAll('.choix').length === 2);
+  await m.click('#frais'); await m.waitForFunction(() => document.querySelector('#frais-carburant').value); await m.fill('#frais-peage', '41,30'); await m.fill('#frais-carburant', '58,70'); await m.fill('#frais-autres', '10'); await m.click('[aria-label="Une personne de plus"]'); await m.click('[aria-label="Une personne de plus"]');
+  verifie((await m.innerText('.part b')).replace(/\s/g, ' ') === '27,50 €', `110 € à 4 : 27,50 € chacun (${await m.innerText('.part b')})`); await m.click('.puces button:has-text("Aller-retour")'); verifie((await m.innerText('.part b')).startsWith('52,50'), 'aller-retour : le parking ne compte qu’une fois'); await dormir(300); await photo(m, '24-frais'); verifie(!(await deborde(m)).length, 'frais à 320 px : rien ne dépasse');
+  await m.evaluate(() => { navigator.share = async (x) => { window.partage = x; }; }); await m.click('#envoyer-frais'); const t = await m.evaluate(() => window.partage.text); verifie(/Trajet vers Lyon, aller-retour/.test(t) && /52,50.€ chacun à 4/.test(t), `message : ${t}`); await m.click('.fenetre header button');
+  await m.click('#trouver-plein'); await m.waitForSelector('.stations .top button:not([disabled])', { timeout: 20000 }); await m.click('.stations .top button'); await m.waitForSelector('.etape'); await m.waitForFunction(() => document.querySelectorAll('.choix').length === 2); const arret = compteur.demandes.filter((d) => d.locations.length === 3 && d.costing_options.auto.use_tolls === 0).at(-1).locations[1]; await m.click('.choix >> nth=1');
+  await m.click('#demarrer'); await m.waitForSelector('.panneau:not([hidden])'); await dormir(600); await m.context().setGeolocation({ latitude: arret.lat, longitude: arret.lon, accuracy: 8 }); await m.click('.bulle button:has-text("fait le plein")'); await m.fill('#litres', '30'); await photo(m, '25-plein'); const plein = await m.innerText('.part b'); await m.click('#ajouter-economie'); await m.waitForSelector('.bulle:has-text("tirelire")'); verifie(Number(plein.replace(',', '.').replace(/[^\d.]/g, '')) > 1, `plein confirmé : ${plein}`);
+  await m.context().setGeolocation({ latitude: 45.764, longitude: 4.8357, accuracy: 8 }); await m.waitForSelector('#fini'); verifie(/en évitant le péage/.test(await m.innerText('.feuille')), 'péage évité annoncé à l’arrivée'); await dormir(500); await photo(m, '26-arrivee-economies'); verifie(!(await deborde(m)).length, 'arrivée à 320 px : rien ne dépasse');
+  await m.click('#fini'); await m.waitForSelector('#economies'); await dormir(500); await photo(m, '27-accueil-economies'); verifie(!(await deborde(m)).length, 'accueil avec compteur : rien ne dépasse'); await m.click('#economies'); verifie(await m.locator('.fenetre .membres li').count() === 2, 'deux économies dans la tirelire'); await dormir(400); await photo(m, '28-economies'); await m.click('[aria-label="Retirer cette économie"] >> nth=0'); verifie(await m.locator('.fenetre .membres li').count() === 1, 'une économie se retire');
+}
 async function sansPosition() {
   // Sans GPS, faux code, grand écran
   const d = await telephone('Dom', { permissions: [], geolocation: undefined, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false }); await d.goto(BASE);
@@ -106,8 +117,8 @@ async function sansPosition() {
   await d.click('#ou'); await d.fill('#recherche', 'Lyon'); await d.click('.fenetre .lieux button:has-text("Rhône")'); await d.click('#depart'); await d.fill('#recherche', 'Melun'); await d.click('.fenetre .lieux button:has-text("Melun")'); await d.waitForSelector('.choix'); verifie(!await d.locator('#demarrer').count(), 'sans GPS : trajet préparé et simulable'); await dormir(1200); await photo(d, '17-ordinateur');
 }
 try {
-  // Les cinq parcours sont indépendants : ils se jouent en même temps.
-  await Promise.all([convoi(), seul(), sansGps(), sansDestination(), sansPosition()]);
+  // Les six parcours sont indépendants : ils se jouent en même temps.
+  await Promise.all([convoi(), seul(), sansGps(), sansDestination(), argent(), sansPosition()]);
   verifie(!erreurs.length, `aucune erreur dans les pages ${erreurs.join(' | ')}`);
   console.log(`\n${ok} vérifications réussies.`);
 } catch (e) { console.error(e.message, erreurs); for (const [i, x] of nav.contexts().entries()) await x.pages()[0]?.screenshot({ path: `${CAP}/echec-${i}.png` }).catch(() => 0); process.exitCode = 1; } finally { await nav.close(); srv?.kill(); }

@@ -5,6 +5,7 @@ import { classer, espacer, lireStation, peageEstime, tronconner, type Vehicule }
 import { limiteA, lireRoute, lireTroncon, type Route, type Troncon } from '../../src/client/itineraire.ts';
 import { lireLieu, ranger } from '../../src/client/lieux.ts';
 import { ecrireLien, lireTrajet } from '../../src/client/partage.ts';
+import { gainPlein, partFrais, peageJusqua, prevoirPlein, totalEconomies, totalFrais, type Frais } from '../../src/client/frais.ts';
 import { LimiteLibre } from '../../src/client/limite-libre.ts';
 import { cadrerTrace, Journal, kilometres, villeDe } from '../../src/client/journal.ts';
 import { duree, km, kmDits } from '../../src/client/format.ts';
@@ -130,4 +131,20 @@ describe('limitation sans destination', () => {
     const t = lireTroncon({ edges: [{ speed_limit: 70, length: 0.138, source_percent_along: 0.005, target_percent_along: 0.13 }], matched_points: [{ type: 'matched', edge_index: 0, distance_along_edge: 0.130678 }] })!;
     expect(t.kmh).toBe(70); expect(t.reste).toBeCloseTo(960, -1); expect(lireTroncon({ edges: [], matched_points: [{ type: 'unmatched' }] })).toBeNull(); expect(lireTroncon({ edges: [{ length: 0.1 }], matched_points: [{ type: 'matched', edge_index: 0, distance_along_edge: 1 }] })!.kmh).toBe(0);
   });
+});
+describe('frais et économies', () => {
+  const f = (x: Partial<Frais>): Frais => ({ peage: 43, carburant: 59, autres: 0, personnes: 4, retour: false, ...x });
+  it('partage sans jamais dépasser le coût réel', () => {
+    expect(totalFrais(f({}))).toBe(102); expect(partFrais(f({}))).toBe(25.5); expect(partFrais(f({ personnes: 3, peage: 10, carburant: 0 }))).toBe(3.33);
+    expect(totalFrais(f({ retour: true, autres: 12.4 }))).toBe(216.4); expect(partFrais(f({ peage: 0.1, carburant: 0.2, personnes: 1 }))).toBe(0.3);
+    for (let n = 1; n < 10; n++) expect(partFrais(f({ personnes: n })) * n).toBeLessThanOrEqual(102.0001);
+  });
+  it('compte les kilomètres à péage déjà faits', () => { expect(peageJusqua(route, 0)).toBe(0); expect(peageJusqua(route, 4000)).toBeCloseTo(4000, 0); expect(peageJusqua(route, 14_000)).toBeCloseTo(10_000, 0); });
+  const st = (prix: number, cout: number, autoroute = false) => ({ ville: 'Beaune', prix, cout, autoroute }) as never as Parameters<typeof prevoirPlein>[0];
+  const r = (moyenne: number, autoroute: number | null) => ({ stations: [], moyenne, autoroute, nombre: 9 });
+  it('compare à l’autoroute, sinon à la moyenne, détour déduit', () => {
+    const a = prevoirPlein(st(1.6, 64.5), r(1.7, 1.9), V, 0)!; expect(a.quoi).toBe('autoroute'); expect(gainPlein(a)).toBeCloseTo(11.5, 2); expect(gainPlein(a, 20)).toBeCloseTo(5.5, 2);
+    expect(prevoirPlein(st(1.6, 64), r(1.7, null), V, 0)!.quoi).toBe('moyenne'); expect(prevoirPlein(st(1.9, 76, true), r(1.7, 1.9), V, 0)).toBeNull(); expect(prevoirPlein(st(1.7, 68), r(1.7, null), V, 0)).toBeNull();
+  });
+  it('additionne par année', () => { const l = [{ t: Date.parse('2026-03-01'), type: 'plein' as const, lieu: '', euros: 8.6 }, { t: Date.parse('2025-03-01'), type: 'peage' as const, lieu: '', euros: 40 }, { t: Date.parse('2026-05-01'), type: 'plein' as const, lieu: '', euros: 0.1 }]; expect(totalEconomies(l, 2026)).toBe(8.7); expect(totalEconomies(l)).toBe(48.7); });
 });

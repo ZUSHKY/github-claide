@@ -105,4 +105,5 @@ export function prixMoyen(c: Carburant): Promise<number | null> {
  * calée sur quatre trajets publiés pour 2026 (Paris–Lyon, Paris–Marseille, Paris–Bordeaux, Lyon–Marseille : de 0,100 à 0,110 € par km).
  */
 export const EURO_KM = 0.104;
-export const peageEstime = (r: Route) => (r.peage > 500 ? Math.max(1, Math.round((r.peage / 1000) * EURO_KM)) : 0);
+export const peageEuros = (metres: number) => (metres > 500 ? Math.max(1, Math.round((metres / 1000) * EURO_KM)) : 0);
+export const peageEstime = (r: Route) => peageEuros(r.peage);

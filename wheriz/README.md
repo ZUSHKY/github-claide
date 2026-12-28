@@ -8,6 +8,8 @@ En ligne : https://wheriz.zushky.workers.dev
 ## Ce qu'il fait
 - **Itinéraire** : recherche d'adresses et de lieux, raccourcis Maison et Travail, le plus rapide ou le moins cher, arrêt en route.
 - **Coût du trajet** : péage estimé (moyenne au kilomètre calée sur les tarifs publiés en 2026, à 7 % près sur les grands axes) et carburant au prix moyen du jour.
+- **Partage des frais** : péage, carburant et parking divisés entre les personnes à bord, conducteur compris, avec un message prêt à envoyer.
+- **Compteur d'économies** : pleins confirmés et péages évités, comptés seulement après un vrai trajet, gardés sur le téléphone (`frais.ts`).
 - **Partage d'un trajet** : tout tient dans le lien, rien n'est enregistré. Le lien ne contient jamais la position de départ, sauf si elle a été choisie à la main.
 - **Guidage** : voies à suivre, limitation de vitesse et alerte (quand OpenStreetMap les connaît), voix, recalcul, écran gardé allumé.
 - **Conduite sans destination** : vitesse, limitation et alerte sur l'accueil dès qu'on roule ; la carte suit et l'écran reste allumé.

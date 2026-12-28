@@ -6,6 +6,7 @@ import type { Route } from './itineraire.ts';
 export class Journal {
   readonly trace: Point[] = [];
   metres = 0;
+  /** Mètres à péage des routes remplacées en chemin par un recalcul. */ peage = 0;
   private suivi: { route: Route; s: number } | null = null;
   constructor(readonly depuis = Date.now()) {}
   private ajouter(p: Point, seuil = 0) {
