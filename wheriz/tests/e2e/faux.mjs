@@ -14,13 +14,14 @@ function leg(a, b, sansPeage) {
     [30, 18, 'Prenez la bretelle à droite vers A 6 : Lyon.', sansPeage ? ['N 7'] : ['A 6', 'E 15'], { sign: { exit_number_elements: [{ text: '12' }], exit_toward_elements: [{ text: 'Lyon' }, { text: 'Évry' }] } }], [380, 21, 'Prenez la sortie à gauche.', ['N 7']], [N, 4, 'Vous êtes arrivé à destination.', []]];
   return { pts, total, s: total / v * 3600, shape: encoder(pts), maneuvers: M.map(([i, type, instruction, street_names, x], k) => { const l = ((M[k + 1]?.[0] ?? N) - i) / N * total; return { type, instruction, street_names, begin_shape_index: i, length: l, time: l / v * 3600, toll: !sansPeage && i === 30, verbal_transition_alert_instruction: instruction, verbal_pre_transition_instruction: instruction, ...x }; }) };
 }
-export const compteur = { routes: 0, limites: 0, demandes: [] };
+export const compteur = { routes: 0, limites: 0, ici: 0, demandes: [] };
 export async function brancher(ctx, o = {}) {
   await ctx.route(/^https:\/\//, async (r) => {
     const u = new URL(r.request().url()), json = (x, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(x) });
     if (u.host === 'tiles.openfreemap.org') return u.pathname === '/planet' ? json({ tilejson: '3.0.0', tiles: ['https://tiles.openfreemap.org/x/{z}/{x}/{y}.pbf'], maxzoom: 14 }) : r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: '' });
     if (u.host === 'valhalla1.openstreetmap.de') {
       if (o.panneRoute?.()) return json({ error: 'non' }, 503);
+      if (u.pathname === '/trace_attributes' && JSON.parse(r.request().postData()).shape) { compteur.ici++; return json({ edges: [{ speed_limit: 30, length: 0.1, source_percent_along: 0, target_percent_along: 0.1 }], matched_points: [{ type: 'matched', edge_index: 0, distance_along_edge: 0.1 }] }); }
       if (u.pathname === '/trace_attributes') { compteur.limites++; return json({ edges: [{ speed_limit: 50, begin_shape_index: 0 }, { speed_limit: 80, begin_shape_index: 14 }, { begin_shape_index: 25 }, { speed_limit: 90, begin_shape_index: 30 }] }); }
       const d = JSON.parse(u.searchParams.get('json')); 
       if (u.pathname === '/sources_to_targets' && d.sources.length * d.targets.length > 100) return json({ error: 'trop' }, 400);

@@ -72,7 +72,7 @@ export class Vuecarte {
     if (!this.suivre) return;
     const v = f.vitesse ?? 0;
     const zoom = v > 28 ? 14.2 : v > 18 ? 15 : v > 10 ? 15.8 : 16.6;
-    this.m.easeTo({ center: [f.lon, f.lat], zoom: o.guidage ? zoom : Math.max(this.m.getZoom(), 14), bearing: o.guidage ? o.cap ?? this.m.getBearing() : 0, pitch: o.guidage ? 50 : 0, padding: { top: this.gauche ? this.m.getContainer().clientHeight * .35 : o.guidage ? 260 : 60, bottom: this.gauche ? 0 : o.bas, left: this.gauche, right: 0 }, duration: o.duree, easing: (t) => t });
+    this.m.easeTo({ center: [f.lon, f.lat], zoom: o.guidage ? zoom : Math.max(this.m.getZoom(), 14), bearing: o.guidage ? o.cap ?? this.m.getBearing() : 0, pitch: o.guidage ? 50 : 0, padding: { top: this.gauche ? this.m.getContainer().clientHeight * .35 : o.guidage ? 260 : 130, bottom: this.gauche ? 0 : o.bas, left: this.gauche, right: 0 }, duration: o.duree, easing: (t) => t });
   }
   private reperes(prefixe: string, l: { id: string; p: Point; cree: () => HTMLElement; ancre?: 'bottom' | 'center'; maj?: (el: HTMLElement) => void }[]) {
     const voulus = new Set(l.map((x) => prefixe + x.id));

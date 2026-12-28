@@ -8,7 +8,8 @@ import { duree, euros, heure, ilYA, km, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
 import { Guide, estArrivee, type Avancee, type Fix } from './guidage.ts';
 import { fleche, flecheVoie, ic, picto, type Icone } from './icones.ts';
-import { calculer, ErreurRoute, limitations, limiteA, type Lieu, type Limite, type Manoeuvre, type Route } from './itineraire.ts';
+import { calculer, ErreurRoute, limitations, limiteA, tronconIci, type Lieu, type Limite, type Manoeuvre, type Route } from './itineraire.ts';
+import { LimiteLibre } from './limite-libre.ts';
 import { chercher } from './lieux.ts';
 import { Journal, villeDe } from './journal.ts';
 import { Liaison } from './liaison.ts';
@@ -83,7 +84,7 @@ function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void, maPosition?: 
 // ─────────── Itinéraire ───────────
 async function choisir(l: Lieu, o: { arrets?: Lieu[]; depart?: Lieu | null; choix?: Choix } = {}) {
   if (l.nom !== 'Point sur la carte') memoire.retenir(l);
-  dest = l; arrets = o.arrets ?? []; if (o.depart !== undefined) depart = o.depart; choix = o.choix ?? 'rapide'; mode = 'apercu';
+  dest = l; arrets = o.arrets ?? []; if (o.depart !== undefined) depart = o.depart; choix = o.choix ?? 'rapide'; mode = 'apercu'; quitterLibre();
   await tracer();
 }
 async function tracer() {
@@ -199,7 +200,7 @@ function resteRoute(): Route | null {
 let arretsFaits = 0, dernierRecalcul = 0, recalcule = false, dernierEnvoi = 0;
 function demarrer(simule: boolean) {
   const r = route(); if (!r) return;
-  annule.abort(); annuleEssence.abort(); essence = { etat: 'repos' };
+  annule.abort(); annuleEssence.abort(); essence = { etat: 'repos' }; quitterLibre();
   mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; journal = new Journal();
   dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
   if (simule) position.simuler(r); else { position.demarrer(); if (position.dernier) surPosition(position.dernier); }
@@ -225,15 +226,33 @@ function chargerLimites(r: Route) {
   limitations(r).then((l) => { if (guide?.route === r) limites = l; }).catch(() => undefined);
 }
 let excesDepuis = 0, limiteDite = '';
-function surveillerVitesse(a: Avancee, f: Fix) {
-  const max = a.ecart < 40 ? limiteA(limites, a.s) : 0, v = Math.round((f.vitesse ?? 0) * 3.6), trop = max > 0 && v > max + 4;
+/** `zone` identifie la portion de route : un excès n'y est annoncé qu'une fois. */
+function surveillerVitesse(f: Fix, max: number, zone: string, occupe = false) {
+  const v = Math.round((f.vitesse ?? 0) * 3.6), trop = max > 0 && v > max + 4;
   G.vitesse.textContent = String(v); G.limite.hidden = !max; G.limite.textContent = String(max); G.limite.setAttribute('aria-label', `Limitation : ${max} km/h`);
   G.compteur.classList.toggle('trop', trop); G.unite.textContent = trop ? 'trop vite' : 'km/h';
   if (!trop) { excesDepuis = 0; return; }
   excesDepuis ||= Date.now();
-  // Une seule annonce par zone, après quatre secondes de dépassement, pour ne pas devenir pénible.
-  const cle = `${max}@${limites.findLastIndex((l) => l.s <= a.s)}`;
-  if (Date.now() - excesDepuis > 4000 && limiteDite !== cle && !a.dire && !position.simulation) { limiteDite = cle; dire(`Attention, limite à ${max}.`); }
+  // Quatre secondes de dépassement avant de parler, pour ne pas devenir pénible.
+  const cle = `${max}@${zone}`;
+  if (Date.now() - excesDepuis > 4000 && limiteDite !== cle && !occupe && !position.simulation) { limiteDite = cle; dire(`Attention, limite à ${max}.`); }
+}
+/** Conduite sans destination : vitesse, limitation, carte qui suit et écran allumé. */
+const libre = new LimiteLibre(tronconIci, () => { if (mode === 'accueil' && position.dernier) surveillerLibre(position.dernier); });
+const surveillerLibre = (f: Fix) => surveillerVitesse(f, libre.kmh, `libre${libre.zone}`);
+let enRoute = false, dernierRoulage = 0;
+function quitterLibre() { enRoute = false; libre.oublier(); excesDepuis = 0; limiteDite = ''; carte.suivre = false; void eveiller(false); }
+function conduireLibre(f: Fix) {
+  if ((f.vitesse ?? 0) > 2) dernierRoulage = f.t;
+  // Un feu rouge ou un bouchon n'arrête pas la conduite : il faut trois minutes sans bouger.
+  const roule = f.t - dernierRoulage < 180_000;
+  if (roule !== enRoute) {
+    enRoute = roule; void eveiller(roule); carte.suivre = roule;
+    if (!roule) libre.oublier();
+    boutons();
+  }
+  if (roule) libre.noter(f);
+  surveillerLibre(f);
 }
 function surPosition(f: Fix) {
   appliquer(f);
@@ -246,20 +265,19 @@ function surPosition(f: Fix) {
     if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`); }
     // Une fois l'arrêt atteint, un recalcul ne doit pas y ramener.
     if (a.horsRoute && Date.now() - dernierRecalcul > 10_000 && !position.simulation) { if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; } void recalculer(); }
-    majGuidage(a); surveillerVitesse(a, f);
+    majGuidage(a); surveillerVitesse(f, a.ecart < 40 ? limiteA(limites, a.s) : 0, String(limites.findLastIndex((l) => l.s <= a.s)), !!a.dire);
     if (a.arrive) arriver();
   } else {
     const premiere = mode === 'accueil' && !dejaCentre;
     if (premiere) { dejaCentre = true; carte.aller(f, 14); }
     carte.placer(f, { guidage: false, cap: f.cap, bas: feuille.offsetHeight, duree: 800 });
     if (mode === 'apercu' && !depart && !route() && calcul.etat === 'repos') void tracer();
-    const roule = (f.vitesse ?? 0) > 2;
-    G.vitesse.textContent = String(Math.round((f.vitesse ?? 0) * 3.6)); G.limite.hidden = true; G.unite.textContent = 'km/h'; G.compteur.classList.remove('trop');
-    if (premiere || roule !== enRoute) { enRoute = roule; boutons(); }
+    if (mode === 'accueil') conduireLibre(f);
+    if (premiere) boutons();
   }
   partager();
 }
-let journal = new Journal(), voyage: Voyage | null = null, enRoute = false;
+let journal = new Journal(), voyage: Voyage | null = null;
 /** Fige le trajet qui se termine, pour l'écran d'arrivée et la carte souvenir. */
 function figer(): Voyage {
   const simule = !!position.simulation;
@@ -445,14 +463,14 @@ function bienvenue() {
 function boutons() {
   const n = liaison.vue?.membres.filter((m) => m.enLigne).length ?? 0;
   const convoi = rond('convoi', 'Convoi', ouvrirConvoi, { classe: liaison.code ? '.actif' : '' }); if (n > 1) convoi.append(h('span.badge', String(n)));
-  const recentrer = mode === 'guidage' ? !carte.suivre : mode === 'accueil', conduite = mode === 'guidage' || (mode === 'accueil' && enRoute);
+  const recentrer = mode === 'guidage' || (mode === 'accueil' && enRoute) ? !carte.suivre : mode === 'accueil', conduite = mode === 'guidage' || (mode === 'accueil' && enRoute);
   flottants.replaceChildren(...garder(
     conduite && G.compteur,
     h('div.pile',
       recentrer && rond('cible', 'Recentrer sur ma position', () => {
         if (!position.dernier) { position.demarrer(); if (position.refusee) bulle('La position est bloquée. Sur iPhone : Réglages, Confidentialité, Service de localisation, Safari.', { mascotte: 'desole' }); return; }
-        if (mode === 'guidage') { carte.suivre = true; boutons(); surPosition(position.dernier); } else carte.aller(position.dernier);
-      }, { classe: mode === 'guidage' ? '.recentrer' : '' }),
+        if (mode === 'guidage' || enRoute) { carte.suivre = true; boutons(); surPosition(position.dernier); } else carte.aller(position.dernier);
+      }, { classe: conduite ? '.recentrer' : '' }),
       mode !== 'accueil' && mode !== 'arrivee' && convoi,
       (mode === 'accueil' || mode === 'guidage') && rond('alerte', 'Signaler', signaler, { classe: '.signaler' })),
   ));

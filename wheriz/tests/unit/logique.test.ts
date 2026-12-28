@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { auMetre, boites, decoder, distance, projeter, type Point } from '../../src/client/geo.ts';
 import { Guide, type Fix } from '../../src/client/guidage.ts';
 import { classer, espacer, lireStation, peageEstime, tronconner, type Vehicule } from '../../src/client/carburant.ts';
-import { limiteA, lireRoute, type Route } from '../../src/client/itineraire.ts';
+import { limiteA, lireRoute, lireTroncon, type Route, type Troncon } from '../../src/client/itineraire.ts';
 import { lireLieu, ranger } from '../../src/client/lieux.ts';
 import { ecrireLien, lireTrajet } from '../../src/client/partage.ts';
+import { LimiteLibre } from '../../src/client/limite-libre.ts';
 import { cadrerTrace, Journal, kilometres, villeDe } from '../../src/client/journal.ts';
 import { duree, km, kmDits } from '../../src/client/format.ts';
 
@@ -110,5 +111,23 @@ describe('carte souvenir', () => {
   it('n’affiche jamais une adresse', () => {
     expect(villeDe({ nom: '12 Rue de Lyon', detail: '75012 Paris' })).toBe('Paris'); expect(villeDe({ nom: 'Gare', detail: 'Station de métro, 75012 Paris' })).toBe('Paris'); expect(villeDe({ nom: 'Lyon', detail: '69001, Rhône, Auvergne-Rhône-Alpes' })).toBe('Lyon');
     expect(villeDe({ nom: 'Point sur la carte', detail: '48.1, 2.3' })).toBe(''); expect(villeDe({ nom: '3 rue sans ville' })).toBe(''); expect(kilometres(462_300)).toBe('462'); expect(kilometres(4230)).toBe('4,2');
+  });
+});
+describe('limitation sans destination', () => {
+  const attendre = () => new Promise((r) => setTimeout(r, 0));
+  async function rouler(l: Fix[], rep: (n: number) => Troncon | null | Error) {
+    let n = 0; const vues: number[] = [], x = new LimiteLibre(async () => { const r = rep(n++); if (r instanceof Error) throw r; return r; }, () => undefined);
+    for (const f of l) { x.noter(f); await attendre(); vues.push(x.kmh); }
+    return { x, n: () => n, vues };
+  }
+  const droit = (n: number, pas = 25) => Array.from({ length: n }, (_, i) => ({ ...fix(100 + i * pas, i * 1000), cap: 0 }));
+  it('n’interroge qu’en changeant de tronçon', async () => { const r = await rouler(droit(60), () => ({ kmh: 90, reste: 2000 })); expect(r.n()).toBe(1); expect(r.x.kmh).toBe(90); });
+  it('suit les changements, sans dépasser une demande toutes les cinq secondes', async () => { const r = await rouler(droit(60), (n) => ({ kmh: n % 2 ? 80 : 50, reste: 30 })); expect(r.n()).toBeGreaterThan(5); expect(r.n()).toBeLessThanOrEqual(12); expect(new Set(r.vues)).toContain(80); });
+  it('redemande après un virage', async () => { const l = droit(10), v = Array.from({ length: 10 }, (_, i) => ({ ...l[9], lon: l[9].lon + (i + 1) * 0.0003, cap: 90, t: (10 + i) * 1000 })); expect((await rouler([...l, ...v], () => ({ kmh: 50, reste: 5000 }))).n()).toBe(2); });
+  it('n’affiche rien plutôt qu’une valeur périmée', async () => { const r = await rouler(droit(30), (n) => (n ? new Error('réseau') : { kmh: 50, reste: 40 })); expect(r.vues.at(-1)).toBe(0); expect(r.n()).toBeLessThanOrEqual(3); });
+  it('ne demande rien à l’arrêt', async () => { expect((await rouler(Array.from({ length: 40 }, (_, i) => fix(500, i * 1000)), () => ({ kmh: 50, reste: 9 }))).n()).toBe(0); });
+  it('lit la vraie forme des réponses', () => {
+    const t = lireTroncon({ edges: [{ speed_limit: 70, length: 0.138, source_percent_along: 0.005, target_percent_along: 0.13 }], matched_points: [{ type: 'matched', edge_index: 0, distance_along_edge: 0.130678 }] })!;
+    expect(t.kmh).toBe(70); expect(t.reste).toBeCloseTo(960, -1); expect(lireTroncon({ edges: [], matched_points: [{ type: 'unmatched' }] })).toBeNull(); expect(lireTroncon({ edges: [{ length: 0.1 }], matched_points: [{ type: 'matched', edge_index: 0, distance_along_edge: 1 }] })!.kmh).toBe(0);
   });
 });

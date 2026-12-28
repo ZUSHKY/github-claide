@@ -10,6 +10,7 @@ En ligne : https://wheriz.zushky.workers.dev
 - **Coût du trajet** : péage estimé (moyenne au kilomètre calée sur les tarifs publiés en 2026, à 7 % près sur les grands axes) et carburant au prix moyen du jour.
 - **Partage d'un trajet** : tout tient dans le lien, rien n'est enregistré. Le lien ne contient jamais la position de départ, sauf si elle a été choisie à la main.
 - **Guidage** : voies à suivre, limitation de vitesse et alerte (quand OpenStreetMap les connaît), voix, recalcul, écran gardé allumé.
+- **Conduite sans destination** : vitesse, limitation et alerte sur l'accueil dès qu'on roule ; la carte suit et l'écran reste allumé.
 - **Plein intelligent** : prix officiels sur la route ou autour de soi, vrai détour calculé, coût du plein détour compris, limite d'autonomie.
 - **Convoi** (12 voitures au plus) : lien, QR code ou code, positions en direct, qui est devant, pause commune, messages en un geste, six signalements.
 - **Carte souvenir** : à l'arrivée, une image 9:16 à partager avec une photo, le tracé vraiment parcouru et les kilomètres. Tout est fabriqué sur le téléphone ; seule la ville apparaît, jamais l'adresse. Cadre officiel : `public/marque/souvenir.webp`.
@@ -29,7 +30,7 @@ Logo, mascotte et icône officiels : `public/marque` et `public/icone-*.png`.
 
 ## Vie privée
 Les positions du convoi restent en mémoire, jamais sur disque ni dans un journal. Quitter le convoi efface la sienne tout de suite ; une voiture hors ligne est effacée au bout de dix minutes. Toute personne qui a le lien peut entrer dans le convoi.
-Le départ, l'arrivée et les recherches sont envoyés aux services ci-dessous ; les lieux récents et les réglages restent sur le téléphone.
+Le départ, l'arrivée et les recherches sont envoyés aux services ci-dessous. En roulant sans destination, les dernières positions (une centaine de mètres) partent aussi vers Valhalla à chaque changement de route, pour connaître la limitation ; les lieux récents et les réglages restent sur le téléphone.
 
 ## Services utilisés (sans clé)
 | Service | Rôle | À savoir |

@@ -120,3 +120,21 @@ export function limiteA(l: Limite[], s: number): number {
   while (a < b) { const m = (a + b) >> 1; if (l[m].s <= s) a = m + 1; else b = m; }
   return a ? l[a - 1].kmh : 0;
 }
+export interface Troncon { kmh: number; /** Mètres jusqu'au bout du tronçon. */ reste: number }
+/** La route sur laquelle on roule, d'après les dernières positions, et sa limitation (0 = inconnue). */
+export async function tronconIci(points: Point[]): Promise<Troncon | null> {
+  const corps = { shape: points.map((p) => ({ lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6) })), costing: 'auto', shape_match: 'map_snap', units: 'kilometers', filters: { attributes: ['edge.speed_limit', 'edge.length', 'matched.edge_index', 'matched.distance_along_edge', 'matched.type'], action: 'include' } };
+  const rep = await aTour(() => fetch(`${SERVEUR}/trace_attributes`, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(corps), signal: AbortSignal.timeout(8000) }));
+  // 400 : aucune route ici (parking, chemin privé). Ce n'est pas une panne.
+  if (rep.status === 400) return null;
+  if (!rep.ok) throw new Error(`Limitation : ${rep.status}`);
+  return lireTroncon(await rep.json() as RTroncon);
+}
+export interface RTroncon { edges?: { speed_limit?: number; length: number; source_percent_along?: number; target_percent_along?: number }[]; matched_points?: { type: string; edge_index?: number; distance_along_edge?: number }[] }
+export function lireTroncon(j: RTroncon): Troncon | null {
+  const m = j.matched_points?.at(-1), e = m && m.type !== 'unmatched' && m.edge_index !== undefined ? j.edges?.[m.edge_index] : undefined;
+  if (!e) return null;
+  // La longueur rendue est celle de la partie parcourue : on en déduit le tronçon entier.
+  const part = (e.target_percent_along ?? 1) - (e.source_percent_along ?? 0), entier = part > 0.005 ? (e.length * 1000) / part : e.length * 1000;
+  return { kmh: e.speed_limit && e.speed_limit >= 5 && e.speed_limit <= 130 ? e.speed_limit : 0, reste: Math.max(0, entier * (1 - (m!.distance_along_edge ?? 1))) };
+}

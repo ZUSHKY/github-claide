@@ -91,6 +91,14 @@ async function sansGps() {
   await e.click('.trajet .rond'); await e.click('#profil'); await dormir(400); await photo(e, '18-profil'); await e.click('.puces button:has-text("Nuit")'); verifie(await e.evaluate(() => document.documentElement.dataset.theme) === 'nuit', 'le mode nuit se choisit à la main'); await photo(e, '19-profil-nuit'); verifie(!(await deborde(e)).length, `profil à 320 px : rien ne dépasse (${await deborde(e)})`); await e.click('.fenetre header button');
   await e.click('#plein'); await e.click('#trouver-plein'); await e.click('.fenetre .principal'); await e.waitForSelector('.stations .top'); verifie((await e.innerText('.stations')).includes('Paris') && !(await e.innerText('.stations')).includes('Auxerre'), 'plein pas cher autour de moi'); await dormir(300); await photo(e, '20-autour');
 }
+async function sansDestination() {
+  const l = await telephone('Lou', { geolocation: { latitude: 48.8, longitude: 2.3, accuracy: 8 } }); await l.goto(BASE); await l.waitForSelector('#ou'); await dormir(1800);
+  verifie(!await l.locator('.compteur').count(), 'à l’arrêt : pas de compteur sur l’accueil');
+  for (let i = 1; i <= 9; i++) { await l.context().setGeolocation({ latitude: 48.8 + i * 0.00018, longitude: 2.3, accuracy: 8 }); await dormir(1000); }
+  await l.waitForSelector('.limite:not([hidden])'); verifie(await l.innerText('.limite') === '30' && Number(await l.innerText('.vitesse b')) > 40, 'sans destination : vitesse et limitation affichées'); verifie(await l.locator('.compteur.trop').count() === 1 && (await l.evaluate(() => window.dits)).some((t) => t.includes('limite à 30')), 'excès signalé et dit à voix haute'); verifie(compteur.ici === 1, `une seule demande sur le même tronçon (${compteur.ici})`); await photo(l, '23-sans-destination');
+  await dormir(1500); verifie(await l.locator('.limite:not([hidden])').count() === 1, 'à un feu rouge, le compteur reste');
+  await vers(l, 'Lyon'); verifie(!await l.locator('.compteur').count(), 'choisir une destination rend la main à l’aperçu');
+}
 async function sansPosition() {
   // Sans GPS, faux code, grand écran
   const d = await telephone('Dom', { permissions: [], geolocation: undefined, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false }); await d.goto(BASE);
@@ -98,8 +106,8 @@ async function sansPosition() {
   await d.click('#ou'); await d.fill('#recherche', 'Lyon'); await d.click('.fenetre .lieux button:has-text("Rhône")'); await d.click('#depart'); await d.fill('#recherche', 'Melun'); await d.click('.fenetre .lieux button:has-text("Melun")'); await d.waitForSelector('.choix'); verifie(!await d.locator('#demarrer').count(), 'sans GPS : trajet préparé et simulable'); await dormir(1200); await photo(d, '17-ordinateur');
 }
 try {
-  // Les quatre parcours sont indépendants : ils se jouent en même temps.
-  await Promise.all([convoi(), seul(), sansGps(), sansPosition()]);
+  // Les cinq parcours sont indépendants : ils se jouent en même temps.
+  await Promise.all([convoi(), seul(), sansGps(), sansDestination(), sansPosition()]);
   verifie(!erreurs.length, `aucune erreur dans les pages ${erreurs.join(' | ')}`);
   console.log(`\n${ok} vérifications réussies.`);
 } catch (e) { console.error(e.message, erreurs); for (const [i, x] of nav.contexts().entries()) await x.pages()[0]?.screenshot({ path: `${CAP}/echec-${i}.png` }).catch(() => 0); process.exitCode = 1; } finally { await nav.close(); srv?.kill(); }
