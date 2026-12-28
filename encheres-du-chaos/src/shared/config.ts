@@ -73,7 +73,7 @@ export type FormatId = keyof typeof FORMATS;
 
 export type Difficulty = 1 | 2 | 3;
 
-/** Récompense d'un défi réussi, en plus de la mise. */
+/** Récompense d'un défi réussi, quelle que soit la mise. */
 export const DIFFICULTY: Record<Difficulty, { label: string; reward: number }> = {
   1: { label: 'Facile', reward: 100 },
   2: { label: 'Corsé', reward: 200 },
@@ -221,9 +221,9 @@ export const GAME_LEVELS = {
     3: { seconds: 10, goal: 80 },
   },
   pairs: {
-    1: { seconds: 40, goal: 6 },
-    2: { seconds: 45, goal: 8 },
-    3: { seconds: 50, goal: 10 },
+    1: { seconds: 30, goal: 6 },
+    2: { seconds: 30, goal: 8 },
+    3: { seconds: 30, goal: 10 },
   },
 } as const;
 export type LevelledGame = keyof typeof GAME_LEVELS;

@@ -205,7 +205,7 @@ export type S2C =
  * À augmenter dès qu'un message change de forme ou qu'une règle change de sens.
  * Une page restée ouverte avec un autre numéro se recharge aussitôt, même en pleine partie, et retrouve sa place.
  */
-export const PROTOCOLE = 7;
+export const PROTOCOLE = 8;
 
 export const MAX_MESSAGE_BYTES = 8_192;
 /** Seul un selfie peut dépasser la taille ordinaire. */

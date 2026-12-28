@@ -25,7 +25,7 @@ export interface Challenge {
   brief: string;
   difficulty: Difficulty;
   seconds: number;
-  /** Récompense, ajoutée à la mise en cas de réussite. */
+  /** Pièces gagnées en cas de réussite, quelle que soit la mise. */
   reward: number;
   minPlayers: number;
   body: ChallengeBody;

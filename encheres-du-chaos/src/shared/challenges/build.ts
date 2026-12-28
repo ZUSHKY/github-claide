@@ -5,7 +5,7 @@ interface Extra { seconds?: number; reward?: number; minPlayers?: number }
 
 function defaultSeconds(body: ChallengeBody): number {
   switch (body.kind) {
-    case 'quiz': return body.questions.length === 1 ? 20 : body.questions.length * 13;
+    case 'quiz': return body.questions.length === 1 ? 20 : 25;
     case 'text': return 35;
     case 'estimate': return 30;
     case 'order': return 40;

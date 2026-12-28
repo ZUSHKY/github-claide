@@ -77,9 +77,16 @@ describe('mises', () => {
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok }).say('C', { t: 'vote', ok }).until('result');
     return ['A', 'B', 'C'].map((n) => t.p(n).balance - 9000);
   };
-  it('réussi : la moitié de la mise, plus la récompense ; raté : la moitié de la mise ; les autres rien', () => {
-    expect(joue(true, 900, 250)).toEqual([0, 700, 0]);
+  it('réussi : la récompense, quelle que soit la mise ; raté : la moitié de la mise ; les autres rien', () => {
+    expect(joue(true, 900, 250)).toEqual([0, 250, 0]);
     expect(joue(false, 900, 250)).toEqual([0, -450, 0]);
+  });
+  it('durées demandées : symboles 30 s, points communs 60 s, quiz de 3 questions 25 s', () => {
+    const de = (f: (c: (typeof CHALLENGES)[number]) => boolean) => [...new Set(CHALLENGES.filter(f).map((c) => c.seconds))];
+    expect(de((c) => 'game' in c.body && c.body.game === 'pairs')).toEqual([30]);
+    expect(de((c) => c.id === 'amis-12')).toEqual([60]);
+    expect(de((c) => c.body.kind === 'quiz' && c.category !== 'logique')).toEqual([25]);
+    expect(CHALLENGES.some((c) => c.seconds === 39)).toBe(false);
   });
   it('la mise ne change jamais le temps, l’objectif ni la consigne d’un défi', () => {
     for (const id of ['cinema-02', 'rapide-06', 'rapide-02', 'rapide-04', 'memoire-02', 'logique-02', 'humour-04']) {
@@ -110,7 +117,7 @@ describe('mises', () => {
   it('même ruiné, on peut miser 50 ; et on ne descend jamais sous zéro', () => {
     const t = new Table().auction(['A', 'B', 'C'], ORAL);
     t.p('B').balance = 0; t.bid('B', 60).bid('B', 50).until('ready');
-    expect(t.view('B').game!.stakes).toEqual({ win: 425, lose: 0 });
+    expect(t.view('B').game!.stakes).toEqual({ win: 400, lose: 0 });
     t.say('B', { t: 'go' }).until('vote').say('A', { t: 'vote', ok: false }).say('C', { t: 'vote', ok: false }).until('result');
     expect(t.p('B').balance).toBe(0);
   });
@@ -297,7 +304,7 @@ describe('pouvoirs', () => {
   });
   it('double ou rien : double le gain, ou la perte sans passer sous zéro', () => {
     const a = won('double'); a.say('B', { t: 'power', power: 'double' }); vote(a, true);
-    expect(a.p('B').balance).toBe(500 + 850);
+    expect(a.p('B').balance).toBe(500 + 800);
     const b = won('double'); b.say('B', { t: 'power', power: 'double' }); vote(b, false);
     expect(b.p('B').balance).toBe(450);
     const c = won('double'); c.p('B').balance = 30; c.say('B', { t: 'power', power: 'double' }); vote(c, false);

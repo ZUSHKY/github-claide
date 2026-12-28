@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EVENT_IDS, EVENTS, POWER_IDS, POWERS, RULES, TEAMS } from '../../shared/config.ts';
-import { gainDe, MISES, perteDe } from '../../shared/mises.ts';
+import { MISES, perteDe } from '../../shared/mises.ts';
 import type { Settings } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
 import { Icone, type IconeId } from '../art/Icone.tsx';
@@ -23,7 +23,7 @@ function Exemple() {
         <output key={n}><span>Ta mise</span><b><Piece />{coins(n)}</b></output>
         <Btn ton="orange" aria-label="Miser plus" disabled={n >= RULES.startCoins} onClick={() => { son.play('enchere'); setN(n + 50); }}>+</Btn>
       </div>
-      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(gainDe(n, 100))}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(perteDe(n))}</b></span></div>
+      <div className="exemple-issue"><span><Icone id="oui" />Réussi <b className="plus">+{coins(100)}</b></span><span><Icone id="non" />Raté <b className="moins">−{coins(perteDe(n))}</b></span></div>
     </div>
   );
 }
@@ -45,8 +45,8 @@ function etapes(s: Settings | null): Etape[] {
   const l: (Etape | false)[] = [
     { id: 'enchere', titre: 'Qui ose miser ?', image: <div className="tuto-duo"><Marto pose="annonce" /><Marteau /></div>,
       texte: <>Un défi apparaît. Vous avez 20 secondes pour miser vos pièces. <b>La plus grosse mise</b> doit relever le défi.</> },
-    { id: 'gains', titre: 'Mise gros, gagne gros', image: <Exemple />,
-      texte: <>Réussi : tu gagnes la moitié de ta mise, <b>plus la récompense</b>. Raté : tu perds la moitié.</> },
+    { id: 'gains', titre: 'Réussi ou raté ?', image: <Exemple />,
+      texte: <>Réussi : tu gagnes <b>la récompense</b>. Raté : tu perds <b>la moitié de ta mise</b>.</> },
     { id: 'essais', titre: `${MISES.essais} mises par manche`, image: <div className="tuto-icones trois"><Icone id="eclair" /><Icone id="eclair" /><Icone id="eclair" /></div>,
       texte: <>Mise <b>autant que tu veux</b>, jusqu’à toutes tes pièces. Mais seulement <b>3 fois par manche</b> : choisis bien ton moment.</> },
     { id: 'defi', titre: 'Réussis ton défi', image: <div className="tuto-icones"><Icone id="culture" /><Icone id="dessin" /><Icone id="humour" /><Icone id="rapidite" /></div>,

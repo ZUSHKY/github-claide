@@ -11,7 +11,7 @@ const ok = (c, m) => { console.log(`${c ? '  ok ' : ' RATÉ'} ${m}`); if (!c) ra
 const b = await chromium.launch();
 const entrer = async (nom, code) => {
   const c = await b.newContext({ viewport: { width: 390, height: 700 } });
-  await c.addInitScript(() => localStorage.setItem('edc:regles', '5'));
+  await c.addInitScript(() => localStorage.setItem('edc:regles', '6'));
   const p = await c.newPage(); let n = 0;
   p.on('load', () => { n++; });
   p.chargements = () => n;

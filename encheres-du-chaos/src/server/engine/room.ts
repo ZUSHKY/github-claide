@@ -6,7 +6,7 @@ import {
   AVATARS, CATEGORY_IDS, EVENT_IDS, FORMATS, PHASE_MS, REACTIONS, RULES, DIFFICULTY, POWERS, isFormat,
   type AvatarId, type CategoryId, type Difficulty, type EventId, type PowerId,
 } from '../../shared/config.ts';
-import { chaleurAt, gainDe, MISES, miseMax, miseMin, miTemps, perteDe } from '../../shared/mises.ts';
+import { chaleurAt, MISES, miseMax, miseMin, miTemps, perteDe } from '../../shared/mises.ts';
 import { isDuel, validationOf, type Challenge } from '../../shared/challenge.ts';
 import { CHALLENGES } from '../../shared/challenges/index.ts';
 import { PROTOCOLE } from '../../shared/protocol.ts';
@@ -875,7 +875,7 @@ export class Room {
       ms = 60_000;
     } else {
       const level = game === 'sequence' || chaleurAt(g.round, g.totalRounds) ? 3 : 2;
-      spec = { game, level }; ms = { targets: 20, calc: 30, taps: 10, pairs: 45, sequence: 60, reflex: 40 }[game] * 1000;
+      spec = { game, level }; ms = { targets: 20, calc: 30, taps: 10, pairs: 30, sequence: 60, reflex: 40 }[game] * 1000;
     }
     const start = this.io.now() + RULES.countdownMs;
     this.openSessions(g, spec, start, ms, everyone);
@@ -992,7 +992,7 @@ export class Room {
   /** Ce que le candidat gagne ou perd, dans les deux cas. */
   private stakes(g: Game): { win: number; lose: number } {
     const fois = g.doubled ? 2 : 1;
-    return { win: gainDe(g.mise, g.reward) * fois, lose: g.insured ? 0 : Math.min(perteDe(g.mise) * fois, this.player(g.performerId)?.balance ?? 0) };
+    return { win: g.reward * fois, lose: g.insured ? 0 : Math.min(perteDe(g.mise) * fois, this.player(g.performerId)?.balance ?? 0) };
   }
 
   private settle(outcome: Outcome, more: { answer?: string | null; note?: string } = {}): void {

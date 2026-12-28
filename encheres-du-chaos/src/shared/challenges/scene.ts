@@ -49,7 +49,7 @@ export const SCENE: Challenge[] = [
   defi('amis-09', 'amis', 2, 'Vrai ou pipeau', 'Fais tomber le public dans le panneau.', oral('Raconte trois anecdotes sur toi : deux vraies, une fausse. Le public se met d’accord sur la fausse. Tu réussis s’il se trompe.'), { seconds: 90 }),
   defi('amis-10', 'amis', 1, 'Le bon côté', 'Trouve une qualité rare à chaque joueur.', oral('Donne une qualité sincère et originale à chaque joueur (5 joueurs suffisent). « Gentil » et « drôle » sont interdits.')),
   defi('amis-11', 'amis', 2, 'Je te connais par cœur', 'Réponds à 3 questions sur un joueur.', oral('Désigne un joueur. Il te pose 3 questions sur lui (plat préféré, peur, film culte…). Il te faut 2 bonnes réponses.'), { seconds: 75 }),
-  defi('amis-12', 'amis', 3, 'Le grand réseau', 'Trouve un point commun rare avec 3 joueurs.', oral('Trouve un point commun surprenant avec 3 joueurs différents (ou tous si vous êtes moins). Les évidences ne comptent pas.'), { seconds: 90 }),
+  defi('amis-12', 'amis', 3, 'Le grand réseau', 'Trouve un point commun rare avec 3 joueurs.', oral('Trouve un point commun surprenant avec 3 joueurs différents (ou tous si vous êtes moins). Les évidences ne comptent pas.'), { seconds: 60 }),
 
   // ─── Mystères : le contenu reste caché jusqu'à la fin des enchères ───
   defi('mystere-01', 'mystere', 1, 'Le cri du champion', 'Pousse un cri de victoire digne d’un film.', oral('Pousse le cri de victoire le plus épique possible, avec le geste qui va avec.'), { seconds: 20 }),

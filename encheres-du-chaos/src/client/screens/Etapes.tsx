@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { gainDe, miseMax, miseMin, MISES, perteDe } from '../../shared/mises.ts';
+import { miseMax, miseMin, MISES, perteDe } from '../../shared/mises.ts';
 import { EVENTS, POWERS, RULES } from '../../shared/config.ts';
 import type { GameView, LiveView } from '../../shared/protocol.ts';
 import { coins } from '../../shared/text.ts';
@@ -117,7 +117,7 @@ export function Encheres(ctx: Ctx) {
                     {MISES.rapides.map((p) => { const n = a.current + p, cher = n > max; return <Btn key={p} muet disabled={!libre || bloque > 0 || cher} onClick={() => bid(n)}><b className={n > 9999 ? 'long' : ''}>{coins(n)}</b>{cher && !tete ? <small className="cher">Pas assez de pièces</small> : <small>+{p}</small>}</Btn>; })}
                     {bloque > 0 && <p className="gel"><Icone id="blocage" />Bloqué {Math.ceil(bloque / 1000)} s</p>}
                   </div>
-                  {tete ? <p className="engage">Réussi <b>+{coins(gainDe(a.current, c.reward))}</b> Raté <b className="moins">{perte ? `−${coins(perte)}` : '0'}</b></p>
+                  {tete ? <p className="engage">Réussi <b>+{coins(c.reward)}</b> Raté <b className="moins">{perte ? `−${coins(perte)}` : '0'}</b></p>
                     : <div className="secondaires trois">
                       {compte}
                       <Btn ton="violet" disabled={!libre || bloque > 0} onClick={() => setPerso(true)}>{essais ? 'Autre mise' : 'Plus de mise'}</Btn>
@@ -282,7 +282,7 @@ export function Resultat(ctx: Ctx) {
       {r.outcome === 'battle' && r.scores ? <ol className="scores">{r.scores.slice(0, 8).map((s, i) => { const gain = r.payouts.find((p) => p.id === s.id ); return <li key={s.id} style={{ animationDelay: `${i * 0.1}s` }}><Avatar id={qui(s.id)?.avatar ?? 'bombe'} /><b>{qui(s.id)?.name}</b><span>{s.label}</span><em>{gain ? `+${gain.delta}` : '0'}</em></li>; })}</ol>
         : <div className="resultat-duo">{r.outcome === 'success' ? <Pepette /> : r.outcome === 'fail' ? <Pepette triste /> : <Marto pose="choc" />}
           <div>{w && <Joueur p={w} />}{r.outcome !== 'cancelled' && <Solde v={r.net} signe className={`geant ${r.net < 0 ? 'perte' : ''}`} />}</div></div>}
-      {(r.outcome === 'success' || r.outcome === 'fail') && r.mise > 0 && <p className="note">{r.outcome === 'success' ? `La moitié de sa mise de ${coins(r.mise)}, plus ${coins(r.reward)} de récompense${g.doubled ? ', le tout doublé' : ''}.` : r.net ? g.doubled ? `Mise de ${coins(r.mise)}, double ou rien.` : `La moitié de sa mise de ${coins(r.mise)}.` : 'Aucune pièce perdue.'}</p>}
+      {(r.outcome === 'success' || r.outcome === 'fail') && r.mise > 0 && <p className="note">{r.outcome === 'success' ? `La récompense du défi${g.doubled ? ', doublée' : ''}.` : r.net ? g.doubled ? `Mise de ${coins(r.mise)}, double ou rien.` : `La moitié de sa mise de ${coins(r.mise)}.` : 'Aucune pièce perdue.'}</p>}
       {r.note && <p className="ev-texte">{r.note}</p>}
       {r.answer && <p className="reponse-finale"><span>Réponse</span>{r.answer}</p>}
       {r.votes && <p className="votes"><Icone id="oui" />{r.votes.yes}<Icone id="non" />{r.votes.no}</p>}
