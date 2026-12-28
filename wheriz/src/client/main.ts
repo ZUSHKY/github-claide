@@ -263,7 +263,7 @@ let journal = new Journal(), voyage: Voyage | null = null, enRoute = false;
 /** Fige le trajet qui se termine, pour l'écran d'arrivée et la carte souvenir. */
 function figer(): Voyage {
   const simule = !!position.simulation;
-  return { trace: journal.trace, metres: journal.metres, ms: simule ? (guide?.route.temps ?? 0) * 1000 - (avancee?.resteS ?? 0) * 1000 : Date.now() - journal.depuis, ville: villeDe(dest), jour: Date.now(), voitures: liaison.vue?.membres.length ?? 1, simule };
+  return { trace: journal.trace, metres: journal.metres, ms: simule ? (guide?.route.temps ?? 0) * 1000 - (avancee?.resteS ?? 0) * 1000 : Date.now() - journal.depuis, ville: villeDe(dest), jour: Date.now(), voitures: liaison.vue?.membres.length ?? 1, simule, site: location.host };
 }
 function arriver() {
   voyage = figer(); arreter(); mode = 'arrivee'; vibrer(40);
@@ -536,15 +536,21 @@ function ouvrirSouvenir() {
   let cadre: HTMLImageElement | null = null, fichier: File | null = null, prevu = 0, minuteur: number | undefined;
   const peut = (f: File) => { try { return !!navigator.canShare?.({ files: [f] }); } catch { return false; } };
   // L'image est prête avant l'appui : l'iPhone refuse le partage si on la fabrique trop tard.
-  const fabriquer = () => toile.toBlob((b) => { if (!b) return; fichier = new File([b], 'wheriz-souvenir.jpg', { type: 'image/jpeg' }); envoyer.disabled = false; envoyer.lastElementChild!.textContent = peut(fichier) ? 'Partager' : 'Enregistrer l’image'; aide.hidden = !peut(fichier); }, 'image/jpeg', .92);
-  const redessiner = () => { cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => { if (!cadre) return; dessinerSouvenir(c, cadre, v, r); envoyer.disabled = true; clearTimeout(minuteur); minuteur = window.setTimeout(fabriquer, 250); }); };
+  const fabriquer = () => toile.toBlob((b) => { if (!b) return; fichier = new File([b], 'wheriz-souvenir.jpg', { type: 'image/jpeg' }); const p = peut(fichier); envoyer.disabled = message.disabled = false; message.hidden = aide.hidden = !p; envoyer.lastElementChild!.textContent = p ? 'En story' : 'Enregistrer l’image'; }, 'image/jpeg', .92);
+  const redessiner = () => { cancelAnimationFrame(prevu); prevu = requestAnimationFrame(() => { if (!cadre) return; dessinerSouvenir(c, cadre, v, r); envoyer.disabled = message.disabled = true; clearTimeout(minuteur); minuteur = window.setTimeout(fabriquer, 250); }); };
   const envoyer = bouton('principal', 'Partager', () => {
     if (!fichier) return;
-    if (peut(fichier)) { navigator.share({ files: [fichier] }).catch(() => undefined); return; }
+    if (peut(fichier)) {
+      // Instagram et Snapchat n'acceptent que l'image : le lien part dans le presse-papiers, prêt à coller dans un sticker.
+      navigator.clipboard?.writeText(site).catch(() => undefined);
+      navigator.share({ files: [fichier] }).catch(() => undefined); return;
+    }
     const url = URL.createObjectURL(fichier), a = h<'a'>('a', { href: url, download: fichier.name }); a.click(); setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }, { id: 'partager-souvenir', icone: 'partager' });
-  envoyer.disabled = true;
-  const aide = h('p.note', { hidden: true }, 'Pour la garder, choisis « Enregistrer l’image » dans le menu de partage.');
+  const site = `${location.origin}/`;
+  const message = bouton('secondaire', 'Par message', () => { if (fichier) navigator.share({ files: [fichier], text: `${km(v.metres)} avec WHERIZ ! Viens rouler avec moi : ${site}` }).catch(() => undefined); }, { id: 'message-souvenir', icone: 'message' });
+  envoyer.disabled = message.disabled = true; message.hidden = true;
+  const aide = h('ul.conseils', { hidden: true }, h('li', h('b', 'Instagram ou Snapchat'), ' : touche « En story ». Le lien de WHERIZ est copié, il te reste à le coller dans le sticker « Lien » ou le trombone.'), h('li', h('b', 'WhatsApp ou SMS'), ' : touche « Par message », le lien part avec la photo.'), h('li', h('b', 'Garder la photo'), ' : choisis « Enregistrer l’image » dans le menu.'));
   const source = (id: string, nom: string, icone: Icone, appareil: boolean) => {
     const champ = h<'input'>(`input#${id}`, { type: 'file', accept: 'image/*', capture: appareil ? 'environment' : undefined, hidden: true, onchange: async () => {
       const p = champ.files?.[0]; champ.value = ''; if (!p) return;
@@ -566,7 +572,7 @@ function ouvrirSouvenir() {
   const titre = h<'input'>('input#titre-souvenir', { type: 'text', maxlength: 28, value: r.titre, placeholder: 'Un titre, par exemple « Week-end à Lyon »', 'aria-label': 'Titre de la carte', oninput: () => { r.titre = titre.value.trim(); redessiner(); } });
   const f = fenetre('Carte souvenir', [toile, glisser, h('div.duo', source('photo-prise', 'Photo', 'photo', true), source('photo-choisie', 'Galerie', 'galerie', false)),
     h('label.champ', ic('crayon'), titre), h('div.reglage', h('span', 'Tracé'), puces<Place>('Place du tracé', [['haut', 'Haut'], ['milieu', 'Milieu'], ['bas', 'Bas']], () => r.place, (p) => { r.place = p; redessiner(); })),
-    aide, h('p.note', 'La carte est fabriquée sur ton téléphone : ni la photo ni ton tracé ne sont envoyés.'), h('div.pied', envoyer)], { classe: 'haute', ferme: () => clearTimeout(minuteur) });
+    aide, h('p.note', 'La carte est fabriquée sur ton téléphone : ni la photo ni ton tracé ne sont envoyés.'), h('div.pied.duo', message, envoyer)], { classe: 'haute', ferme: () => clearTimeout(minuteur) });
   preparer().then((i) => { cadre = i; redessiner(); }).catch(() => f.avis('Le cadre ne charge pas. Vérifie ta connexion, puis rouvre la carte.'));
 }
 

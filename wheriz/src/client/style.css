@@ -162,6 +162,7 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 /* Carte souvenir */
 .apercu-souvenir { display: block; justify-self: center; height: min(56dvh, 560px); aspect-ratio: 9 / 16; border-radius: var(--r-bouton); box-shadow: var(--o-panneau); touch-action: none; background: var(--douce); }
 .pied { position: sticky; bottom: calc(-1 * var(--e6) - var(--bas-sur)); margin: 0 calc(-1 * var(--e5)) calc(-1 * var(--e6) - var(--bas-sur)); padding: var(--e2) var(--e5) calc(var(--e4) + var(--bas-sur)); background: var(--surface); }
+.pied .secondaire { min-height: 56px; } .conseils { padding: 0; list-style: none; display: grid; gap: var(--e2); color: var(--texte-2); font-size: var(--t-note); } .conseils b { color: var(--texte); }
 .principal:disabled { opacity: .55; color: var(--sur-action); }
 
 /* Repères sur la carte */

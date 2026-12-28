@@ -4,7 +4,7 @@ import type { Point } from './geo.ts';
 import { cadrerTrace, kilometres } from './journal.ts';
 import { couleur } from './theme.ts';
 
-export interface Voyage { trace: Point[]; metres: number; ms: number; ville: string; jour: number; voitures: number; simule: boolean }
+export interface Voyage { trace: Point[]; metres: number; ms: number; ville: string; jour: number; voitures: number; simule: boolean; /** Adresse écrite sous le logo. */ site: string }
 export type Place = 'haut' | 'milieu' | 'bas';
 export interface Reglages { titre: string; place: Place; photo: ImageBitmap | HTMLImageElement | null; /** Cadrage de la photo, de 0 à 1 sur chaque axe. */ x: number; y: number }
 export const LARGEUR = 1080, HAUTEUR = 1920;
@@ -76,4 +76,6 @@ export function dessiner(c: CanvasRenderingContext2D, img: HTMLImageElement, v: 
   c.fillStyle = encre; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(infos, cx, y + 40);
   c.restore();
   c.drawImage(img, 0, 0, LARGEUR, HAUTEUR);
+  // L'adresse du site, sous le logo : elle reste lisible même là où aucun lien n'est cliquable.
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = couleur('--framboise-fonce'); c.font = NOTE.replace('$', '36'); c.fillText(v.site, 735, 1858);
 }
