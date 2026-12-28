@@ -28,7 +28,7 @@ export function Podium({ marches, vues, joueurs, tampon = 'COUPABLE' }: { marche
   ));
   return (
     <section className={`podium ${grille ? 'grille' : ''} ${complet ? 'complet' : ''}`} aria-label="Podium">
-      <svg className="faisceaux" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className="lat" d="M4 0L22 100H-14Z" /><path className="lat" d="M96 0L114 100H78Z" /><path className="centre" d="M44 0h12l24 100H20Z" /></svg>
+      <i className="projecteur" aria-hidden="true" />
       {complet && <Confettis />}
       <div className="scene">
         {marches.map((m, i) => (

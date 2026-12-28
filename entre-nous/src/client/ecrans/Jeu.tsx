@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FUITE, MANCHES } from '../../shared/config.ts';
 import type { Vue } from '../../shared/protocol.ts';
 import { Icone } from '../art/Icones.tsx';
-import { Mascotte } from '../art/Mascotte.tsx';
+import { imageMascotte, Mascotte } from '../art/Mascotte.tsx';
 import { net, useNet } from '../net.ts';
 import { son, vibrer } from '../son.ts';
 import { Bouton, BoutonSon, Confirme, Dialogue, Nom, Photo } from '../ui/commun.tsx';
@@ -24,12 +24,14 @@ export function Jeu({ v }: { v: Vue }) {
   // Chaque nouvel écran commence en haut.
   const groupe = phase === 'defense' || phase === 'revelation' ? `${v.tour?.id}p` : cle;
   useEffect(() => { scrollTo(0, 0); }, [groupe]);
+  // Les autres poses de la mascotte se chargent dès le salon : aucune ne doit apparaître en retard pendant la partie.
+  useEffect(() => { for (const p of ['dossier', 'lecture', 'sueur', 'marteau'] as const) new Image().src = imageMascotte(p); }, []);
   const jeu = phase !== 'salon' && phase !== 'ceremonie';
   return (
     <main className={`ecran jeu phase-${phase}`} data-phase={phase} data-tour={v.tour?.id}>
       <header className="barre">
         <button type="button" className="rond" id="menu" aria-label="Menu" onClick={() => setMenu(true)}><Icone n="menu" /></button>
-        {jeu ? <div className="avancee"><b>{nomManche(v)}</b><span>{avancee(v)}</span></div> : <div className="avancee"><b>{phase === 'salon' ? 'Salle d’attente' : 'Verdict final'}</b></div>}
+        {jeu ? <div className="avancee" data-long={nomManche(v).length > 17}><b>{nomManche(v)}</b><span>{avancee(v)}</span></div> : <div className="avancee"><b>{phase === 'salon' ? 'Salle d’attente' : 'Verdict final'}</b></div>}
         <BoutonSon />
       </header>
       {statut === 'perdu' && <p className="bandeau" role="status">Connexion perdue, on te reconnecte…</p>}

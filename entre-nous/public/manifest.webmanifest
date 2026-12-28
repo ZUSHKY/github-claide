@@ -1,2 +1,2 @@
-{ "name": "Ça reste entre nous", "short_name": "Entre nous", "lang": "fr", "start_url": "/", "display": "standalone", "background_color": "#591526", "theme_color": "#591526",
+{ "name": "Ça reste entre nous", "short_name": "Entre nous", "lang": "fr", "start_url": "/", "display": "standalone", "background_color": "#260C20", "theme_color": "#4B1124",
   "icons": [{ "src": "/icones/192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/icones/512.png", "sizes": "512x512", "type": "image/png" }] }

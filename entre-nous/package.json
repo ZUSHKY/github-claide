@@ -20,9 +20,9 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "^6.0.1",
-    "@fontsource/barlow-condensed": "^6.0.1",
-    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource-variable/nunito": "^6.0.1",
+    "@fontsource/poppins": "^6.0.0",
+    "@fontsource/space-grotesk": "^6.0.1",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

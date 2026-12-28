@@ -8,7 +8,7 @@ import { Icone, Tampon, Trophee } from '../art/Icones.tsx';
 import { Mascotte } from '../art/Mascotte.tsx';
 import { net } from '../net.ts';
 import { son } from '../son.ts';
-import { Bouton, Confettis, Nom, Photo, Rayons } from '../ui/commun.tsx';
+import { Bouton, Confettis, Nom, Photo, Halo } from '../ui/commun.tsx';
 import { Podium } from '../ui/Podium.tsx';
 import { Souvenir } from './Souvenir.tsx';
 import { joueur } from './Tour.tsx';
@@ -47,7 +47,7 @@ function General({ v }: { v: Vue }) {
 function UnPrix({ v }: { v: Vue }) {
   const p = v.palmares!.prix[v.etape - 1]!, gens = p.ids.map((id) => joueur(v, id)).filter((j) => !!j);
   return (
-    <div className="corps centre prix"><Rayons n={16} /><Confettis n={24} /><p className="numero">Prix {v.etape} sur {v.palmares!.prix.length}</p><Trophee /><h2 className="titre geant">{p.titre}</h2><p className="motif">{p.motif}</p>
+    <div className="corps centre prix"><Halo /><Confettis n={24} /><p className="numero">Prix {v.etape} sur {v.palmares!.prix.length}</p><Trophee /><h2 className="titre geant">{p.titre}</h2><p className="motif">{p.motif}</p>
       <div className="gens" data-n={Math.min(9, gens.length)}>{gens.map((j) => <div className="laureat" key={j.id}><Photo j={j} /><Nom>{j.nom}</Nom></div>)}</div><Tampon>{p.valeur}</Tampon>{gens.length > 1 && <p className="note">Ex æquo. Le trophée ne se partage pas, débrouillez-vous.</p>}</div>
   );
 }
