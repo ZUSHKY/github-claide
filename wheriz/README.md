@@ -3,6 +3,8 @@
 La navigation des longs trajets entre proches : itinéraire, **plein intelligent** et **convoi** en direct.
 C'est un prototype pour tester l'idée dans Safari, avant l'app iPhone.
 
+En ligne : https://wheriz.zushky.workers.dev
+
 ## Ce qu'il fait
 - **Itinéraire** : recherche d'adresses et de lieux, raccourcis Maison et Travail, le plus rapide ou le moins cher, arrêt en route.
 - **Coût du trajet** : péage estimé (moyenne au kilomètre calée sur les tarifs publiés en 2026, à 7 % près sur les grands axes) et carburant au prix moyen du jour.
