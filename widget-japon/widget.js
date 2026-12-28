@@ -69,13 +69,21 @@ const getRate = async ([says, name, url, pick]) => {
   if (!(rate > 0)) throw new Error("No rate from " + name);
   return { rate, says };
 };
+const euro = rate => "1 € = " + (rate ? new Intl.NumberFormat(FR, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate) : "–") + " ¥";
+const refresh = o => Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Actualiser le taux", font: 17, color: GRAY, width: 32, height: 32, ...o }));
+// Taille moyenne : une seule ligne. Un taux ancien porte son heure, ou son jour s'il date d'avant aujourd'hui.
+const rateLine = ctx => {
+  const { rate, at } = ctx.state, zone = ctx.timeZone, sameDay = dayOf(at, zone) === dayOf(ctx.now, zone);
+  const when = rate && ctx.now - at > STALE ? formatOf(FR, { timeZone: zone, ...(sameDay ? { hour: "2-digit", minute: "2-digit" } : { day: "2-digit", month: "2-digit" }) }).format(new Date(at)) : null;
+  return HStack({ spacing: 8, ...LEFT }, t(euro(rate), 13, "semibold", { contentTransition: "numericText" }), when ? gray(when, 13) : null);
+};
 const rateRow = ctx => {
   const { rate, says, at } = ctx.state, old = rate && ctx.now - at > STALE;
   return HStack({ spacing: 12, ...LEFT }, Icon("currency-jpy", { font: 17, color: INK }),
     VStack({ align: "leading", spacing: 6, ...LEFT },
-      t("1 € = " + (rate ? new Intl.NumberFormat(FR, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate) : "–") + " ¥", 15, "semibold", { contentTransition: "numericText" }),
+      t(euro(rate), 15, "semibold", { contentTransition: "numericText" }),
       old ? Text({ date: at, style: "relative" }, { font: 15, color: GRAY, lineLimit: 1 }) : gray(rate ? says : "Taux en attente")),
-    Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Actualiser le taux", font: 17, color: GRAY, width: 32, height: 32, frameAlign: "trailing" })));
+    refresh({ frameAlign: "trailing" }));
 };
 
 const facts = (v, ctx) => {
@@ -98,7 +106,7 @@ widget = {
     Object.assign(ctx.state, got, { at: ctx.now });
   },
   actions: { async refresh(ctx) { await widget.load(ctx); } },
-  leftOut: { small: ["refresh"], medium: ["refresh"], large: ["refresh"] }, // le taux n'est affiché que dans la très grande taille
+  leftOut: { small: ["refresh"], large: ["refresh"] }, // le taux est affiché en moyenne et en très grande taille
   timeline(ctx) { const old = ctx.state.at + STALE + 1000; return [...(old > ctx.now ? [{ at: old, state: {} }] : []), ...midnights(ctx.now)].sort((a, b) => a.at - b.at); },
   relevantNow(ctx) { const { n } = trip(ctx); return n === 0 || n === 1; },
   lockScreen: {
@@ -115,8 +123,8 @@ widget = {
     if (f === "medium") return ZStack(bleed, disc(180, -22, 14, ctx.height),
       HStack({ spacing: 0, width: ctx.width, height: ctx.height },
         VStack({ spacing: 0, width: 136, height: ctx.height, padding: { top: 24 } }, onSun(v.head), number(v), onSun(v.unit)),
-        VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "topLeading", padding: { top: 20, bottom: 20, leading: 36, trailing: 20 } },
-          t(v.full, 15, "semibold", { minScale: 0.87 }), gray(v.weeks, 13), Spacer({ minLength: 2 }), grid(v, ctx.width - 192, 70))));
+        VStack({ align: "leading", spacing: 8, ...FULL, frameAlign: "topLeading", padding: { top: 20, bottom: 20, leading: 36, trailing: 20 } },
+          t(v.full, 15, "semibold", { minScale: 0.87 }), gray(v.weeks, 13), HStack({ spacing: 8, ...LEFT, height: 47 }, grid(v, ctx.width - 232, 47), Spacer({ minLength: 0 }), refresh({ frameAlign: "trailing" })), rateLine(ctx))));
     if (f === "extraWide") return HStack({ ...root, padding: 4, spacing: 32 },
       ZStack({ ...FULL }, Circle({ fill: SUN, width: 300, height: 300 }), VStack({ spacing: 4 }, onSun(v.head, 20), number(v), onSun(v.unit, 20))),
       VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "leading" }, t(v.weekday + " " + v.full, 20, "semibold"), gray(v.weeks, 17), Spacer({ minLength: 12 }), grid(v, 335, 215, true)));

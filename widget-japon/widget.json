@@ -1,8 +1,8 @@
 {
- "skill": "f578aba9.3ee106c9",
+ "skill": "f578aba9.c7dbddee",
  "harness": "1.1",
  "name": "Départ au Japon",
- "prompt": "Un widget qui compte le nombre de jours avant mon départ au Japon, le 17 mars 2027 (réservation Gotogate, non reliée). Style japonais sobre, soleil rouge sur fond clair. En très grande taille : le taux en temps réel 1 € = x ¥, avec un bouton pour actualiser.",
+ "prompt": "Un widget qui compte le nombre de jours avant mon départ au Japon, le 17 mars 2027 (réservation Gotogate, non reliée). Style japonais sobre, soleil rouge sur fond clair. En taille moyenne et très grande : le taux en temps réel 1 € = x ¥, avec un bouton pour actualiser.",
  "look": {
   "level": 3,
   "style": "Soleil levant",
