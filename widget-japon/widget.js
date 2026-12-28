@@ -56,21 +56,50 @@ const hero = (v, d) => HStack({ spacing: 16, ...LEFT, height: d },
   ZStack({ width: d, height: d }, Circle({ fill: SUN, width: d, height: d }), VStack({ spacing: 0, width: d - 28 }, number(v), onSun(v.unit))),
   VStack({ align: "leading", spacing: 6, ...LEFT }, t(v.title, 17, "semibold"), t(v.weekday, 15), t(v.full, 15), gray(v.weeks, 15, { lineLimit: 2 })));
 
-const facts = v => {
+// Taux de change : Coinbase en continu, sinon le taux du jour de la Banque centrale européenne.
+const EVERY = 15, STALE = 2 * EVERY * 60000;
+const SOURCES = [
+  ["Taux du marché", "Coinbase", "https://api.coinbase.com/v2/exchange-rates?currency=EUR", j => j?.data?.rates?.JPY],
+  ["Taux du jour, BCE", "Frankfurter", "https://api.frankfurter.dev/v1/latest?base=EUR&symbols=JPY", j => j?.rates?.JPY],
+];
+const getRate = async ([says, name, url, pick]) => {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status + " for " + name + ": " + (await r.text()).slice(0, 200));
+  const rate = Number(pick(await r.json()));
+  if (!(rate > 0)) throw new Error("No rate from " + name);
+  return { rate, says };
+};
+const rateRow = ctx => {
+  const { rate, says, at } = ctx.state, old = rate && ctx.now - at > STALE;
+  return HStack({ spacing: 12, ...LEFT }, Icon("currency-jpy", { font: 17, color: INK }),
+    VStack({ align: "leading", spacing: 6, ...LEFT },
+      t("1 € = " + (rate ? new Intl.NumberFormat(FR, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(rate) : "–") + " ¥", 15, "semibold", { contentTransition: "numericText" }),
+      old ? Text({ date: at, style: "relative" }, { font: 15, color: GRAY, lineLimit: 1 }) : gray(rate ? says : "Taux en attente")),
+    Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Actualiser le taux", font: 17, color: GRAY, width: 32, height: 32, frameAlign: "trailing" })));
+};
+
+const facts = (v, ctx) => {
   const h = 9 + new Date(v.day * DAY).getTimezoneOffset() / 60, a = String(Math.abs(h)).replace(".", ",");
   const fact = (icon, title, line) => HStack({ spacing: 12, ...LEFT }, Icon(icon, { font: 17, color: INK }), VStack({ align: "leading", spacing: 6, ...LEFT }, t(title, 15, "semibold"), gray(line)));
   return VStack({ align: "leading", spacing: 16 },
     fact("clock", h ? a + " h de " + (h > 0 ? "plus" : "moins") + " qu’ici" : "Même heure qu’ici", "Heure du Japon le jour du départ"),
-    fact("currency-jpy", "Yen, prises de type A", "100 volts, 2 fiches plates"),
+    rateRow(ctx),
     fact("phone", "110 police, 119 secours", "Numéros d’urgence sur place"));
 };
 
 widget = {
   layout: 2,
   settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" } },
-  initialState: {},
-  refreshMinutes: 720,
-  timeline(ctx) { return midnights(ctx.now); },
+  initialState: { rate: null, says: "", at: 0 },
+  refreshMinutes: EVERY,
+  async load(ctx) {
+    let got;
+    try { got = await getRate(SOURCES[0]); } catch { got = await getRate(SOURCES[1]); }
+    Object.assign(ctx.state, got, { at: ctx.now });
+  },
+  actions: { async refresh(ctx) { await widget.load(ctx); } },
+  leftOut: { small: ["refresh"], medium: ["refresh"], large: ["refresh"] }, // le taux n'est affiché que dans la très grande taille
+  timeline(ctx) { const old = ctx.state.at + STALE + 1000; return [...(old > ctx.now ? [{ at: old, state: {} }] : []), ...midnights(ctx.now)].sort((a, b) => a.at - b.at); },
   relevantNow(ctx) { const { n } = trip(ctx); return n === 0 || n === 1; },
   lockScreen: {
     circular: ctx => { const v = trip(ctx); return VStack({ spacing: 0 }, Text(v.n ? v.big : "J", { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 }), Text(v.unit, { font: 13, lineLimit: 1, minScale: 0.6 })); },
@@ -92,6 +121,6 @@ widget = {
       ZStack({ ...FULL }, Circle({ fill: SUN, width: 300, height: 300 }), VStack({ spacing: 4 }, onSun(v.head, 20), number(v), onSun(v.unit, 20))),
       VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "leading" }, t(v.weekday + " " + v.full, 20, "semibold"), gray(v.weeks, 17), Spacer({ minLength: 12 }), grid(v, 335, 215, true)));
     const top = [hero(v, 124), Spacer({ minLength: 12 }), grid(v, ctx.width - 40, 178, true)];
-    return VStack({ ...root, padding: 4, align: "leading", spacing: 0 }, top, f === "extraLarge" ? [Spacer({ minLength: 16 }), facts(v)] : null);
+    return VStack({ ...root, padding: 4, align: "leading", spacing: 0 }, top, f === "extraLarge" ? [Spacer({ minLength: 16 }), facts(v, ctx)] : null);
   },
 };
