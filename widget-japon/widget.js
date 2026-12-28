@@ -1,0 +1,97 @@
+// Compte à rebours avant le départ au Japon : le soleil porte le nombre de jours, un point par jour restant.
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
+const DAY = 86400000;
+const dayAt = (year, month, day) => Date.UTC(year, month - 1, day) / DAY;
+const FORMATS = new Map(), formatOf = (locale, options) => { const key = locale + JSON.stringify(options); if (!FORMATS.has(key)) FORMATS.set(key, new Intl.DateTimeFormat(locale, options)); return FORMATS.get(key); };
+const dayOf = (when, zone) => {
+  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}([T ][\d:.]+)?$/.test(when)) return dayAt(+when.slice(0, 4), +when.slice(5, 7), +when.slice(8, 10));
+  if (typeof when === "number" && Math.abs(when) < 1e7) return when;
+  const date = new Date(typeof when === "number" && when >= 1e9 && when < 4e9 ? when * 1000 : when ?? NaN), p = {};
+  if (isNaN(date)) return NaN;
+  for (const { type, value } of formatOf("en-US", { timeZone: zone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date)) p[type] = +value;
+  return dayAt(p.year, p.month, p.day);
+};
+const partsOf = day => { const d = new Date(day * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, n: d.getUTCDate(), weekday: d.getUTCDay() }; };
+const sayDay = (day, locale, options = { weekday: "short", month: "short", day: "numeric" }) => formatOf(locale, { ...options, timeZone: "UTC" }).format(new Date(day * DAY));
+const daysUntil = (when, now, zone) => dayOf(when, zone) - dayOf(now, zone);
+const midnights = (now, n = 3) => Array.from({ length: n }, (_, i) => { const d = new Date(now); return { at: new Date(d.getFullYear(), d.getMonth(), d.getDate() + i + 1).getTime() + 1000, state: {} }; });
+
+const settingsOf = ctx => ctx.settings ?? Object.fromEntries(Object.entries(widget.settings).map(([key, s]) => [key, s.default]));
+const P = (light, dark) => ({ light, dark }), LEFT = { maxWidth: "infinity", frameAlign: "leading" };
+const GROUND = P("#FFFFFF", "#161618"), INK = P("#1C1C1E", "#F5F5F7"), GRAY = P("#1C1C1EB3", "#F5F5F7B3"), SUN = P("#C8102E", "#CF1F3A"), GONE = P("#1C1C1E26", "#F5F5F733"), WHITE = "#FFFFFF";
+const FR = "fr-FR"; // tous les mots du widget sont en français
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const jours = n => n + (n > 1 ? " jours" : " jour");
+const t = (s, font, weight = "regular", o = {}) => Text(String(s), { font, weight, color: INK, lineLimit: 1, ...o });
+const gray = (s, font = 15, o = {}) => t(s, font, "regular", { color: GRAY, ...o });
+
+// Tout ce que les tailles affichent, calculé une seule fois.
+const trip = ctx => {
+  const day = dayOf(settingsOf(ctx).date, ctx.timeZone), n = daysUntil(day, ctx.now, ctx.timeZone), a = Math.abs(n), w = Math.floor(a / 7), d = a % 7;
+  return { day, n, today: day - n,
+    head: n > 0 ? "Japon dans" : n ? "Japon depuis" : "Japon",
+    big: n ? String(a) : "Jour J", unit: n ? (a > 1 ? "jours" : "jour") : "départ",
+    title: n > 0 ? "Départ au Japon" : n ? "Parti au Japon" : "Départ au Japon",
+    weeks: !n ? "Aujourd’hui" : [w ? w + (w > 1 ? " semaines" : " semaine") : "", d || !w ? jours(d) : ""].filter(Boolean).join(" et "),
+    full: sayDay(day, FR, { day: "numeric", month: "long", year: "numeric" }), weekday: cap(sayDay(day, FR, { weekday: "long" })) };
+};
+const number = (v, font = 48) => t(v.big, v.n ? font : 34, "bold", { color: WHITE, minScale: 0.6, contentTransition: "numericText", accentable: true });
+const onSun = (s, font = 15, o = {}) => t(s, font, "semibold", { color: WHITE, ...o });
+const disc = (d, x, y, side) => Path({ d: [["A", (x + d / 2) / side, (y + d / 2) / side, d / 2 / side, 0, 360], ["Z"]], fill: SUN, width: side, height: side }); // le bas du soleil passe sous le bord
+
+// Un point par jour, une colonne par semaine, le dernier point est le départ. Au-delà de 17 semaines : un point par semaine.
+const grid = (v, w, h, labels) => {
+  const byDay = v.n <= 119, left = Math.max(byDay ? v.n : Math.ceil(v.n / 7), 0), cols = Math.max(12, Math.ceil(left / 7)), total = cols * 7;
+  const side = labels && byDay ? 22 : 0, top = labels ? 22 : 0, p = Math.min((w - side) / cols, (h - top) / 7), first = v.day - total + 1;
+  const dots = Dots({ data: Array.from({ length: total }, (_, i) => (i >= total - left ? 1 : 0)), rows: 7, gap: 0.35, color: SUN, empty: GONE, today: v.n >= 0 ? total - 1 : undefined, width: cols * p, height: 7 * p, label: byDay ? "Un point par jour avant le départ" : "Un point par semaine avant le départ" });
+  if (!labels) return dots;
+  if (!byDay) return VStack({ align: "leading", spacing: 0 }, gray("Un point par semaine", 13, { height: top, frameAlign: "topLeading" }), dots);
+  const months = Array.from({ length: cols }, (_, c) => { const d = first + c * 7 + 6, m = partsOf(d); return m.n <= 7 && c < cols - 1 ? gray(sayDay(d, FR, { month: "short" }), 13, { fixedSize: true, offset: { x: side + c * p, y: 0 } }) : null; });
+  return VStack({ align: "leading", spacing: 0 },
+    ZStack({ align: "topLeading", width: side + cols * p, height: top, frameAlign: "topLeading" }, months),
+    HStack({ spacing: 0 }, VStack({ spacing: 0, width: side }, Array.from({ length: 7 }, (_, r) => gray(sayDay(first + r, FR, { weekday: "narrow" }), 13, { width: side, height: p, frameAlign: "leading" }))), dots));
+};
+
+const hero = (v, d) => HStack({ spacing: 16, ...LEFT, height: d },
+  ZStack({ width: d, height: d }, Circle({ fill: SUN, width: d, height: d }), VStack({ spacing: 0, width: d - 28 }, number(v), onSun(v.unit))),
+  VStack({ align: "leading", spacing: 6, ...LEFT }, t(v.title, 17, "semibold"), t(v.weekday, 15), t(v.full, 15), gray(v.weeks, 15, { lineLimit: 2 })));
+
+const facts = v => {
+  const h = 9 + new Date(v.day * DAY).getTimezoneOffset() / 60, a = String(Math.abs(h)).replace(".", ",");
+  const fact = (icon, title, line) => HStack({ spacing: 12, ...LEFT }, Icon(icon, { font: 17, color: INK }), VStack({ align: "leading", spacing: 6, ...LEFT }, t(title, 15, "semibold"), gray(line)));
+  return VStack({ align: "leading", spacing: 16 },
+    fact("clock", h ? a + " h de " + (h > 0 ? "plus" : "moins") + " qu’ici" : "Même heure qu’ici", "Heure du Japon le jour du départ"),
+    fact("currency-jpy", "Yen, prises de type A", "100 volts, 2 fiches plates"),
+    fact("phone", "110 police, 119 secours", "Numéros d’urgence sur place"));
+};
+
+widget = {
+  layout: 2,
+  settings: { date: { title: "Date du départ", type: "date", default: "2027-03-17" } },
+  initialState: {},
+  refreshMinutes: 720,
+  timeline(ctx) { return midnights(ctx.now); },
+  relevantNow(ctx) { const { n } = trip(ctx); return n === 0 || n === 1; },
+  lockScreen: {
+    circular: ctx => { const v = trip(ctx); return VStack({ spacing: 0 }, Text(v.n ? v.big : "J", { font: 20, weight: "bold", lineLimit: 1, minScale: 0.6 }), Text(v.unit, { font: 13, lineLimit: 1, minScale: 0.6 })); },
+    rectangular: ctx => { const v = trip(ctx); return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(v.title, { font: 15, weight: "semibold", lineLimit: 1 }), Text(v.n > 0 ? "Dans " + jours(v.n) : v.n ? "Depuis " + jours(-v.n) : "Aujourd’hui", { font: 15, lineLimit: 1 }), Text(v.full, { font: 15, color: "secondary", lineLimit: 1, minScale: 0.8 })); },
+    inline: ctx => { const v = trip(ctx); return Text(v.n ? v.head + " " + jours(Math.abs(v.n)) : "Japon : c’est le jour J"); },
+  },
+  extraWide: ctx => widget.render(ctx),
+  render(ctx) {
+    const f = ctx.family, v = trip(ctx), root = { containerBackground: { linear: [GROUND, GROUND] }, tint: SUN, color: INK, lineGap: 3, ...FULL };
+    const bleed = { ...root, fullBleed: true, padding: 0, align: "topLeading", frameAlign: "topLeading" };
+    if (f === "small") return ZStack(bleed, disc(180, ctx.width / 2 - 90, 14, ctx.width),
+      VStack({ spacing: 0, width: ctx.width, height: ctx.height, padding: { top: 28, bottom: 20, horizontal: 20 } }, onSun(v.head, 13), number(v), onSun(v.unit), Spacer({ minLength: 0 }), onSun(v.full, 13, { weight: "regular", minScale: 0.8 })));
+    if (f === "medium") return ZStack(bleed, disc(180, -22, 14, ctx.height),
+      HStack({ spacing: 0, width: ctx.width, height: ctx.height },
+        VStack({ spacing: 0, width: 136, height: ctx.height, padding: { top: 24 } }, onSun(v.head), number(v), onSun(v.unit)),
+        VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "topLeading", padding: { top: 20, bottom: 20, leading: 36, trailing: 20 } },
+          t(v.full, 15, "semibold", { minScale: 0.87 }), gray(v.weeks, 13), Spacer({ minLength: 2 }), grid(v, ctx.width - 192, 70))));
+    if (f === "extraWide") return HStack({ ...root, padding: 4, spacing: 32 },
+      ZStack({ ...FULL }, Circle({ fill: SUN, width: 300, height: 300 }), VStack({ spacing: 4 }, onSun(v.head, 20), number(v), onSun(v.unit, 20))),
+      VStack({ align: "leading", spacing: 6, ...FULL, frameAlign: "leading" }, t(v.weekday + " " + v.full, 20, "semibold"), gray(v.weeks, 17), Spacer({ minLength: 12 }), grid(v, 335, 215, true)));
+    const top = [hero(v, 124), Spacer({ minLength: 12 }), grid(v, ctx.width - 40, 178, true)];
+    return VStack({ ...root, padding: 4, align: "leading", spacing: 0 }, top, f === "extraLarge" ? [Spacer({ minLength: 16 }), facts(v)] : null);
+  },
+};
