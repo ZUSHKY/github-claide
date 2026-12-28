@@ -2,6 +2,8 @@
 
 > Des potes, des votes et beaucoup trop de dossiers.
 
+**En ligne : https://entre-nous.zushky.workers.dev**
+
 Jeu de soirée à votes secrets, de 3 à 16 joueurs réunis dans la même pièce, chacun sur son téléphone. Un lien ou un QR code suffit : ni compte, ni installation, ni télé obligatoire. Pour adultes.
 
 À tour de rôle, quelqu'un choisit une carte et lit la question à voix haute. Tout le monde vote en secret, puis tous les écrans dévoilent le podium en même temps. La première place prend **une** gorgée de ce qu'elle veut (eau et softs bienvenus, chacun peut passer), et a 20 secondes pour se défendre.
