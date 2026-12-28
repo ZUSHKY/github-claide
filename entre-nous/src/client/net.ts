@@ -1,6 +1,5 @@
 /** Lien avec le serveur : une seule connexion, reprise automatique, horloge calée sur celle du serveur. */
 import { useSyncExternalStore } from 'react';
-import type { Reaction } from '../shared/config.ts';
 import { PROTOCOLE, type C2S, type Fin, type S2C, type Vue } from '../shared/protocol.ts';
 import { majForcee } from './maj.ts';
 import { place } from './memoire.ts';
@@ -19,7 +18,6 @@ class Net {
   private entendu = 0;
   private decalage = 0;
   private meilleur = Infinity;
-  surReaction = new Set<(de: string, r: Reaction) => void>();
   surErreur = new Set<(m: string) => void>();
 
   abonner = (f: () => void) => { this.abonnes.add(f); return () => { this.abonnes.delete(f); }; };
@@ -101,7 +99,6 @@ class Net {
         if (rtt >= 0 && rtt <= this.meilleur * 1.1) { this.meilleur = Math.min(rtt, this.meilleur); this.decalage = m.maintenant + rtt / 2 - Date.now(); }
         break;
       }
-      case 'reaction': this.surReaction.forEach((f) => f(m.de, m.r)); break;
       case 'erreur': this.surErreur.forEach((f) => f(m.msg)); break;
       case 'fin': {
         if (['exclu', 'introuvable', 'quitte', 'inconnu', 'lancee'].includes(m.raison)) place.oublier(this.code);

@@ -22,6 +22,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # Ce jeu est hébergé ailleurs, et ses questions ne doivent pas être lisibles ici.
+      - name: Retirer « Ça reste entre nous » de la publication
+        run: rm -rf entre-nous
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

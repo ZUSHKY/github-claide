@@ -22,7 +22,6 @@ export const REGLES = {
   /** Codes erronés tolérés par adresse avant blocage. */
   essaisMax: 25,
   essaisFenetreMs: 10 * 60_000,
-  reactionMs: 1_200,
 } as const;
 
 /** Durées des étapes animées, en millisecondes. */
@@ -58,9 +57,6 @@ export const SURPRISES: Record<Surprise, { nom: string; regle: string }> = {
 };
 /** Temps ajouté au vote quand il faut aussi faire une prédiction. */
 export const BONUS_PREDICTION_S = 10;
-
-export type Reaction = 'menteur' | 'tient' | 'dossier';
-export const REACTIONS: Record<Reaction, string> = { menteur: 'Menteur !', tient: 'Ça se tient…', dossier: 'J’ai un dossier !' };
 
 export const NB_AVATARS = 16;
 export const REGLE_GORGEE = 'La personne qui reçoit le plus de voix boit UNE gorgée de ce qu’elle veut. Une seule, quel que soit le score. Eau et softs bienvenus, et chacun peut passer.';

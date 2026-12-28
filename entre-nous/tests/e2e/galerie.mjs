@@ -26,7 +26,7 @@ try {
   await t.attend('revelation'); await dormir(1500); await t.capture(t.j[0], '13-podium-a'); await dormir(1500); await t.capture(t.j[0], '13-podium-b');
   await t.attend('defense'); await dormir(800);
   for (const [i, nom] of [[0, 'autre'], [3, 'gagnant'], [1, '320'], [2, '430']]) if (t.j[i]) await t.capture(t.j[i], `14-verdict-${nom}`);
-  await t.capture(tv, 'tv-6-verdict'); await t.j[1].click('.reactions .menteur'); await t.j[2].click('.reactions .dossier'); await dormir(450); await t.capture(t.j[0], '15-reactions');
+  await t.capture(tv, 'tv-6-verdict');
   await t.j[0].click('#menu'); await dormir(400); await t.capture(t.j[0], '16-menu'); await t.j[0].click('#pause'); await dormir(300); await t.capture(t.j[1], '17-pause'); await t.j[0].click('#reprendre');
   await t.j[0].click('#menu'); await t.j[0].click('text=Terminer la partie maintenant'); await t.j[0].click('.confirme >> text=Oui');
   await t.attend('ceremonie'); await dormir(6500); await t.capture(t.j[0], '18-general'); await t.capture(tv, 'tv-7-general');

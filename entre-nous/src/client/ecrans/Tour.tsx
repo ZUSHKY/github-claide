@@ -1,6 +1,6 @@
 /** Les étapes d'un tour, hors vote : manche, choix de la carte, lecture, règle surprise, décompte, verdict. */
-import { useEffect, useRef, useState } from 'react';
-import { ETAPES, FUITE, MANCHES, REACTIONS, SURPRISES, dureeRevelation, type Reaction } from '../../shared/config.ts';
+import { useEffect, useState } from 'react';
+import { ETAPES, FUITE, MANCHES, SURPRISES, dureeRevelation } from '../../shared/config.ts';
 import { podium } from '../../shared/classement.ts';
 import type { JoueurVue, Vue } from '../../shared/protocol.ts';
 import { de, liste, nVoix, pluriel, pourcent } from '../../shared/texte.ts';
@@ -114,8 +114,7 @@ export function Verdict({ v }: { v: Vue }) {
         {marches.length ? <Podium marches={marches} vues={vues} joueurs={v.joueurs} /> : <div className="classee"><Mascotte pose="lecture" /><Tampon className="grand">CLASSÉE</Tampon></div>}
         {fini ? <Sentence v={v} /> : <p className="suspense" key={vues}>{['La marche la plus haute…', 'Deuxième marche…', 'Troisième marche…'][Math.min(2, marches.length - vues - 1)]}</p>}
       </div>
-      {v.phase === 'defense' && v.moi && <div className="pied"><Chrono echeance={v.echeance} duree={v.duree} />{marches.length > 0 && <Reactions v={v} />}{passer}{attente}</div>}
-      <Bulles v={v} />
+      {v.phase === 'defense' && v.moi && <div className="pied"><Chrono echeance={v.echeance} duree={v.duree} />{passer}{attente}</div>}
     </>
   );
 }
@@ -138,31 +137,8 @@ export function Sentence({ v }: { v: Vue }) {
       {t.bulletins && <ul className="publics">{t.bulletins.map((b) => <li key={b.de}><b>{joueur(v, b.de)?.nom}</b> → {b.pour ? joueur(v, b.pour)?.nom : 'abstention'}</li>)}</ul>}
       {v.phase === 'defense' && <div className="plaidoirie">
         <p>{v.echeance === null ? 'Le temps de parole est écoulé.' : avocat && !tete.ids.includes(avocat.id) ? (avocat.id === moi ? `À toi, maître : 20 secondes pour défendre ${liste(noms)}.` : `Maître ${avocat.nom} a 20 secondes pour défendre ${cestMoi ? 'ton cas' : liste(noms)}.`)
-          : cestMoi ? (plusieurs ? 'Vous avez 20 secondes pour défendre votre réputation.' : 'Tu as 20 secondes pour défendre ta réputation.') : plusieurs ? 'La défense a 20 secondes.' : `La réputation ${de(noms[0] ?? '')} se joue maintenant : 20 secondes de défense.`}</p>{!v.moi && <Chrono echeance={v.echeance} duree={v.duree} />}</div>}
+          : cestMoi ? (plusieurs ? 'Vous avez 20 secondes pour défendre votre réputation.' : 'Tu as 20 secondes pour défendre ta réputation.') : plusieurs ? 'La défense a 20 secondes.' : `La réputation ${de(noms[0] ?? '')} se joue maintenant : 20 secondes de défense.`}</p>{!v.moi && <Chrono echeance={v.echeance} duree={v.duree} />}</div>}
       <p className="note">Une seule gorgée, de ce qu’on veut. Eau et softs bienvenus, chacun peut passer.</p>
     </div>
   );
-}
-
-function Reactions({ v }: { v: Vue }) {
-  const [pause, set] = useState(false);
-  const dire = (r: Reaction) => { if (pause) return; son.joue('bulle'); net.envoyer({ t: 'reagir', tour: v.tour!.id, r }); set(true); setTimeout(() => set(false), 1300); };
-  return <div className="reactions">{(Object.keys(REACTIONS) as Reaction[]).map((r) => <button key={r} type="button" className={r} disabled={pause} onClick={() => dire(r)}>{REACTIONS[r]}</button>)}</div>;
-}
-
-/** Réactions qui s'envolent, et l'appel au récit quand quelqu'un a un dossier. */
-export function Bulles({ v }: { v: Vue }) {
-  const [l, set] = useState<{ k: number; de: string; r: Reaction; x: number }[]>([]), [conteur, setConteur] = useState<string | null>(null), k = useRef(0);
-  useEffect(() => {
-    const f = (qui: string, r: Reaction) => {
-      const b = { k: ++k.current, de: qui, r, x: Math.random() }; son.joue('bulle');
-      set((a) => [...a.slice(-7), b]); setTimeout(() => set((a) => a.filter((x) => x.k !== b.k)), 2600);
-      if (r === 'dossier') setConteur(qui);
-    };
-    net.surReaction.add(f); return () => { net.surReaction.delete(f); };
-  }, []);
-  useEffect(() => { if (!conteur) return; const t = setTimeout(() => setConteur(null), 6000); return () => clearTimeout(t); }, [conteur]);
-  const c = joueur(v, conteur);
-  return <div className="bulles" aria-live="polite">{c && <p className="conteur" key={conteur}>{c.id === v.moi?.id ? 'La parole est à toi. Raconte !' : `${c.nom} a un dossier. On t’écoute…`}</p>}
-    {l.map((b) => { const j = joueur(v, b.de); return j && <div key={b.k} className={`bulle ${b.r}`} style={{ left: `${6 + b.x * 52}%` }}><Photo j={j} /><span>{REACTIONS[b.r]}</span></div>; })}</div>;
 }

@@ -2,7 +2,7 @@
  * Un salon de jeu. Classe pure : ni réseau ni horloge propres, tout passe par `Monde`.
  * Le serveur est la seule source de vérité ; chaque connexion reçoit sa propre vue, sans les secrets des autres.
  */
-import { BONUS_PREDICTION_S, DUREES, ETAPES, FORMATS, FUITE, MANCHES, NB_AVATARS, REACTIONS, REGLES, dureeRevelation, type Surprise } from '../../shared/config.ts';
+import { BONUS_PREDICTION_S, DUREES, ETAPES, FORMATS, FUITE, MANCHES, NB_AVATARS, REGLES, dureeRevelation, type Surprise } from '../../shared/config.ts';
 import { classer, podium } from '../../shared/classement.ts';
 import type { C2S, Fin, MoiVue, Phase, Reglages, ResumeSalon, S2C, Vue } from '../../shared/protocol.ts';
 import { PROTOCOLE } from '../../shared/protocol.ts';
@@ -34,7 +34,6 @@ export function nouvelEtat(code: string, jetonCreateur: string, maintenant: numb
 
 export class Salon {
   private cx = new Map<string, Connexion>();
-  private derniereReaction = new Map<string, number>();
   constructor(readonly e: Etat, private m: Monde) {}
 
   // ─────────── Connexions ───────────
@@ -114,14 +113,6 @@ export class Salon {
     const reserve = 'Seul l’hôte peut faire ça.';
     switch (msg.t) {
       case 'quitter': this.retirer(j, 'quitte'); return;
-      case 'reagir': {
-        if (!tour || msg.tour !== tour.id || e.phase !== 'defense' || !tour.resultat?.marches.length || !Object.hasOwn(REACTIONS, msg.r)) return;
-        const t = this.m.maintenant();
-        if (t - (this.derniereReaction.get(j.id) ?? -Infinity) < REGLES.reactionMs) return;
-        this.derniereReaction.set(j.id, t);
-        for (const cid of this.cx.keys()) this.m.envoyer(cid, { t: 'reaction', de: j.id, r: msg.r });
-        return;
-      }
       case 'consent':
         j.consent = msg.oui === true;
         // Un accord retiré avant la clôture rend le vote secret, pour de bon.

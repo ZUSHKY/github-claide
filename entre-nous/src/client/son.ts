@@ -46,7 +46,6 @@ const SONS = {
   triomphe: (t: number) => { [67, 72, 76, 79].forEach((n, i) => ton(t + i * 0.1, hz(n), 0.2, 0.13, 'sawtooth')); [72, 76, 79, 84].forEach((n) => ton(t + 0.42, hz(n), 1.1, 0.1)); souffle(t + 0.42, 1, 0.09, 6000, 'highpass'); },
   aToi: (t: number) => [76, 81, 88].forEach((n, i) => ton(t + i * 0.09, hz(n), 0.2, 0.17)),
   surprise: (t: number) => { for (let i = 0; i < 10; i++) ton(t + i * 0.05, hz(62 + i * 2), 0.08, 0.09, 'square'); coup(t + 0.55, 0.8); },
-  bulle: (t: number) => ton(t, 340, 0.1, 0.18, 'sine', 700),
 };
 export const son = {
   abonner: (f: () => void) => { abonnes.add(f); return () => { abonnes.delete(f); }; },
