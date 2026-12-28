@@ -12,8 +12,8 @@ async function tour(votes, capture) {
   await Promise.all(votes.map((v, i) => t.vote(t.j[i], v)));
   await chacun((p) => t.attend('defense', p)); await dormir(1300);
   if (capture) { await t.capture(t.j[1], `v-${capture}`); await t.j[2].evaluate(() => scrollTo(0, 0)); await t.capture(t.j[2], `v-${capture}-haut`); if (t.ecran) await t.capture(t.ecran, `v-${capture}-tv`); }
-  const duo = await t.j[0].locator('.question footer b').allTextContents();
-  return { l, suite: async () => { await l.click('#passer'); await t.j[0].waitForFunction(() => document.querySelector('main').dataset.phase !== 'defense'); if (duo.join().includes('1/2')) { await t.attend('lecture'); await l.click('#ouvrir-vote'); await chacun((p) => t.attend('vote', p)); await chacun((p) => p.click('#abstention')); await t.attend('defense'); await l.click('#passer'); } } };
+  const duo = await l.locator('#passer').allTextContents();
+  return { l, suite: async () => { await l.click('#passer'); await t.j[0].waitForFunction(() => document.querySelector('main').dataset.phase !== 'defense'); if (duo.join().includes('Question suivante')) { await t.attend('lecture'); await l.click('#ouvrir-vote'); await chacun((p) => t.attend('vote', p)); await chacun((p) => p.click('#abstention')); await t.attend('defense'); await l.click('#passer'); } } };
 }
 const verdict = async (p) => (await p.textContent('#verdict')).replace(/\s+/g, ' ');
 const marches = (p) => p.$$eval('.marche', (l) => l.map((m) => [Number(m.dataset.rang), m.querySelector('.bloc span').textContent, [...m.querySelectorAll('.nom')].map((n) => n.textContent)]));

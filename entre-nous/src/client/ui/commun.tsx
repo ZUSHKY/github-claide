@@ -35,7 +35,7 @@ export function Question({ q, dos = false }: { q: QuestionVue; dos?: boolean }) 
     <article className="question" data-long={long > 125 ? 3 : long > 95 ? 2 : long > 65 ? 1 : 0}>
       <header><span className="numero">{q.numero ? `Dossier nº ${String(q.numero).padStart(3, '0')}` : 'Fuite de dossier'}</span>{!dos && <Intensite n={q.intensite} />}</header>
       <p>{typo(q.texte)}</p>
-      <footer>{q.numero ? q.categorie : 'Source protégée : personne ne saura qui l’a écrite.'}{q.duo && <b> · {q.duo}/2</b>}</footer>
+      <footer>{q.numero ? q.categorie : 'Source protégée : personne ne saura qui l’a écrite.'}{q.duo === 2 && <b> · suite et fin</b>}</footer>
     </article>
   );
 }

@@ -30,6 +30,8 @@ svg { display: block; }
 .avancee b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
 .avancee span { font: 600 .85rem var(--mono); color: var(--or); }
 .corps { flex: 1; display: flex; flex-direction: column; gap: 1rem; padding-bottom: 1.25rem; min-width: 0; }
+.corps:has(> .pied) { padding-bottom: 0; }
+@media (max-width: 22.5rem) { .avancee { gap: .35rem; font-size: 1rem; } }
 .centre { align-items: center; justify-content: center; text-align: center; }
 /* Les actions tiennent sur une bande de papier, toujours à portée de pouce. */
 .pied { position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: .625rem; margin: auto calc(-1rem - var(--droite)) 0 calc(-1rem - var(--gauche)); padding: .875rem calc(1rem + var(--droite)) calc(.875rem + var(--bas)) calc(1rem + var(--gauche)); color: var(--encre); background: var(--grain) var(--creme); border-top: var(--trait); }
