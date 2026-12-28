@@ -56,6 +56,7 @@ try {
   if (t.dossier) { await t.capture(t.j[3], 'v-521-gagnante'); await t.capture(tv, 'v-521-tv'); }
   const ids = Object.fromEntries(JSON.parse(tv.recu.at(-1)).v.joueurs.map((j) => [j.nom, j.id]));
   for (const p of [...t.j, tv]) verifie(JSON.stringify(await marches(p)) === JSON.stringify([[1, '5 voix', ['Ylona']], [2, '2 voix', ['Hugo']], [3, '1 voix', ['Manon']]]), `podium 5/2/1 sur l’écran de ${p.nomJoueur}`);
+  verifie(await t.j[0].locator('main button:has-text("Menteur"), main button:has-text("dossier !")').count() === 0, 'aucun bouton de réaction sous le verdict');
   verifie(await verdict(t.j[3]) === 'C’est toi ! Une gorgée !' && await verdict(t.j[0]) === 'Ylona, une gorgée !' && await verdict(tv) === 'Ylona, une gorgée !', 'verdict personnel pour Ylona, général pour les autres');
   verifie((await t.j[0].textContent('.score')).replace(/\s/g, ' ') === '5 voix sur 8 · 62,5 %', '« 5 voix sur 8 · 62,5 % »');
   const x = await t.j[0].$$eval('.marche', (l) => l.map((m) => [m.dataset.rang, m.getBoundingClientRect().x, m.querySelector('.bloc').getBoundingClientRect().height])); const [un, deux, trois] = ['1', '2', '3'].map((r) => x.find((m) => m[0] === r));
@@ -68,11 +69,11 @@ try {
     if (['vote', 'decompte'].includes(m.v.phase) && m.v.tour.resultat) throw new Error('Résultat partiel'); if (m.v.tour?.bulletins || /jeton|"pour"|"prediction":[^n]/.test(JSON.stringify(public_))) throw new Error('Secret dans la partie publique');
   }
   verifie(true, 'aucune trame réseau ne contient le bulletin d’un autre, un jeton ou un résultat anticipé');
-  await t.j[1].click('.reactions .dossier'); await tv.waitForSelector('.conteur'); verifie((await tv.textContent('.conteur')).includes('Manon a un dossier'), 'une réaction s’affiche partout');
   await l.dblclick('#passer'); await t.attend('choix'); const l2 = await t.lecteur(); verifie(l2 !== l, `la main passe de ${l.nomJoueur} à ${l2.nomJoueur}`);
 
   let r = await tour(['Manon', 'Manon', 'Manon', 'Hugo', 'Hugo', 'Hugo', 'Zoé', 'Zoé'], '332'); let m = await marches(t.j[4]);
-  verifie(m.length === 2 && m[0][0] === 1 && m[0][2].length === 2 && m[1][0] === 3 && /une gorgée chacun/i.test(await verdict(t.j[4])) && await verdict(t.j[1]) === 'C’est toi ! Une gorgée !', '3/3/2 : rangs 1, 1, 3 et une gorgée chacun'); await r.suite();
+  verifie(m.length === 2 && m[0][0] === 1 && m[0][2].length === 2 && m[1][0] === 3 && /une gorgée chacun/i.test(await verdict(t.j[4])) && await verdict(t.j[1]) === 'C’est toi ! Une gorgée !', '3/3/2 : rangs 1, 1, 3 et une gorgée chacun');
+  for (const p of [...t.j, tv]) { const y = await p.$$eval('.rang1 .photo', (l) => l.map((x) => Math.round(x.getBoundingClientRect().top))); if (Math.abs(y[0] - y[1]) > 2) throw new Error(`Premiers ex æquo empilés chez ${p.nomJoueur}`); } verifie(true, 'les deux premiers sont côte à côte sur tous les écrans'); await r.suite();
   r = await tour(['Jean-Christophe', 'Jean-Christophe', 'Jean-Christophe', 'Jean-Christophe', 'Hugo', 'Hugo', 'Zoé', 'Zoé'], '422'); m = await marches(t.j[4]); verifie(m.length === 2 && m[1][0] === 2 && m[1][2].length === 2, '4/2/2 : rangs 1, 2, 2'); await r.suite();
   r = await tour(HUIT.map(() => 'Maximilien'), 'unanime'); verifie(await t.j[0].locator('.unanime').count() === 1 && (await marches(t.j[0])).length === 1, 'unanimité annoncée, places sans voix masquées'); await r.suite();
   r = await tour(['Théo', 'Théo', 'Manon', 'Manon', 'Hugo', 'Hugo', 'Ylona', 'Ylona'], '2222'); verifie(await t.j[0].locator('.podium.grille .rang1 .laureat').count() === 4, 'quatre premiers ex æquo : grille lisible'); await r.suite();

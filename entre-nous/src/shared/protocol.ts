@@ -1,5 +1,5 @@
 /** Messages échangés entre les téléphones et le serveur. À chaque changement incompatible, augmenter PROTOCOLE. */
-import type { Format, Reaction, Surprise } from './config.ts';
+import type { Format, Surprise } from './config.ts';
 import type { Place } from './classement.ts';
 export const PROTOCOLE = 1;
 
@@ -73,7 +73,6 @@ export type C2S =
   | { t: 'ouvrirVote'; tour: string }
   | { t: 'voter'; tour: string; pour: string | null; prediction?: string | number | null }
   | { t: 'joker'; tour: string }
-  | { t: 'reagir'; tour: string; r: Reaction }
   | { t: 'passerMain'; tour: string }
   | { t: 'relever'; tour: string }
   | { t: 'pause'; oui: boolean }
@@ -87,7 +86,6 @@ export type S2C =
   | { t: 'bienvenue'; protocole: number; role: 'joueur' | 'tv'; base: string }
   | { t: 'vue'; v: Vue }
   | { t: 'sync'; c: number; maintenant: number }
-  | { t: 'reaction'; de: string; r: Reaction }
   | { t: 'erreur'; msg: string }
   | { t: 'fin'; raison: Fin };
 
