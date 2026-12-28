@@ -24,7 +24,7 @@ export function Vote({ v }: { v: Vue }) {
       <div className="pied"><Chrono echeance={v.echeance} duree={v.duree} bruit /><Joker v={v} /></div></>
   );
   const choisi = v.joueurs.find((j) => j.id === pour), grille = (sel: string | null, set: (id: string) => void) => (
-    <div className="portraits" data-n={v.joueurs.length > 6 ? 'beaucoup' : 'peu'} role="radiogroup" aria-label="Choisis une personne">{v.joueurs.map((j) => (
+    <div className="portraits" data-n={v.joueurs.length > 9 ? 'beaucoup' : 'peu'} role="radiogroup" aria-label="Choisis une personne">{v.joueurs.map((j) => (
       <button key={j.id} type="button" role="radio" aria-checked={sel === j.id} className="portrait-vote" onClick={() => { son.joue('carte'); set(j.id); }}><Photo j={j} couche={sel === j.id ? <span className="coche"><Icone n="coche" /></span> : null} /><Nom>{j.nom}</Nom>{j.id === moi.id && <small>toi</small>}</button>
     ))}</div>
   );

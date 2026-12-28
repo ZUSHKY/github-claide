@@ -7,7 +7,7 @@ import { net, useNet } from '../net.ts';
 import { Mascotte } from '../art/Mascotte.tsx';
 import { BoutonSon, Chrono, Nom, Photo, Qr, Question } from '../ui/commun.tsx';
 import { Icone } from '../art/Icones.tsx';
-import { Logo } from './Accueil.tsx';
+import { Logo, Vedette } from './Accueil.tsx';
 import { Ceremonie } from './Ceremonie.tsx';
 import { Attente, EcranFin } from './Entree.tsx';
 import { avancee, nomManche, useAmbiance } from './Jeu.tsx';
@@ -30,7 +30,7 @@ function Scene({ v }: { v: Vue }) {
       {jeu && <header className="barre"><div className="avancee"><b>{nomManche(v)}</b><span>{avancee(v)}</span></div>{l && <div className="qui-lit"><Photo j={l} /><span>{nom} {v.phase === 'choix' || v.phase === 'lecture' ? 'a la main' : 'a lu la question'}</span></div>}<span className="numero">Salon {v.code}</span></header>}
       {statut === 'perdu' && <p className="bandeau" role="status">Connexion perdue, on te reconnecte…</p>}
       {v.phase === 'salon' && <div className="corps tv-salon">
-        <section><Logo /><Mascotte pose="dossier" /></section>
+        <section><Logo /><Vedette /></section>
         <section className="tv-qr"><h2 className="titre">Scanne pour entrer</h2><Qr texte={`${base}/j/${v.code}`} /><p className="grand-code">{v.code}</p><p className="adresse">{base.replace(/^https?:\/\//, '')}</p></section>
         <section className="tv-gens"><h2 className="titre">{pluriel(v.joueurs.length, 'suspect')} <small>/ {REGLES.joueursMax}</small></h2><ul>{v.joueurs.map((j) => <li key={j.id} className={j.connecte ? '' : 'absent'}><Photo j={j} /><Nom>{j.nom}</Nom></li>)}</ul></section>
         <p className="tv-regle"><Icone n="verre" />{REGLE_GORGEE}</p></div>}

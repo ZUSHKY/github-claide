@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react';
 import { nettoieCode } from '../../shared/texte.ts';
-import { Etoile, Icone, Tampon } from '../art/Icones.tsx';
-import { Mascotte } from '../art/Mascotte.tsx';
+import { Icone, Tampon } from '../art/Icones.tsx';
+import { Mascotte, Socle } from '../art/Mascotte.tsx';
 import { api } from '../api.ts';
 import { place } from '../memoire.ts';
 import { aller } from '../route.ts';
-import { Bouton, BoutonSon, Rayons } from '../ui/commun.tsx';
+import { Bouton, BoutonSon, Halo } from '../ui/commun.tsx';
 import { Regles } from '../ui/Regles.tsx';
 
 export const Logo = () => (
-  <h1 className="logo" aria-label="Ça reste entre nous"><Etoile className="e1" /><Etoile className="e2" /><Etoile className="e3" /><span aria-hidden="true">ÇA RESTE</span><span aria-hidden="true">ENTRE NOUS</span><Tampon className="confidentiel">CONFIDENTIEL</Tampon></h1>
+  <h1 className="logo" aria-label="Ça reste entre nous"><span aria-hidden="true">ÇA RESTE</span><span aria-hidden="true">ENTRE NOUS</span><Tampon className="confidentiel">CONFIDENTIEL</Tampon></h1>
 );
+
+/** La mascotte sur son plateau lumineux. */
+export const Vedette = () => <div className="vedette"><Socle /><Mascotte pose="dossier" /></div>;
 
 export function Accueil() {
   const [regles, setRegles] = useState(false), [reprise, setReprise] = useState<string | null>(null);
   useEffect(() => { const c = place.derniere(); if (c) void api.resume(c).then((r) => { if (r.ok) setReprise(c); else if (r.statut === 404) place.oublier(c); }); }, []);
   return (
     <main className="ecran accueil">
-      <Rayons />
+      <Halo />
       <header className="barre"><span className="mention">Édition réveillon 2027</span><BoutonSon /></header>
-      <div className="affiche"><Logo /><Mascotte pose="dossier" /><p className="slogan">Des potes, des votes et beaucoup trop de dossiers.</p></div>
+      <div className="affiche"><Logo /><Vedette /><p className="slogan">Des potes, des votes et beaucoup trop de dossiers.</p></div>
       <nav className="pied">
         {reprise && <Bouton genre="or" onClick={() => aller(`/j/${reprise}`)}>Reprendre la partie {reprise}</Bouton>}
         <Bouton id="creer" onClick={() => aller('/creer')}>Créer une partie</Bouton>

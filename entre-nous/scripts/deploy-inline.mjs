@@ -10,7 +10,7 @@ import { extname, join } from 'node:path';
 const CLIENT = 'dist/client', OUT = 'dist/inline';
 if (!existsSync(CLIENT)) throw new Error('Lancer d’abord « npm run build:client ».');
 rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const files = readdirSync(CLIENT, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && types[extname(f.name)]).map((f) => join(f.parentPath, f.name).slice(CLIENT.length).replaceAll('\\', '/'));
 files.forEach((f, i) => copyFileSync(join(CLIENT, f), join(OUT, `f${i}.bin`)));
 writeFileSync(join(OUT, 'worker.ts'), `// Fichier généré par scripts/deploy-inline.mjs

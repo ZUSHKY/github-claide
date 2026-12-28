@@ -3,7 +3,7 @@ import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { JoueurVue, QuestionVue } from '../../shared/protocol.ts';
 import { typo } from '../../shared/texte.ts';
-import { Icone, Intensite } from '../art/Icones.tsx';
+import { Eclat, Icone, Intensite } from '../art/Icones.tsx';
 import { Portrait } from '../art/Portrait.tsx';
 import { net } from '../net.ts';
 import { son } from '../son.ts';
@@ -46,7 +46,7 @@ export function Chrono({ echeance, duree, bruit = false }: { echeance: number | 
   const der = useRef(s);
   useEffect(() => { if (bruit && s !== der.current && s > 0 && s <= 5) son.joue('tic'); der.current = s; }, [s, bruit]);
   if (echeance === null) return null;
-  return <div className={`chrono ${s <= 5 ? 'presse' : ''}`} role="timer" aria-label={`${s} secondes`}><i style={{ transform: `scaleX(${duree ? Math.min(1, reste / duree) : 0})` }} /><b>{s}</b></div>;
+  return <div className={`chrono ${s <= 5 ? 'presse' : ''} ${duree && reste / duree < 0.56 ? 'bas' : ''}`} role="timer" aria-label={`${s} secondes`}><i style={{ transform: `scaleX(${duree ? Math.min(1, reste / duree) : 0})` }} /><b>{s}</b></div>;
 }
 
 /** Boîte de dialogue plein écran sur téléphone. */
@@ -68,17 +68,17 @@ export function Qr({ texte }: { texte: string }) {
     return { d, n };
   }, [texte]);
   // Encre pure sur blanc, avec la marge réglementaire de 4 modules : tous les téléphones le lisent, même dans la pénombre.
-  return <svg className="qr" viewBox={`-4 -4 ${n + 8} ${n + 8}`} role="img" aria-label={`QR code : ${texte}`} data-lien={texte} shapeRendering="crispEdges"><rect x="-4" y="-4" width={n + 8} height={n + 8} fill="#fff" /><path d={d} fill="#191516" /></svg>;
+  return <svg className="qr" viewBox={`-4 -4 ${n + 8} ${n + 8}`} role="img" aria-label={`QR code : ${texte}`} data-lien={texte} shapeRendering="crispEdges"><rect x="-4" y="-4" width={n + 8} height={n + 8} fill="#fff" /><path d={d} fill="#1d0a16" /></svg>;
 }
 
-const TEINTES = ['#E7B653', '#C62D32', '#FFF1D2', '#2F6F6A', '#E89B8B'];
+const TEINTES = ['#FFD583', '#FF7DB4', '#FFF4DF', '#B987D6', '#E23E5C'];
 export function Confettis({ n = 44 }: { n?: number }) {
   const l = useMemo(() => Array.from({ length: n }, (_, i) => ({ left: `${Math.random() * 100}%`, background: TEINTES[i % TEINTES.length], animationDelay: `${Math.random() * 1.4}s`, animationDuration: `${2.2 + Math.random() * 1.8}s`, '--x': `${Math.random() * 8 - 4}rem`, '--r': `${Math.random() * 900 - 450}deg`, borderRadius: i % 4 === 0 ? '50%' : '1px' }) as React.CSSProperties), [n]);
   return <div className="confettis" aria-hidden="true">{l.map((s, i) => <i key={i} style={s} />)}</div>;
 }
 
-/** Rayons sérigraphiés, tracés en aplats. */
-export const Rayons = ({ n = 20 }: { n?: number }) => <svg className="rayons" viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: n }, (_, i) => { const a = (i * 2 * Math.PI) / n, b = a + Math.PI / n; return <path key={i} d={`M0 0L${200 * Math.cos(a)} ${200 * Math.sin(a)}L${200 * Math.cos(b)} ${200 * Math.sin(b)}Z`} />; })}</svg>;
+/** Projecteur et éclats de lumière, derrière les écrans d'ambiance. */
+export const Halo = () => <div className="halo" aria-hidden="true"><i /><Eclat className="a" /><Eclat className="b" /></div>;
 
 /** Petits messages passagers. */
 export function Annonces() {

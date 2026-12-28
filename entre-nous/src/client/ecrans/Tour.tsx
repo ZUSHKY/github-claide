@@ -8,7 +8,7 @@ import { Icone, Intensite, Tampon } from '../art/Icones.tsx';
 import { Mascotte } from '../art/Mascotte.tsx';
 import { net } from '../net.ts';
 import { son } from '../son.ts';
-import { Bouton, Chrono, Photo, Question, Rayons, useMaintenant } from '../ui/commun.tsx';
+import { Bouton, Chrono, Photo, Question, Halo, useMaintenant } from '../ui/commun.tsx';
 import { Podium } from '../ui/Podium.tsx';
 
 export const joueur = (v: Vue, id: string | null | undefined): JoueurVue | undefined => v.joueurs.find((j) => j.id === id);
@@ -17,7 +17,7 @@ const nomLecteur = (v: Vue) => joueur(v, v.lecteurId)?.nom ?? 'Quelqu’un';
 export function Manche({ v }: { v: Vue }) {
   const m = v.manche === null ? FUITE : MANCHES[v.manche]!;
   return (
-    <div className="corps centre annonce-manche" key={m.nom}><Rayons n={16} />
+    <div className="corps centre annonce-manche" key={m.nom}><Halo />
       <div className="paquet" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className="dos" style={{ '--i': i } as React.CSSProperties} />)}</div>
       <p className="numero">{v.manche === null ? 'Tour bonus' : `Manche ${v.manche + 1} sur 5`}</p><h2 className="titre geant">{m.nom}</h2><p className="mot">{m.mot}</p>
     </div>
@@ -44,7 +44,7 @@ export function Choix({ v }: { v: Vue }) {
 /** Écran d'attente des autres joueurs et de la TV : jamais la question. */
 export function Patience({ v, titre, texte, children }: { v: Vue; titre: string; texte: string; children?: React.ReactNode }) {
   const l = joueur(v, v.lecteurId);
-  return <div className="corps centre patience-tour"><Rayons n={16} /><div className="duo-mascotte"><Mascotte pose={v.phase === 'lecture' ? 'lecture' : 'dossier'} />{l && <Photo j={l} />}</div><h2 className="titre">{titre}</h2><p>{texte}</p>{l && !l.connecte && <p className="note">{l.nom} a décroché. Quelqu’un prendra le relais dans quelques secondes.</p>}{children}</div>;
+  return <div className="corps centre patience-tour"><Halo /><div className="duo-mascotte"><Mascotte pose={v.phase === 'lecture' ? 'lecture' : 'dossier'} />{l && <Photo j={l} />}</div><h2 className="titre">{titre}</h2><p>{texte}</p>{l && !l.connecte && <p className="note">{l.nom} a décroché. Quelqu’un prendra le relais dans quelques secondes.</p>}{children}</div>;
 }
 
 /** Le joker, discret : personne ne saura qui l'a joué. */
@@ -70,7 +70,7 @@ export function Lecture({ v }: { v: Vue }) {
 export function Surprise({ v }: { v: Vue }) {
   const s = v.tour!.surprise!, d = SURPRISES[s], avocat = joueur(v, v.tour!.avocatId);
   return (
-    <div className={`corps centre surprise s-${s}`}><Rayons n={12} /><p className="numero">Règle surprise</p><span className="medaillon"><Icone n={s} /></span><h2 className="titre geant">{d.nom}</h2><p className="mot">{d.regle}</p>
+    <div className={`corps centre surprise s-${s}`}><Halo /><p className="numero">Règle surprise</p><span className="medaillon"><Icone n={s} /></span><h2 className="titre geant">{d.nom}</h2><p className="mot">{d.regle}</p>
       {avocat && <div className="designe"><Photo j={avocat} /><p>{avocat.id === v.moi?.id ? 'C’est toi, cher maître.' : `Maître ${avocat.nom}, préparez votre plaidoirie.`}</p></div>}</div>
   );
 }

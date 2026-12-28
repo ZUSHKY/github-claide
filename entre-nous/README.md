@@ -76,7 +76,7 @@ src/server/questions.json   les 100 questions officielles, jamais envoyées d'av
 src/server/moteur/     pioche.ts (tirage), salon.ts (phases, votes, vues), palmares.ts (prix)
 src/server/node.ts     hébergement Node
 src/server/worker.ts   hébergement Cloudflare
-src/client/            React : écrans, podium, dessins SVG, bruitages synthétisés
+src/client/            React : écrans, podium, images 3D, bruitages synthétisés
 tests/                 unitaires et parties en navigateurs
 ```
 
@@ -93,4 +93,7 @@ Textes des questions : `src/server/questions.json`. Intensités et règles de ti
 
 ## Ressources
 
-Mascotte, portraits, icônes et bruitages créés pour ce jeu. Polices [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed), [DM Sans](https://fonts.google.com/specimen/DM+Sans) et [IBM Plex Mono](https://fonts.google.com/specimen/IBM+Plex+Mono), licence SIL Open Font, servies par le jeu lui-même.
+- Portraits, mascotte et trophée 3D : images fournies par l'auteur du projet (créées avec ChatGPT), recadrées et allégées dans `src/client/images/`.
+- Style « Midnight Bordeaux » : couleurs et dégradés en tête de `src/client/style.css`. Icônes, podium, décors et bruitages créés pour ce jeu.
+- Icônes de l'application et image de partage : `node scripts/images.mjs`, serveur lancé.
+- Polices [Poppins](https://fonts.google.com/specimen/Poppins), [Nunito](https://fonts.google.com/specimen/Nunito) et [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk), licence SIL Open Font, servies par le jeu lui-même.
