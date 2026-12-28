@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
 import { nettoieCode } from '../../shared/texte.ts';
-import { Icone, Tampon } from '../art/Icones.tsx';
-import { Mascotte, Socle } from '../art/Mascotte.tsx';
+import { Icone } from '../art/Icones.tsx';
+import { Socle } from '../art/Mascotte.tsx';
+import logo from '../images/logo.webp';
 import { api } from '../api.ts';
 import { place } from '../memoire.ts';
 import { aller } from '../route.ts';
 import { Bouton, BoutonSon, Halo } from '../ui/commun.tsx';
 import { Regles } from '../ui/Regles.tsx';
 
-export const Logo = () => (
-  <h1 className="logo" aria-label="Ça reste entre nous"><span aria-hidden="true">ÇA RESTE</span><span aria-hidden="true">ENTRE NOUS</span><Tampon className="confidentiel">CONFIDENTIEL</Tampon></h1>
-);
-
-/** La mascotte sur son plateau lumineux. */
-export const Vedette = () => <div className="vedette"><Socle /><Mascotte pose="dossier" /></div>;
+/** Le logo, avec la mascotte qui dépasse, posé sur son plateau lumineux. */
+export const Logo = () => <h1 className="logo"><Socle /><img src={logo} width={1080} height={710} alt="Ça reste entre nous" draggable={false} /></h1>;
 
 export function Accueil() {
   const [regles, setRegles] = useState(false), [reprise, setReprise] = useState<string | null>(null);
@@ -22,7 +19,7 @@ export function Accueil() {
     <main className="ecran accueil">
       <Halo />
       <header className="barre"><span className="mention">Édition réveillon 2027</span><BoutonSon /></header>
-      <div className="affiche"><Logo /><Vedette /><p className="slogan">Des potes, des votes et beaucoup trop de dossiers.</p></div>
+      <div className="affiche"><Logo /><p className="slogan">Des potes, des votes et beaucoup trop de dossiers.</p></div>
       <nav className="pied">
         {reprise && <Bouton genre="or" onClick={() => aller(`/j/${reprise}`)}>Reprendre la partie {reprise}</Bouton>}
         <Bouton id="creer" onClick={() => aller('/creer')}>Créer une partie</Bouton>

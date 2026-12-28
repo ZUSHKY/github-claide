@@ -93,7 +93,7 @@ Textes des questions : `src/server/questions.json`. Intensités et règles de ti
 
 ## Ressources
 
-- Portraits, mascotte et trophée 3D : images fournies par l'auteur du projet (créées avec ChatGPT), recadrées et allégées dans `src/client/images/`.
+- Logo, portraits, mascotte et trophée 3D : images fournies par l'auteur du projet (créées avec ChatGPT), recadrées et allégées dans `src/client/images/`.
 - Style « Midnight Bordeaux » : couleurs et dégradés en tête de `src/client/style.css`. Icônes, podium, décors et bruitages créés pour ce jeu.
 - Icônes de l'application et image de partage : `node scripts/images.mjs`, serveur lancé.
 - Polices [Poppins](https://fonts.google.com/specimen/Poppins), [Nunito](https://fonts.google.com/specimen/Nunito) et [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk), licence SIL Open Font, servies par le jeu lui-même.
