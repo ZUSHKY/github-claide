@@ -1,0 +1,502 @@
+[
+  {
+    "id": 1,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a déjà fantasmé sur quelqu'un autour de cette table ?"
+  },
+  {
+    "id": 2,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous aurait le plus de problèmes si son historique de navigation était diffusé sur la télé ce soir ?"
+  },
+  {
+    "id": 3,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a probablement déjà simulé un orgasme ?"
+  },
+  {
+    "id": 4,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a déjà imaginé à quoi ressemblerait une relation avec le partenaire d'un pote ?"
+  },
+  {
+    "id": 5,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a les fantasmes les plus improbables ?"
+  },
+  {
+    "id": 6,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a déjà stalké un ex jusqu'à retrouver le profil Facebook de sa mère ?"
+  },
+  {
+    "id": 7,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous possède un dossier caché dans sa galerie photo ?"
+  },
+  {
+    "id": 8,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a déjà envoyé une photo intime à plusieurs personnes en faisant croire qu'elle était exclusive ?"
+  },
+  {
+    "id": 9,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous a probablement déjà menti sur ses performances au lit ?"
+  },
+  {
+    "id": 10,
+    "categorie": "Les petits secrets inavouables",
+    "texte": "Qui parmi nous aurait le plus peur de laisser son téléphone déverrouillé au milieu de la table pendant dix minutes ?"
+  },
+  {
+    "id": 11,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous serait capable de coucher avec quelqu'un uniquement pour avoir un endroit où dormir ?"
+  },
+  {
+    "id": 12,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous serait le plus susceptible de participer à un plan à trois ?"
+  },
+  {
+    "id": 13,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous pourrait coucher avec quelqu'un dont il ne partage même pas la langue ?"
+  },
+  {
+    "id": 14,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous a probablement déjà fait l'amour pendant que ses potes étaient dans la pièce d'à côté ?"
+  },
+  {
+    "id": 15,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous serait capable de faire payer un abonnement pour voir ses pieds ?"
+  },
+  {
+    "id": 16,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous serait le plus susceptible de fréquenter un club libertin ?"
+  },
+  {
+    "id": 17,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous pourrait se faire surprendre en plein rapport pendant une soirée entre amis ?"
+  },
+  {
+    "id": 18,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous serait capable de repartir avec quelqu'un après avoir juré toute la soirée qu'il était moche ?"
+  },
+  {
+    "id": 19,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous pourrait développer des sentiments après un plan cul pourtant très clairement défini ?"
+  },
+  {
+    "id": 20,
+    "categorie": "Après minuit, on assume",
+    "texte": "Qui parmi nous aurait le plus de facilité à gagner sa vie sur OnlyFans ?"
+  },
+  {
+    "id": 21,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous pourrait tromper son partenaire et réussir à lui faire croire que c'est de sa faute ?"
+  },
+  {
+    "id": 22,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous serait capable de créer un faux compte Instagram pour tester la fidélité de son partenaire ?"
+  },
+  {
+    "id": 23,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous pourrait supprimer des messages avant de rentrer chez lui ?"
+  },
+  {
+    "id": 24,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous serait capable de garder quelqu'un sous le coude au cas où son couple ne fonctionnerait pas ?"
+  },
+  {
+    "id": 25,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous pourrait faire une crise de jalousie à cause d'un rêve ?"
+  },
+  {
+    "id": 26,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous serait capable de vérifier les abonnements Instagram de son partenaire tous les soirs ?"
+  },
+  {
+    "id": 27,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous pourrait avoir deux familles dans deux régions différentes ?"
+  },
+  {
+    "id": 28,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous pourrait dire « je ne suis pas prêt pour une relation » et être en couple trois jours après ?"
+  },
+  {
+    "id": 29,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous serait capable de coucher avec son ex juste pour vérifier qu'il n'a plus de sentiments ?"
+  },
+  {
+    "id": 30,
+    "categorie": "Les red flags ambulants",
+    "texte": "Qui parmi nous est le genre de personne dont on conseillerait à son meilleur ami de se méfier sentimentalement ?"
+  },
+  {
+    "id": 31,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous pourrait embrasser quelqu'un ce soir et prétendre demain ne se souvenir de rien ?"
+  },
+  {
+    "id": 32,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous serait capable de pisser dans une armoire en pensant être aux toilettes ?"
+  },
+  {
+    "id": 33,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous pourrait finir à poil sans que personne ne comprenne pourquoi ?"
+  },
+  {
+    "id": 34,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous serait capable d'appeler son ex à minuit pour lui souhaiter la bonne année, puis de pleurer ?"
+  },
+  {
+    "id": 35,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous pourrait se faire virer de sa propre soirée ?"
+  },
+  {
+    "id": 36,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous serait capable de se réveiller avec un tatouage réalisé par un pote bourré ?"
+  },
+  {
+    "id": 37,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous pourrait finir en garde à vue pour avoir voulu défendre un inconnu ?"
+  },
+  {
+    "id": 38,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous serait capable de raconter toute sa vie sexuelle à un chauffeur Uber ?"
+  },
+  {
+    "id": 39,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous pourrait se réveiller avec un bleu énorme, 14 appels manqués et absolument aucune explication ?"
+  },
+  {
+    "id": 40,
+    "categorie": "Bourré, mais responsable de ses actes",
+    "texte": "Qui parmi nous serait capable de gâcher le décompte du Nouvel An en vomissant à 23 h 59 ?"
+  },
+  {
+    "id": 41,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous coucherait avec l'ex d'un pote pour 1 000 € ?"
+  },
+  {
+    "id": 42,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous le ferait gratuitement ?"
+  },
+  {
+    "id": 43,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous serait capable de révéler le plus gros secret du groupe contre un voyage tous frais payés ?"
+  },
+  {
+    "id": 44,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous possède probablement un deuxième groupe de discussion pour critiquer le premier ?"
+  },
+  {
+    "id": 45,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous serait capable de laisser son pote rentrer seul à pied pour conclure ?"
+  },
+  {
+    "id": 46,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous ferait semblant de ne pas reconnaître un pote en public s'il avait honte de sa tenue ?"
+  },
+  {
+    "id": 47,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous est le plus susceptible de raconter une anecdote gênante sur toi pour faire rire son crush ?"
+  },
+  {
+    "id": 48,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous pourrait ne pas venir à ton mariage parce qu'il a trouvé des billets d'avion pas chers ?"
+  },
+  {
+    "id": 49,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous serait capable de mentir sous serment pour protéger son meilleur pote ?"
+  },
+  {
+    "id": 50,
+    "categorie": "Les vrais potes… ou presque",
+    "texte": "Qui parmi nous pourrait vendre l'intégralité des conversations du groupe pour 500 € ?"
+  },
+  {
+    "id": 51,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous se pense beaucoup plus attirant qu'il ne l'est réellement ?"
+  },
+  {
+    "id": 52,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous a le plus besoin de validation du sexe qui l'attire ?"
+  },
+  {
+    "id": 53,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous serait le plus rapidement célibataire si son partenaire pouvait lire dans ses pensées ?"
+  },
+  {
+    "id": 54,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous a probablement déjà été le sujet d'une conversation commençant par « je l'adore, mais… » ?"
+  },
+  {
+    "id": 55,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous a les goûts les plus catastrophiques en matière de partenaires ?"
+  },
+  {
+    "id": 56,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous serait capable de tomber amoureux de quelqu'un uniquement parce qu'il lui a donné un peu d'attention ?"
+  },
+  {
+    "id": 57,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous serait le plus susceptible de devenir insupportable après six mois de musculation ?"
+  },
+  {
+    "id": 58,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous aurait le plus de difficultés à séduire sans alcool ?"
+  },
+  {
+    "id": 59,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous est le plus susceptible de faire une scène parce qu'il n'a pas été invité à une soirée où il ne serait même pas venu ?"
+  },
+  {
+    "id": 60,
+    "categorie": "Les vérités qui peuvent piquer",
+    "texte": "Qui parmi nous est objectivement le moins bien placé pour donner des conseils amoureux ?"
+  },
+  {
+    "id": 61,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous parle le plus de sexe mais en fait probablement le moins ?"
+  },
+  {
+    "id": 62,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous a probablement déjà googlé « comment être meilleur au lit » ?"
+  },
+  {
+    "id": 63,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous serait capable de mettre une playlist spécialement préparée pour coucher ?"
+  },
+  {
+    "id": 64,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous serait le plus susceptible de se regarder dans le miroir pendant un rapport ?"
+  },
+  {
+    "id": 65,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous pourrait demander un débriefing et une note sur 10 après un rapport ?"
+  },
+  {
+    "id": 66,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous a probablement déjà eu une aventure qu'il nierait même sous détecteur de mensonges ?"
+  },
+  {
+    "id": 67,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous serait capable de s'endormir pendant les préliminaires ?"
+  },
+  {
+    "id": 68,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous pourrait appeler son partenaire par le prénom de son ex au pire moment possible ?"
+  },
+  {
+    "id": 69,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous possède probablement le plus de sextoys ?"
+  },
+  {
+    "id": 70,
+    "categorie": "Les performances et les dossiers",
+    "texte": "Qui parmi nous serait capable de mettre une pause en plein rapport pour récupérer une récompense quotidienne sur un jeu mobile ?"
+  },
+  {
+    "id": 71,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous vendrait une photo de ses pieds pour 15 € ?"
+  },
+  {
+    "id": 72,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous accepterait de se faire tatouer le prénom de son ex sur une fesse pour 2 000 € ?"
+  },
+  {
+    "id": 73,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous quitterait son partenaire pour 10 millions d'euros ?"
+  },
+  {
+    "id": 74,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous accepterait de passer six mois en prison à la place d'un milliardaire pour un million d'euros ?"
+  },
+  {
+    "id": 75,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous accepterait de laisser ses parents lire tous ses messages privés pour 5 000 € ?"
+  },
+  {
+    "id": 76,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous pourrait devenir sugar baby si l'occasion se présentait ?"
+  },
+  {
+    "id": 77,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous accepterait de montrer son historique de navigation sur la télé maintenant pour 100 € ?"
+  },
+  {
+    "id": 78,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous serait capable de vendre sa culotte ou son caleçon usagé sur Internet ?"
+  },
+  {
+    "id": 79,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous accepterait de vivre avec son ex pendant un an pour ne plus payer de loyer ?"
+  },
+  {
+    "id": 80,
+    "categorie": "Tout le monde a un prix",
+    "texte": "Qui parmi nous pourrait participer à une téléréalité de rencontres alors qu'il est déjà en couple ?"
+  },
+  {
+    "id": 81,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous a probablement déjà menti pendant cette partie ?"
+  },
+  {
+    "id": 82,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous serait le plus susceptible d'avoir tenté quelque chose avec une autre personne présente ce soir si tout le monde était célibataire ?"
+  },
+  {
+    "id": 83,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous pourrait avoir un crush secret sur un membre du groupe ?"
+  },
+  {
+    "id": 84,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous serait le plus susceptible de changer de partenaire si on organisait un échange de couples ?"
+  },
+  {
+    "id": 85,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous pourrait avoir déjà supprimé une conversation avec quelqu'un présent ce soir ?"
+  },
+  {
+    "id": 86,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous serait le plus susceptible de raconter une version très édulcorée de son passé amoureux à son partenaire actuel ?"
+  },
+  {
+    "id": 87,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous pourrait avoir une aventure secrète sans que personne dans le groupe ne s'en doute ?"
+  },
+  {
+    "id": 88,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous serait le plus gêné si toutes les personnes avec lesquelles il a couché entraient maintenant dans la pièce ?"
+  },
+  {
+    "id": 89,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous est le plus susceptible de faire semblant de rire alors qu'une question vient de toucher beaucoup trop juste ?"
+  },
+  {
+    "id": 90,
+    "categorie": "Là, on commence à jouer dangereusement",
+    "texte": "Qui parmi nous risque d'avoir une discussion très sérieuse dans la voiture en rentrant ce soir ?"
+  },
+  {
+    "id": 91,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous pourrait commencer 2027 avec une rupture ?"
+  },
+  {
+    "id": 92,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous pourrait se réveiller le 1er janvier à côté d'une personne inattendue ?"
+  },
+  {
+    "id": 93,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous annoncera un bébé en septembre 2027 à cause de cette soirée ?"
+  },
+  {
+    "id": 94,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous serait capable de finir l'année avec un bracelet électronique ?"
+  },
+  {
+    "id": 95,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous pourrait lancer un business douteux à Dubaï en 2027 ?"
+  },
+  {
+    "id": 96,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous pourrait se retrouver dans une vidéo virale avec la mention « individu activement recherché » ?"
+  },
+  {
+    "id": 97,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous pourrait finir dans une émission de télé pour raconter qu'il s'est fait arnaquer sentimentalement ?"
+  },
+  {
+    "id": 98,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous est le plus susceptible de se faire quitter à cause d'une capture d'écran ?"
+  },
+  {
+    "id": 99,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous mériterait que son année 2026 soit adaptée en série Netflix interdite aux moins de 18 ans ?"
+  },
+  {
+    "id": 100,
+    "categorie": "Le dernier round — Bonne année quand même",
+    "texte": "Qui parmi nous aurait finalement préféré qu'on fasse un Uno ce soir ?"
+  }
+]

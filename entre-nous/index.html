@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Ça reste entre nous</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="description" content="Des potes, des votes et beaucoup trop de dossiers. Le jeu de soirée à votes secrets, de 3 à 16 joueurs, sans compte ni installation.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#591526">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Entre nous">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ça reste entre nous">
+  <meta property="og:description" content="Des potes, des votes et beaucoup trop de dossiers.">
+  <meta property="og:image" content="/og.jpg">
+  <link rel="icon" href="/icones/64.png">
+  <link rel="apple-touch-icon" href="/icones/180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <style>html{background:#591526}</style>
+  <script>
+    // Un fichier du jeu manque (mise en ligne en cours, réseau faible) : on recharge, cinq fois au plus.
+    addEventListener('error', function (e) {
+      var t = e.target;
+      if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+      try { var n = +(sessionStorage.renRecharge || 0); if (n > 4) return; sessionStorage.renRecharge = n + 1; setTimeout(function () { location.reload(); }, 1200 + n * 1500); } catch (x) {}
+    }, true);
+    addEventListener('load', function () { setTimeout(function () { try { if (document.querySelector('#app *')) sessionStorage.removeItem('renRecharge'); } catch (x) {} }, 3000); });
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <noscript>Ce jeu a besoin de JavaScript.</noscript>
+  <script type="module" src="/src/client/main.tsx"></script>
+</body>
+</html>
