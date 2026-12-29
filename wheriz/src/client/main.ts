@@ -1,8 +1,9 @@
 import './style.css';
 import './theme.ts';
-import { Vuecarte, initiales } from './carte.ts';
+import { Vuecarte } from './carte.ts';
 import { autour, CARBURANTS, peageEstime, peageEuros, plein, prixMoyen, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
-import { attente, bouton, bulle, compter, perles, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
+import { attente, auto, bouton, bulle, compter, perles, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
+import { ranger, type Rang } from './cortege.ts';
 import { garder, h, svg } from './dom.ts';
 import { duree, euros, heure, ilYA, km, kmDits, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
@@ -158,7 +159,7 @@ function gererSuivi() {
 function commencerDirect() { const r = resteRoute() ?? guide?.route; if (r) meneur.tracer(r.ligne); publierDirect(); }
 function publierDirect() {
   const f = position.dernier, a = avancee; if (!meneur.actif || !f || !a || !dest) return;
-  meneur.publier({ lat: a.ecart < 40 ? a.lat : f.lat, lon: a.ecart < 40 ? a.lon : f.lon, cap: a.cap, ville: villeDe(dest), but: { lat: dest.lat, lon: dest.lon }, arrivee: Date.now() + a.resteS * 1000, reste: Math.max(0, a.reste), simule: !!position.simulation });
+  meneur.publier({ lat: a.ecart < 40 ? a.lat : f.lat, lon: a.ecart < 40 ? a.lon : f.lon, cap: a.cap, ville: villeDe(dest), but: { lat: dest.lat, lon: dest.lon }, arrivee: Date.now() + a.resteS * 1000, reste: Math.max(0, a.reste), simule: !!position.simulation, couleur: maCouleur() });
 }
 
 // ─────────── Plein intelligent ───────────
@@ -409,9 +410,12 @@ function demanderNom(ensuite: () => void, titre = 'Ta voiture dans le convoi', n
   const f = fenetre(titre, [h('label.champ', ic('profil'), champ), choixCouleur(p), h('p.note', note), bouton('principal', 'Continuer', valider, { id: 'valider-nom' })]);
   champ.focus();
 }
+const TEINTES = ['framboise', 'orange', 'violette', 'bleue', 'verte', 'jaune', 'bordeaux', 'turquoise'];
+/** La couleur de ma voiture : celle du convoi, qui évite les doublons, sinon la mienne. */
+const maCouleur = () => liaison.vue?.membres.find((m) => m.id === liaison.vue!.moi)?.couleur ?? memoire.profil().couleur;
 function choixCouleur(p: { couleur: number }, change?: () => void): HTMLElement {
-  const g = h('div.couleurs', { role: 'group', 'aria-label': 'Couleur' });
-  const peindre = () => g.replaceChildren(...Array.from({ length: 8 }, (_, i) => h(`button.c${i}`, { type: 'button', 'aria-label': `Couleur ${i + 1}`, 'aria-pressed': String(i === p.couleur), onclick: () => { p.couleur = i; peindre(); change?.(); } })));
+  const g = h('div.couleurs', { role: 'group', 'aria-label': 'Couleur de ta voiture' });
+  const peindre = () => g.replaceChildren(...Array.from({ length: 8 }, (_, i) => h('button', { type: 'button', 'aria-label': `Voiture ${TEINTES[i]}`, 'aria-pressed': String(i === p.couleur), onclick: () => { p.couleur = i; vibrer(8); peindre(); change?.(); } }, auto(i, 60))));
   peindre(); return g;
 }
 function contenuConvoi(): Node[] {
@@ -428,32 +432,43 @@ function contenuConvoi(): Node[] {
   };
   const qr = () => { const q = qrcode(0, 'M'); q.addData(lienConvoi(code)); q.make(); const n = q.getModuleCount(); let p = ''; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`; return svg(`<path fill="#fff" d="M-3-3h${n + 6}v${n + 6}h-${n + 6}z"/><path fill="#0f1b33" d="${p}"/>`, `-3 -3 ${n + 6} ${n + 6}`, 'qr'); };
   const seul = (v?.membres.length ?? 1) < 2;
+  const invitation = h('div.code', h('span', h('small', 'Code du convoi'), h('b#code-convoi', joli(code))), bouton(seul ? 'principal' : 'secondaire', 'Inviter', () => void partager(), { icone: 'partager' }));
   return garder(
-    h('div.code', h('span', h('small', 'Code'), h('b#code-convoi', joli(code))), bouton('principal', 'Inviter', () => void partager(), { icone: 'partager' })),
-    seul && qr(),
+    seul && h('div.tube.invitation', qr(), h('b', 'Fais scanner ce code'), h('small', 'ou envoie le lien à tes proches')),
+    seul && invitation,
     !liaison.enLigne && attente('Connexion au convoi'),
-    v && h('ul.membres', v.membres.map((m) => ligneMembre(m, v))),
+    v && cortege(v, seul),
     v?.destination && (!dest || distance(dest, v.destination) > 200) && h('div.proposition', h('span', h('small', 'Destination du convoi'), h('b', v.destination.nom)), bouton('principal', 'Y aller', () => { dialogueConvoi?.fermer(); if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); })),
     v && dest && (!v.destination || distance(dest, v.destination) > 200) && bouton('secondaire', `Emmener le convoi à ${dest.nom}`, () => { liaison.envoyer({ t: 'destination', e: enEndroit(dest!) }); }, { icone: 'repere' }),
     v && !seul && blocPause(v),
     v && !seul && h('h3', 'Prévenir le convoi'),
-    v && !seul && h('div.phrases', (Object.keys(PHRASES) as Phrase[]).filter((k) => k !== 'arrive').map((k) => h('button', { type: 'button', onclick: () => { if (liaison.envoyer({ t: 'phrase', k })) { dialogueConvoi?.fermer(); bulle(`Envoyé : ${PHRASES[k]}`); } } }, PHRASES[k]))),
+    v && !seul && h('div.phrases', (Object.keys(PHRASES) as Phrase[]).filter((k) => k !== 'arrive').map((k) => h('button', { type: 'button', onclick: () => { if (liaison.envoyer({ t: 'phrase', k })) { dialogueConvoi?.fermer(); bulle(`Envoyé : ${PHRASES[k]}`); } } }, gros(DESSIN_PHRASE[k]), h('span', PHRASES[k])))),
+    !seul && invitation,
     h('p.note', 'Ta position n’est visible que par ce convoi.'),
-    bouton('lien', 'Quitter le convoi et effacer ma position', () => { liaison.quitter(); carte.convoi([], [], ''); if (mode === 'accueil') rendre(); boutons(); rafraichirConvoi(); if (location.hash) history.replaceState(null, '', location.pathname); }, { id: 'quitter-convoi' }),
+    bouton('lien', 'Quitter le convoi et effacer ma position', () => { liaison.quitter(); carte.convoi([], [], ''); carte.peindre(maCouleur()); if (mode === 'accueil') rendre(); boutons(); rafraichirConvoi(); if (location.hash) history.replaceState(null, '', location.pathname); }, { id: 'quitter-convoi' }),
   );
 }
-function ligneMembre(m: Membre, v: Vue): HTMLElement {
-  const moi = m.id === v.moi, ici = position.dernier; let ou = 'position pas encore reçue';
-  if (moi) ou = 'toi';
-  else if (m.pos && ici) {
-    const r = guide?.route, p = r && avancee ? projeter(m.pos, r.ligne, r.cumul) : null;
-    // Même route que moi : on dit qui est devant ou derrière. Sinon, la distance à vol d'oiseau.
-    ou = p && p.ecart < 300 ? (Math.abs(p.s - avancee!.s) < 150 ? 'juste à côté' : `${km(Math.abs(p.s - avancee!.s))} ${p.s > avancee!.s ? 'devant' : 'derrière'}`) : `à ${km(distance(ici, m.pos))}`;
-  }
-  if (!m.enLigne) ou = `hors ligne ${ilYA(v.maintenant - m.vu)}`;
-  return h('li', { class: m.enLigne ? '' : 'loin' }, h(`span.pastille.c${m.couleur}`, initiales(m.nom)), h('span', h('b', m.nom), h('small', ou)), !moi && m.enLigne && m.pos?.arrivee && h('span.eta', heure(m.pos.arrivee)));
+const DESSIN_PHRASE: Record<Phrase, Parameters<typeof gros>[0]> = { pause: 'pause', essence: 'pompe', attends: 'horloge', perdu: 'perdu', ok: 'ok', arrive: 'ok' };
+/** Les voitures dans l'ordre de la route, reliées par les perles du logo. */
+function cortege(v: Vue, seul: boolean): HTMLElement {
+  const x = maRoute(), { route: rangs, ailleurs } = ranger(v.membres, v.moi, (m) => {
+    if (!x) return null;
+    if (m.id === v.moi) return x.s;
+    const p = m.pos && projeter(m.pos, x.r.ligne, x.r.cumul); return p && p.ecart < 300 ? p.s : null;
+  });
+  return h(seul ? 'div.cortege' : 'div.cortege.tube', h('ul.membres',
+    rangs.map((r, i) => voitureDuConvoi(r.m, v, r, rangs.length > 1 && i === 0)),
+    ailleurs.length > 0 && rangs.length > 0 && h('small.a-part', 'Pas encore sur ta route'),
+    ailleurs.map((m) => voitureDuConvoi(m, v, null, false))));
+}
+function voitureDuConvoi(m: Membre, v: Vue, r: Rang<Membre> | null, tete: boolean): HTMLElement {
+  const moi = m.id === v.moi, ici = position.dernier;
+  const ou = !m.enLigne ? `hors ligne ${ilYA(v.maintenant - m.vu)}` : moi ? (tete ? 'toi, en tête' : 'toi') : r?.avance != null ? (Math.abs(r.avance) < 150 ? 'juste à côté' : `${tete ? 'en tête, ' : ''}${km(Math.abs(r.avance))} ${r.avance > 0 ? 'devant' : 'derrière'}`) : m.pos && ici ? `à ${km(distance(ici, m.pos))}` : 'position pas encore reçue';
+  return h('li', { class: m.enLigne ? '' : 'loin' }, r?.ecart != null && h('span.ecart', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('small', r.ecart < 50 ? 'collées' : km(r.ecart))),
+    auto(m.couleur, 58), h('span.qui', h('b', m.nom), h('small', ou)), !moi && m.enLigne && m.pos?.arrivee && h('span.eta', heure(m.pos.arrivee), h('small', 'arrivée')));
 }
 function surVue(v: Vue, avant: Vue | null) {
+  carte.peindre(maCouleur());
   carte.convoi(v.membres, v.signaux, v.moi);
   if (!avant || !v.membres.find((m) => m.id === v.moi)?.pos && Date.now() - dernierEnvoi > 1500) partager(true);
   const nom = (id: string) => v.membres.find((m) => m.id === id)?.nom ?? 'Quelqu’un';
@@ -550,7 +565,7 @@ function contenuVote(): Node[] {
       h('span.haut-arret', h('b', o.nom), x.resultat === i && h('span.retenu', 'Retenu')), h('span.ou-arret', situer(o).texte),
       h('span.atout', ATOUTS[o.atout], o.prix !== null && ` · ${o.carburant} ${prixLitre(o.prix).replace(' ', '\u00a0')}`),
       h('span.services', o.services.map((k) => h('span', ic(k), SERVICES[k]))),
-      h('span.votants', v.membres.filter((m) => x.voix[m.id] === i).map((m) => h(`span.pastille.c${m.couleur}`, { 'aria-label': m.nom }, initiales(m.nom)))))),
+      h('span.votants', v.membres.filter((m) => x.voix[m.id] === i).map((m) => h('span.votant', auto(m.couleur, 34), m.nom))))),
     x.resultat === -1 && h('p.note', 'Personne n’a choisi d’arrêt cette fois.'),
     ouvert && h('div.duo', h('button.secondaire', { type: 'button', id: 'je-passe', 'aria-pressed': String(mien === -1), onclick: () => voter(-1) }, mien === -1 ? 'Tu passes ton tour' : 'Je passe'), x.de === v.moi && bouton('secondaire', 'Clore le vote', () => { liaison.envoyer({ t: 'vote-fermer' }); }, { id: 'clore-vote' })),
     ouvert && h('p.note', `${Object.keys(x.voix).length} réponse${Object.keys(x.voix).length > 1 ? 's' : ''} sur ${enLigne}. Fin du vote dans ${reste < 60 ? `${reste} s` : `${Math.floor(reste / 60)} min ${String(reste % 60).padStart(2, '0')}`}.`));
@@ -582,7 +597,7 @@ function ouvrirProfil() {
   let voix = estMuet() ? 'non' : 'oui';
   const f = fenetre('Mon profil', [
     h('div.identite', mascotte('coucou', 92), h('div', logo(150), h('small', 'Tes réglages restent sur ce téléphone.'))),
-    h('label.champ', ic('profil'), champ), choixCouleur(p, garderProfil),
+    h('label.champ', ic('profil'), champ), h('h3', 'Ta voiture'), choixCouleur(p, garderProfil),
     h('ul.lieux', repere('maison'), repere('travail'), h('li', h('button', { type: 'button', id: 'ma-voiture', onclick: () => { f.fermer(); reglerVoiture(); } }, ic('voiture'), h('span', h('b', 'Ma voiture'), h('small', voitureReglee ? `${CARBURANTS[voiture.carburant]}, ${String(voiture.conso).replace('.', ',')} L / 100 km` : 'Pour estimer le carburant et trouver le bon plein')))),
       h('li', h('button', { type: 'button', id: 'mes-economies', onclick: () => { f.fermer(); ouvrirEconomies(); } }, ic('tirelire'), h('span', h('b', 'Mes économies'), h('small', `${euros(totalEconomies(memoire.economies(), new Date().getFullYear()))} cette année`))))),
     h('h3', 'Apparence'), puces<Apparence>('Apparence', [['auto', 'Auto', 'auto'], ['jour', 'Jour', 'soleil'], ['nuit', 'Nuit', 'lune']], memoire.apparence, (a) => { memoire.garderApparence(a); appliquer(); }),
@@ -639,6 +654,7 @@ function detailTrajet(r: Route): HTMLElement {
 let modeAffiche = '';
 function rendre() {
   if (mode === 'spectateur') return;
+  carte.peindre(maCouleur());
   document.body.dataset.mode = mode;
   // Le panneau ne glisse qu'en changeant d'écran, pas à chaque mise à jour.
   const entre = modeAffiche !== mode; modeAffiche = mode;
@@ -660,7 +676,7 @@ function rendreAccueil() {
   const raccourci = (k: 'maison' | 'travail') => { const l = memoire.repere(k); return lieu(k, k === 'maison' ? 'Maison' : 'Travail', () => (l ? void choisir(l) : definirRepere(k)), l?.nom); };
   haut.replaceChildren(logo(118), h('div.coin',
     ...garder(eco > 0 && h('button.pilule', { type: 'button', id: 'economies', 'aria-label': `Mes économies : ${euros(eco)}`, onclick: ouvrirEconomies }, gros('tirelire'), `${Math.floor(eco)} €`)),
-    h('button.rond', { type: 'button', id: 'profil', 'aria-label': 'Mon profil', onclick: ouvrirProfil }, p.nom ? h(`span.initiales.c${p.couleur}`, initiales(p.nom)) : ic('profil'))));
+    h('button.rond', { type: 'button', id: 'profil', 'aria-label': 'Mon profil', onclick: ouvrirProfil }, p.nom ? auto(p.couleur, 46) : ic('profil'))));
   const chercher = h('button.recherche.tube', { type: 'button', id: 'ou', onclick: () => ouvrirRecherche('On va où ?', (l) => void choisir(l)) }, ic('loupe'), accueilOuvert ? 'Ville, adresse, lieu…' : 'On va où ?');
   feuille.replaceChildren(...garder(
     poignee(() => accueilOuvert, (o) => { accueilOuvert = o; vibrer(8); rendre(); }),

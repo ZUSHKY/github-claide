@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Suivi } from '../../src/server/suivi.ts';
 import { codeSuivi, estCodeSuivi, OUBLI_MS, type EtatSuivi, type SuiviS2C, type VueSuivi } from '../../src/shared/protocole.ts';
-const J = 'a'.repeat(32), e: EtatSuivi = { lat: 48, lon: 2, cap: 10, ville: 'Lyon', but: { lat: 45.7, lon: 4.8 }, arrivee: 1e12, reste: 5000, simule: false };
+const J = 'a'.repeat(32), e: EtatSuivi = { lat: 48, lon: 2, cap: 10, ville: 'Lyon', but: { lat: 45.7, lon: 4.8 }, arrivee: 1e12, reste: 5000, simule: false, couleur: 3 };
 async function scene() {
   let t = 1000; const recu = new Map<string, SuiviS2C[]>(), fermes: string[] = [], code = await codeSuivi(J);
   const s = new Suivi(code, { maintenant: () => t, envoyer: (id, m) => { recu.set(id, [...(recu.get(id) ?? []), m]); }, fermer: (id) => { fermes.push(id); } });
@@ -12,7 +12,7 @@ describe('suis-moi', () => {
   it('donne un code stable, qui ne révèle pas le jeton', async () => { const c = await codeSuivi(J); expect(estCodeSuivi(c)).toBe(true); expect(await codeSuivi(J)).toBe(c); expect(await codeSuivi('b'.repeat(32))).not.toBe(c); });
   it('montre la position aux proches et compte les spectateurs', async () => {
     const { s, vue, recu } = await scene(); await s.recevoir('m', { t: 'meneur', jeton: J, nom: 'Léa' }); await s.recevoir('p', { t: 'voir' }); await s.recevoir('m', { t: 'trace', trace: 'abc' }); await s.recevoir('m', { t: 'etat', e });
-    const v = vue('p'); expect(v.nom).toBe('Léa'); expect(v.etat?.ville).toBe('Lyon'); expect(v.trace).toBe('abc'); expect(vue('p').trace).toBeUndefined(); expect(recu.get('m')!.at(-1)).toEqual({ t: 'spectateurs', n: 1 }); expect(JSON.stringify(recu.get('p'))).not.toContain(J);
+    const v = vue('p'); expect(v.nom).toBe('Léa'); expect(v.etat?.ville).toBe('Lyon'); expect(v.etat?.couleur).toBe(3); expect(v.trace).toBe('abc'); expect(vue('p').trace).toBeUndefined(); expect(recu.get('m')!.at(-1)).toEqual({ t: 'spectateurs', n: 1 }); expect(JSON.stringify(recu.get('p'))).not.toContain(J);
   });
   it('un proche ne peut ni publier ni prendre la place', async () => {
     const { s, vue, fermes } = await scene(); await s.recevoir('m', { t: 'meneur', jeton: J, nom: 'Léa' }); await s.recevoir('m', { t: 'etat', e }); await s.recevoir('p', { t: 'voir' });

@@ -1,6 +1,7 @@
 import { Map as Carte, Marker, setWorkerUrl, LngLatBounds, AttributionControl, type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import ouvrier from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+import { auto } from './composants.ts';
 import { h, svg } from './dom.ts';
 import type { Point } from './geo.ts';
 import type { Fix } from './guidage.ts';
@@ -19,6 +20,7 @@ export class Vuecarte {
   gauche = 0;
   /** Hauteur cachée par le panneau du bas. */ bas = 0;
   private moi: Marker | null = null;
+  private couleur = 1;
   /** En préparation, l'itinéraire est un chemin de perles ; en conduite, un trait plein, plus lisible. */
   private enPerles = false;
   private traces: { route: Point[]; autre: Point[] } = { route: [], autre: [] };
@@ -71,11 +73,13 @@ export class Vuecarte {
     this.m.fitBounds(b, { padding: { top: haut, bottom: this.gauche ? 50 : Math.min(bas + 30, H - haut - 60), left: this.gauche + 44, right: 44 }, maxZoom: 15, pitch: 0, bearing: 0, duration: 700 });
   }
   aller(p: Point, zoom = 14) { this.m.easeTo({ center: [p.lon, p.lat], zoom, duration: 600, offset: [this.gauche / 2, this.gauche ? 0 : -this.bas / 2] }); }
+  /** La couleur de ma voiture : la mienne, ou celle que le convoi m'a donnée. */
+  peindre(couleur: number) { if (couleur === this.couleur) return; this.couleur = couleur; this.moi?.getElement().replaceChildren(auto(couleur, 52)); }
   /** Place la voiture ; en guidage, la carte suit et tourne avec elle. */
   placer(f: Fix | null, o: { guidage: boolean; cap: number | null; bas: number; duree: number }) {
     if (!f) { this.moi?.remove(); this.moi = null; return; }
     if (!this.moi) {
-      const el = h('div.moi', { role: 'img', 'aria-label': 'Ma voiture' }, h('img', { src: '/marque/voiture.webp', alt: '', width: 38, height: 52, draggable: 'false' }));
+      const el = h('div.moi', { role: 'img', 'aria-label': 'Ma voiture' }, auto(this.couleur, 52));
       this.moi = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat([f.lon, f.lat]).addTo(this.m);
     }
     this.moi.setLngLat([f.lon, f.lat]).setRotation(o.cap ?? 0);
@@ -101,8 +105,7 @@ export class Vuecarte {
     this.reperes('st:', l.map((x) => ({ id: `${x.id}${x.meilleure}`, p: x.p, ancre: 'bottom' as const, cree: () => h(`button.etiquette${x.meilleure ? '.top' : ''}`, { type: 'button', onclick: (e: Event) => { e.stopPropagation(); x.clic(); } }, x.prix) })));
   }
   convoi(l: Membre[], signaux: Signal[], moi: string) {
-    this.reperes('co:', l.filter((m) => m.id !== moi && m.pos).map((m) => ({ id: `${m.id}-${m.couleur}`, p: m.pos!, cree: () => h(`div.copain.c${m.couleur}`, h('span', initiales(m.nom)), h('i')), maj: (el) => { el.classList.toggle('loin', !m.enLigne); el.classList.toggle('sans-cap', m.pos!.cap === null); el.style.setProperty('--cap', `${m.pos!.cap ?? 0}deg`); } })));
+    this.reperes('co:', l.filter((m) => m.id !== moi && m.pos).map((m) => ({ id: `${m.id}-${m.couleur}`, p: m.pos!, cree: () => h('div.copain', auto(m.couleur, 50), h(`span.c${m.couleur}`, m.nom)), maj: (el) => { el.classList.toggle('loin', !m.enLigne); el.classList.toggle('sans-cap', m.pos!.cap === null); el.style.setProperty('--cap', `${m.pos!.cap ?? 0}deg`); } })));
     this.reperes('si:', signaux.map((s) => ({ id: String(s.id), p: s, ancre: 'bottom' as const, cree: () => h(`div.signal.s-${s.k}`, { role: 'img', 'aria-label': SIGNAUX[s.k] }, picto(s.k)) })));
   }
 }
-export const initiales = (n: string) => { const m = n.trim().split(/[\s-]+/); return (m.length > 1 ? [...m[0]][0] + [...m[1]][0] : [...n].slice(0, 2).join('')).toUpperCase(); };

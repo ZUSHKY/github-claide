@@ -35,7 +35,7 @@ export const estCode = (c: string) => new RegExp(`^[${ALPHABET}]{8}$`).test(c);
 export const joli = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 // ─────────── « Suis-moi » : une personne roule, ses proches regardent ───────────
-export interface EtatSuivi { lat: number; lon: number; cap: number | null; ville: string; but: { lat: number; lon: number }; arrivee: number; reste: number; simule: boolean }
+export interface EtatSuivi { lat: number; lon: number; cap: number | null; ville: string; but: { lat: number; lon: number }; arrivee: number; reste: number; simule: boolean; /** Couleur de la voiture. */ couleur: number }
 export interface VueSuivi { nom: string; enLigne: boolean; vu: number; maintenant: number; etat: EtatSuivi | null; fini: 'arrive' | 'arrete' | null; /** Absent si le tracé n'a pas changé. */ trace?: string }
 export type SuiviC2S = { t: 'meneur'; jeton: string; nom: string } | { t: 'voir' } | { t: 'etat'; e: EtatSuivi } | { t: 'trace'; trace: string } | { t: 'fini'; arrive: boolean };
 export type SuiviS2C = { t: 'suivi'; v: VueSuivi } | { t: 'spectateurs'; n: number } | { t: 'fin' };

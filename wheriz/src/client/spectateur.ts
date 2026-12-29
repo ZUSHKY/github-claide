@@ -26,7 +26,7 @@ export function regarder(code: string, carte: Vuecarte, feuille: HTMLElement, de
   function dessiner() {
     const e = v?.etat ?? null;
     carte.but(e ? [{ nom: e.ville || 'Arrivée', p: e.but, arret: false }] : []);
-    carte.convoi(e ? [{ id: 'elle', nom: v!.nom, couleur: 0, enLigne: v!.enLigne, vu: v!.vu, pos: { lat: e.lat, lon: e.lon, cap: e.cap, vitesse: null, reste: null, arrivee: null } }] : [], [], '');
+    carte.convoi(e ? [{ id: 'elle', nom: v!.nom, couleur: e.couleur, enLigne: v!.enLigne, vu: v!.vu, pos: { lat: e.lat, lon: e.lon, cap: e.cap, vitesse: null, reste: null, arrivee: null } }] : [], [], '');
     if (!e) { cadre = false; return; }
     // La carte resserre d'elle-même à mesure que la voiture approche, sauf si on l'a déplacée.
     if (!cadre) { cadre = true; carte.suivre = false; setTimeout(cadrer, 60); }

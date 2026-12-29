@@ -6,6 +6,7 @@ import { limiteA, lireRoute, lireTroncon, type Route, type Troncon } from '../..
 import { lireLieu, ranger } from '../../src/client/lieux.ts';
 import { ecrireLien, lireTrajet } from '../../src/client/partage.ts';
 import { gainPlein, partFrais, peageJusqua, prevoirPlein, totalEconomies, totalFrais, type Frais } from '../../src/client/frais.ts';
+import { ranger as rangerCortege } from '../../src/client/cortege.ts';
 import { LimiteLibre } from '../../src/client/limite-libre.ts';
 import { cadrerTrace, Journal, kilometres, villeDe } from '../../src/client/journal.ts';
 import { duree, km, kmDits } from '../../src/client/format.ts';
@@ -154,4 +155,9 @@ describe('frais et économies', () => {
     expect(prevoirPlein(st(1.6, 64), r(1.7, null), V, 0)!.quoi).toBe('moyenne'); expect(prevoirPlein(st(1.9, 76, true), r(1.7, 1.9), V, 0)).toBeNull(); expect(prevoirPlein(st(1.7, 68), r(1.7, null), V, 0)).toBeNull();
   });
   it('additionne par année', () => { const l = [{ t: Date.parse('2026-03-01'), type: 'plein' as const, lieu: '', euros: 8.6 }, { t: Date.parse('2025-03-01'), type: 'peage' as const, lieu: '', euros: 40 }, { t: Date.parse('2026-05-01'), type: 'plein' as const, lieu: '', euros: 0.1 }]; expect(totalEconomies(l, 2026)).toBe(8.7); expect(totalEconomies(l)).toBe(48.7); });
+});
+describe('cortège', () => {
+  const l = ['moi', 'tete', 'loin', 'perdu'].map((id) => ({ id })), s: Record<string, number | null> = { moi: 5000, tete: 6200, loin: 1000, perdu: null };
+  it('range les voitures de la tête à la queue', () => { const r = rangerCortege(l, 'moi', (m) => s[m.id]); expect(r.route.map((x) => [x.m.id, x.ecart, x.avance])).toEqual([['tete', null, 1200], ['moi', 1200, 0], ['loin', 4000, -4000]]); expect(r.ailleurs.map((m) => m.id)).toEqual(['perdu']); });
+  it('sans route, personne n’est classé', () => { const r = rangerCortege(l, 'moi', () => null); expect(r.route).toEqual([]); expect(r.ailleurs).toHaveLength(4); });
 });

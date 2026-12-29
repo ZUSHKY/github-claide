@@ -12,7 +12,7 @@ export const memoire = {
   oublierRecents() { ecrire('recents', null); },
   voiture: (): Vehicule | null => lire<Vehicule | null>('voiture', null),
   garderVoiture(v: Vehicule) { ecrire('voiture', v); },
-  profil: () => lire<{ nom: string; couleur: number }>('profil', { nom: '', couleur: 0 }),
+  profil: () => lire<{ nom: string; couleur: number }>('profil', { nom: '', couleur: 1 }),
   garderProfil(p: { nom: string; couleur: number }) { ecrire('profil', p); },
   apparence: () => lire<'auto' | 'jour' | 'nuit'>('apparence', 'auto'), garderApparence(a: 'auto' | 'jour' | 'nuit') { ecrire('apparence', a); },
   repere: (k: 'maison' | 'travail') => lire<Lieu | null>(k, null), garderRepere(k: 'maison' | 'travail', l: Lieu | null) { ecrire(k, l); },

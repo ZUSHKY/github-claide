@@ -36,6 +36,8 @@ export const mascotte = (humeur: Humeur, taille = 120) => h('img.mascotte', { sr
 /** Charge les dessins à l'avance : celui des erreurs sert justement quand le réseau est coupé. */
 const gardees: HTMLImageElement[] = [];
 export function chargerMascottes() { if (!gardees.length) for (const n of new Set(Object.values(HUMEURS).map((x) => x.image))) { const i = new Image(); i.src = `/marque/${n}.webp`; gardees.push(i); } }
+/** La voiture de la mascotte, vue du dessus, dans l'une des huit couleurs du convoi. */
+export const auto = (couleur: number, hauteur = 48, alt = '') => h('img.auto', { src: `/marque/voiture-${couleur}.webp`, alt, width: Math.round(hauteur * 236 / 324), height: hauteur, draggable: 'false' });
 export const logo = (largeur = 240) => h('img.logo', { src: '/marque/logo.webp', alt: 'WHERIZ', width: largeur, height: Math.round(largeur * 372 / 960), draggable: 'false' });
 /** Écran vide ou en erreur : la mascotte, une phrase, une action. */
 export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node) => h('div.vide', mascotte(humeur, 128), h('h3', titre), h('p.note', texte), action);
