@@ -1,6 +1,6 @@
 /** Composants communs à tous les écrans. */
 import { garder, h } from './dom.ts';
-import { ic, type Icone } from './icones.ts';
+import { gros, ic, type Icone } from './icones.ts';
 
 const app = () => document.getElementById('app')!;
 type Clic = (e: MouseEvent) => void;
@@ -10,8 +10,8 @@ export const vibrer = (ms = 12) => { try { navigator.vibrate?.(ms); } catch { /*
 
 export const bouton = (style: 'principal' | 'secondaire' | 'lien', texte: string, onclick: Clic, o: { id?: string; icone?: Icone; type?: string; classe?: string } = {}) =>
   h<'button'>(`button.${style}${o.classe ?? ''}`, { type: o.type ?? 'button', id: o.id, onclick }, o.icone && ic(o.icone), h('span', texte));
-export const rond = (icone: Icone, nom: string, onclick: Clic, o: { classe?: string; id?: string } = {}) => h<'button'>(`button.rond${o.classe ?? ''}`, { type: 'button', id: o.id, 'aria-label': nom, onclick }, ic(icone));
-export const tuile = (icone: Icone, texte: string, onclick: Clic, o: { id?: string; badge?: string } = {}) => h<'button'>('button.tuile', { type: 'button', id: o.id, onclick }, h('i', ic(icone), o.badge && h('span.badge', o.badge)), h('span', texte));
+export const rond = (icone: Icone, nom: string, onclick: Clic, o: { classe?: string; id?: string } = {}) => h<'button'>(`button.rond${o.classe ?? ''}`, { type: 'button', id: o.id, 'aria-label': nom, onclick }, icone === 'convoi' ? gros(icone) : ic(icone));
+export const tuile = (icone: Icone, texte: string, onclick: Clic, o: { id?: string; badge?: string } = {}) => h<'button'>('button.tuile', { type: 'button', id: o.id, onclick }, h('i', gros(icone), o.badge && h('span.badge', o.badge)), h('span', texte));
 export const attente = (texte: string) => h('p.note.attente', h('i', h('b'), h('b'), h('b')), texte);
 export function puces<T extends string | number>(nom: string, l: [T, string, Icone?][], choisi: () => T, choisir: (v: T) => void): HTMLElement {
   const g = h('div.puces', { role: 'group', 'aria-label': nom });
@@ -39,6 +39,22 @@ export function chargerMascottes() { if (!gardees.length) for (const n of new Se
 export const logo = (largeur = 240) => h('img.logo', { src: '/marque/logo.webp', alt: 'WHERIZ', width: largeur, height: Math.round(largeur * 372 / 960), draggable: 'false' });
 /** Écran vide ou en erreur : la mascotte, une phrase, une action. */
 export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node) => h('div.vide', mascotte(humeur, 128), h('h3', titre), h('p.note', texte), action);
+
+/**
+ * Le chemin de perles du logo : du départ à l'arrivée, avec les arrêts à leur vraie place sur la route.
+ * `anime` fait se poser les perles une à une.
+ */
+export function perles(arrets: { nom: string; part: number }[], anime: boolean): HTMLElement {
+  const n = 17, pris = new Map(arrets.map((a) => [Math.max(1, Math.min(n - 2, Math.round(a.part * (n - 1)))), a.nom]));
+  return h(`div.perles${anime ? '.anime' : ''}`, { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => h(i === 0 ? 'i.debut' : i === n - 1 ? 'i.fin' : pris.has(i) ? 'i.halte' : 'i', { style: `--n:${i}` })));
+}
+const doux = matchMedia('(prefers-reduced-motion: reduce)');
+/** Fait défiler un nombre jusqu'à sa valeur, une seule fois. */
+export function compter(el: HTMLElement, fin: number, ecrire: (n: number) => string, ms = 600) {
+  if (doux.matches || document.hidden) { el.textContent = ecrire(fin); return; }
+  const t0 = performance.now(), pas = (t: number) => { const x = Math.min(1, Math.max(0, (t - t0) / ms)); el.textContent = ecrire(Math.round(fin * (1 - (1 - x) ** 3))); if (x < 1 && el.isConnected) requestAnimationFrame(pas); else el.textContent = ecrire(fin); };
+  el.textContent = ecrire(0); requestAnimationFrame(pas);
+}
 
 const bulles = h('div.bulles', { role: 'status', 'aria-live': 'polite' });
 export const zoneBulles = bulles;

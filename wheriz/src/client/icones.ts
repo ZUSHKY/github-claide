@@ -16,6 +16,7 @@ const I = {
   maison: '<path d="M4 11.500 12 4.500l8 7M6 10v9.500h12V10M10 19.500V14h4v5.500"/>',
   travail: '<rect x="3.500" y="8" width="17" height="11.500" rx="2.500"/><path d="M9 8V5.500h6V8M3.500 13h17"/>',
   profil: '<circle cx="12" cy="8.500" r="4"/><path d="M4.500 20.500c.8-4 3.700-6 7.500-6s6.700 2 7.500 6"/>',
+  suite: '<path d="m9.500 6 6 6-6 6"/>',
   chevron: '<path d="m6 14.500 6-6 6 6"/>',
   peage: '<path d="M4 20V9h6v11M10 14l11-6M10 11.500 21 5.500M4 13.500h6M2.500 20h9"/>',
   soleil: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>',
@@ -75,3 +76,22 @@ export function flecheVoie(bits: number): SVGSVGElement {
   const type = bits & 2 ? 8 : bits & 64 ? 10 : bits & 8 ? 15 : bits & (32 | 1024) ? 9 : bits & (16 | 512) ? 16 : bits & 128 ? 11 : bits & 4 ? 14 : bits & 256 ? 13 : 8;
   return fleche(type);
 }
+
+/** Une petite auto ronde, réutilisée par plusieurs pictogrammes. */
+const auto = (x: number, y: number, e: number, teinte: string) => `<g transform="translate(${x} ${y}) scale(${e})"><path fill="var(${teinte})" d="M3.200 8.500 5.300 3.700A3 3 0 0 1 8 2h6a3 3 0 0 1 2.700 1.700l2.100 4.800A3 3 0 0 1 21 11.400V14a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-2.600a3 3 0 0 1 2.200-2.900Z"/><path fill="var(--i-clair)" d="M7.300 4.800h7.400a.9.9 0 0 1 .8.500l1.300 3.100H5.200l1.300-3.100a.9.9 0 0 1 .8-.5Z"/><circle cx="5" cy="12" r="1.500" fill="var(--i-clair)"/><circle cx="17" cy="12" r="1.500" fill="var(--i-clair)"/><path fill="var(--i-sombre)" d="M3 15h4.500v2.300A1.700 1.700 0 0 1 5.800 19H4.700A1.700 1.700 0 0 1 3 17.300ZM14.500 15H19v2.300a1.700 1.700 0 0 1-1.700 1.700h-1.100a1.700 1.700 0 0 1-1.700-1.700Z"/></g>`;
+/** Pictogrammes pleins, aussi dodus que la mascotte : orange, framboise et crème. */
+const GROS = {
+  pompe: '<rect x="4" y="4" width="16" height="23" rx="4.500" fill="var(--i1)"/><rect x="7.500" y="7.500" width="9" height="7" rx="2.500" fill="var(--i-clair)"/><rect x="2" y="24.500" width="20" height="5" rx="2.500" fill="var(--i2)"/><path d="M20 16h1.500a2.500 2.500 0 0 1 2.500 2.500v3a2.500 2.500 0 0 0 5 0V12l-4.500-4.500" fill="none" stroke="var(--i2)" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/>',
+  convoi: `${auto(-.5, 1.500, .74, '--i2')}${auto(13.500, 15, .82, '--i1')}<g fill="var(--i3)"><circle cx="8" cy="20" r="1.900"/><circle cx="7.500" cy="25" r="1.900"/><circle cx="11" cy="28.500" r="1.900"/></g>`,
+  voiture: auto(.6, 2.500, 1.400, '--i1'),
+  maison: '<path d="M6 14.500h20V25a3.500 3.500 0 0 1-3.500 3.500h-13A3.500 3.500 0 0 1 6 25Z" fill="var(--i1)"/><path d="M12.500 21.500a3.500 3.500 0 0 1 7 0v7h-7Z" fill="var(--i-clair)"/><path d="M4 15.500 16 5.500l12 10" fill="none" stroke="var(--i2)" stroke-width="4.600" stroke-linecap="round" stroke-linejoin="round"/>',
+  travail: '<path d="M11.500 10V7.500a2.500 2.500 0 0 1 2.500-2.500h4a2.500 2.500 0 0 1 2.500 2.500V10" fill="none" stroke="var(--i2)" stroke-width="3"/><rect x="3" y="9" width="26" height="18.500" rx="5" fill="var(--i1)"/><path d="M3 16.500h26v2.500H3Z" fill="var(--i2)"/><rect x="13" y="14.800" width="6" height="6" rx="2.200" fill="var(--i-clair)"/>',
+  horloge: '<circle cx="16" cy="16" r="13" fill="var(--i1)"/><circle cx="16" cy="16" r="8.800" fill="var(--i-clair)"/><path d="M16 11v5.300l3.600 2.300" fill="none" stroke="var(--i2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+  direct: '<circle cx="16" cy="16" r="4.500" fill="var(--i2)"/><g fill="none" stroke="var(--i1)" stroke-width="3.400" stroke-linecap="round"><path d="M9.300 22a9 9 0 0 1 0-12M22.700 10a9 9 0 0 1 0 12M4.800 26a15 15 0 0 1 0-20M27.200 6a15 15 0 0 1 0 20"/></g>',
+  lecture: '<circle cx="16" cy="16" r="13" fill="var(--i1)"/><path d="M13 10.800v10.400a1.200 1.200 0 0 0 1.800 1l8.200-5.200a1.200 1.200 0 0 0 0-2l-8.200-5.200a1.200 1.200 0 0 0-1.800 1Z" fill="var(--i-clair)"/>',
+  tirelire: '<ellipse cx="15.500" cy="17" rx="11.500" ry="9" fill="var(--i3)"/><path d="M8 23h4.500v4.500H9.500A1.500 1.500 0 0 1 8 26ZM18.500 23H23v3a1.500 1.500 0 0 1-1.500 1.500h-3ZM18 9.500l5.500-3.500v6Z" fill="var(--i3)"/><rect x="23.500" y="14" width="6.500" height="7" rx="3" fill="var(--i2)"/><circle cx="21" cy="14.800" r="1.500" fill="var(--i-sombre)"/><path d="M11 11.300h6" stroke="var(--i-sombre)" stroke-width="2.200" stroke-linecap="round"/>',
+  peage: '<rect x="3" y="12" width="9.500" height="16" rx="3.500" fill="var(--i1)"/><rect x="5.300" y="15" width="5" height="4.500" rx="1.700" fill="var(--i-clair)"/><path d="M9 13.500 28 5.500" stroke="var(--i2)" stroke-width="4.400" stroke-linecap="round"/><path d="m15.500 10.800 3-1.300" stroke="var(--i-clair)" stroke-width="4.400"/>',
+  son: '<path d="M3.500 13A2.500 2.500 0 0 1 6 10.500h4l6-5a1.500 1.500 0 0 1 2.500 1.200v18.600a1.500 1.500 0 0 1-2.500 1.200l-6-5H6A2.500 2.500 0 0 1 3.500 19Z" fill="var(--i1)"/><path d="M22.500 11.500a6.500 6.500 0 0 1 0 9M26 8a11.500 11.500 0 0 1 0 16" fill="none" stroke="var(--i2)" stroke-width="3.200" stroke-linecap="round"/>',
+  muet: '<path d="M3.500 13A2.500 2.500 0 0 1 6 10.500h4l6-5a1.500 1.500 0 0 1 2.500 1.200v18.600a1.500 1.500 0 0 1-2.500 1.200l-6-5H6A2.500 2.500 0 0 1 3.500 19Z" fill="var(--i1)"/><path d="m22.500 12.500 6.500 7M29 12.500l-6.500 7" stroke="var(--i2)" stroke-width="3.200" stroke-linecap="round"/>',
+};
+export const gros = (n: Icone) => (Object.hasOwn(GROS, n) ? svg(GROS[n as keyof typeof GROS], '0 0 32 32', 'gros') : ic(n));

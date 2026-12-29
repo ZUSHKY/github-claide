@@ -17,7 +17,10 @@ export class Vuecarte {
   suivre = false;
   /** Largeur prise par les panneaux quand ils sont à gauche (paysage, ordinateur) ; 0 sur un téléphone tenu droit. */
   gauche = 0;
+  /** Hauteur cachée par le panneau du bas. */ bas = 0;
   private moi: Marker | null = null;
+  /** En préparation, l'itinéraire est un chemin de perles ; en conduite, un trait plein, plus lisible. */
+  private enPerles = false;
   private traces: { route: Point[]; autre: Point[] } = { route: [], autre: [] };
   private repere = new Map<string, Marker>();
   private secours = false;
@@ -46,9 +49,17 @@ export class Vuecarte {
       for (const [suite, teinte, plus] of [['-bord', `--carte-${trait}-bord`, 3.5], ['', `--carte-${trait}`, 0]] as const)
         if (!m.getLayer(id + suite)) m.addLayer({ id: id + suite, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': couleur(teinte), 'line-width': large(n, plus) } }, avant);
     }
+    // Un tiret de longueur nulle à bouts ronds dessine un point : voilà les perles.
+    if (!m.getLayer('perles')) m.addLayer({ id: 'perles', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': couleur('--carte-perle'), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 7, 12, 11, 17, 18] as never, 'line-dasharray': [0, 1.25] } }, avant);
+    this.habiller();
   }
-  tracer(route: Point[], autre: Point[] = []) {
-    this.traces = { route, autre };
+  private habiller() {
+    if (!this.m.getLayer('perles')) return;
+    this.m.setLayoutProperty('perles', 'visibility', this.enPerles ? 'visible' : 'none'); this.m.setLayoutProperty('route', 'visibility', this.enPerles ? 'none' : 'visible');
+    this.m.setPaintProperty('route-bord', 'line-color', couleur(this.enPerles ? '--carte-perle-bord' : '--carte-trajet-bord'));
+  }
+  tracer(route: Point[], autre: Point[] = [], enPerles = false) {
+    this.traces = { route, autre }; this.enPerles = enPerles; this.habiller();
     for (const id of ['route', 'autre'] as const) (this.m.getSource(id) as GeoJSONSource | undefined)?.setData(ligne(this.traces[id]));
   }
   cadrer(l: Point[], bas: number, haut = 90) {
@@ -59,13 +70,13 @@ export class Vuecarte {
     this.m.stop(); this.m.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     this.m.fitBounds(b, { padding: { top: haut, bottom: this.gauche ? 50 : Math.min(bas + 30, H - haut - 60), left: this.gauche + 44, right: 44 }, maxZoom: 15, pitch: 0, bearing: 0, duration: 700 });
   }
-  aller(p: Point, zoom = 14) { this.m.easeTo({ center: [p.lon, p.lat], zoom, duration: 600 }); }
+  aller(p: Point, zoom = 14) { this.m.easeTo({ center: [p.lon, p.lat], zoom, duration: 600, offset: [this.gauche / 2, this.gauche ? 0 : -this.bas / 2] }); }
   /** Place la voiture ; en guidage, la carte suit et tourne avec elle. */
   placer(f: Fix | null, o: { guidage: boolean; cap: number | null; bas: number; duree: number }) {
     if (!f) { this.moi?.remove(); this.moi = null; return; }
     if (!this.moi) {
-      const el = h('div.moi', { 'aria-label': 'Ma position' }, svg('<path d="M20 4 33 34 20 27 7 34Z" fill="var(--carte-moi)" stroke="#fff" stroke-width="3.4" stroke-linejoin="round"/>', '0 0 40 40', 'moi-fleche'));
-      this.moi = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([f.lon, f.lat]).addTo(this.m);
+      const el = h('div.moi', { role: 'img', 'aria-label': 'Ma voiture' }, h('img', { src: '/marque/voiture.webp', alt: '', width: 38, height: 52, draggable: 'false' }));
+      this.moi = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat([f.lon, f.lat]).addTo(this.m);
     }
     this.moi.setLngLat([f.lon, f.lat]).setRotation(o.cap ?? 0);
     this.moi.getElement().classList.toggle('sans-cap', o.cap === null);
