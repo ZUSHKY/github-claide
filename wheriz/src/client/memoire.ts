@@ -8,7 +8,7 @@ const jeton = () => [...crypto.getRandomValues(new Uint8Array(16))].map((o) => o
 export interface Seance { code: string; jeton: string }
 export const memoire = {
   recents: () => lire<Lieu[]>('recents', []),
-  retenir({ nom, detail, lat, lon }: Lieu) { const l: Lieu = { nom, detail, lat, lon }; ecrire('recents', [l, ...memoire.recents().filter((x) => x.nom !== l.nom || x.detail !== l.detail)].slice(0, 6)); },
+  retenir({ nom, detail, lat, lon, genre }: Lieu) { const l: Lieu = { nom, detail, lat, lon, genre }; ecrire('recents', [l, ...memoire.recents().filter((x) => x.nom !== l.nom || x.detail !== l.detail)].slice(0, 6)); },
   oublierRecents() { ecrire('recents', null); },
   voiture: (): Vehicule | null => lire<Vehicule | null>('voiture', null),
   garderVoiture(v: Vehicule) { ecrire('voiture', v); },

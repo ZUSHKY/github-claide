@@ -1,7 +1,7 @@
 import { Map as Carte, Marker, setWorkerUrl, LngLatBounds, AttributionControl, type GeoJSONSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import ouvrier from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { auto } from './composants.ts';
+import { auto, autoArriere } from './composants.ts';
 import { h, svg } from './dom.ts';
 import type { Point } from './geo.ts';
 import type { Fix } from './guidage.ts';
@@ -21,6 +21,8 @@ export class Vuecarte {
   /** Hauteur cachée par le panneau du bas. */ bas = 0;
   private moi: Marker | null = null;
   private couleur = 1;
+  /** En conduite, vue arrière en relief ; ailleurs, vue du dessus, la seule juste sous tous les angles. */
+  private relief = false;
   /** En préparation, l'itinéraire est un chemin de perles ; en conduite, un trait plein, plus lisible. */
   private enPerles = false;
   private traces: { route: Point[]; autre: Point[] } = { route: [], autre: [] };
@@ -74,7 +76,12 @@ export class Vuecarte {
   }
   aller(p: Point, zoom = 14) { this.m.easeTo({ center: [p.lon, p.lat], zoom, duration: 600, offset: [this.gauche / 2, this.gauche ? 0 : -this.bas / 2] }); }
   /** La couleur de ma voiture : la mienne, ou celle que le convoi m'a donnée. */
-  peindre(couleur: number) { if (couleur === this.couleur) return; this.couleur = couleur; this.moi?.getElement().replaceChildren(auto(couleur, 52)); }
+  peindre(couleur: number) { if (couleur === this.couleur) return; this.couleur = couleur; this.habillerVoiture(); }
+  private habillerVoiture() {
+    const el = this.moi?.getElement(); if (!el) return;
+    el.classList.toggle('relief', this.relief);
+    el.replaceChildren(this.relief ? autoArriere(this.couleur) : auto(this.couleur, 52));
+  }
   /** Place la voiture ; en guidage, la carte suit et tourne avec elle. */
   placer(f: Fix | null, o: { guidage: boolean; cap: number | null; bas: number; duree: number }) {
     if (!f) { this.moi?.remove(); this.moi = null; return; }
@@ -82,7 +89,15 @@ export class Vuecarte {
       const el = h('div.moi', { role: 'img', 'aria-label': 'Ma voiture' }, auto(this.couleur, 52));
       this.moi = new Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'viewport' }).setLngLat([f.lon, f.lat]).addTo(this.m);
     }
-    this.moi.setLngLat([f.lon, f.lat]).setRotation(o.cap ?? 0);
+    // Vue arrière seulement quand la carte suit et tourne avec la voiture : si on déplace la carte, l'angle ne serait plus bon.
+    const relief = o.guidage && this.suivre && o.cap !== null;
+    if (relief !== this.relief) { this.relief = relief; this.habillerVoiture(); this.moi.setRotationAlignment(relief ? 'viewport' : 'map').setOffset(relief ? [0, -16] : [0, 0]); }
+    this.moi.setLngLat([f.lon, f.lat]).setRotation(relief ? 0 : o.cap ?? 0);
+    if (relief) {
+      // Écart entre la route et la carte, qui rattrape son retard : c'est le virage en cours. La voiture s'y penche.
+      const virage = ((o.cap! - this.m.getBearing() + 540) % 360) - 180;
+      this.moi.getElement().style.setProperty('--penche', `${Math.max(-16, Math.min(16, virage * .4)).toFixed(1)}deg`);
+    }
     this.moi.getElement().classList.toggle('sans-cap', o.cap === null);
     if (!this.suivre) return;
     const v = f.vitesse ?? 0;

@@ -40,7 +40,7 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .puces { display: flex; flex-wrap: wrap; gap: var(--e2); }
 .phrases button { display: flex; align-items: center; gap: var(--e2); min-height: 60px; padding: var(--e2) var(--e3); border-radius: var(--r-bouton); background: var(--champ); box-shadow: inset 0 0 0 2px var(--bordure); font-weight: 700; line-height: 1.2; font-size: var(--t-note); } .phrases .gros { width: 30px; height: 30px; } .phrases button:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
 .puces button { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tactile); padding: var(--e1) var(--e4); border-radius: 24px; background: var(--champ); box-shadow: inset 0 0 0 2px var(--bordure); font-weight: 700; }
-.puces .ic { width: 20px; height: 20px; }
+.puces .ic { width: 20px; height: 20px; } .puces .gros { width: 26px; height: 26px; }
 .puces button[aria-pressed=true] { background: var(--action); color: var(--sur-action); box-shadow: none; }
 .champ { display: flex; align-items: center; gap: var(--e3); min-height: 56px; padding: 0 var(--e4); border-radius: var(--r-champ); background: var(--champ); box-shadow: inset 0 0 0 2px var(--bordure-forte); width: 100%; }
 .champ .ic { color: var(--accent); }
@@ -62,7 +62,7 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .pilule { display: flex; align-items: center; gap: 6px; min-height: var(--tactile); padding: 0 var(--e4) 0 10px; border-radius: 24px; background: var(--surface); box-shadow: var(--o-standard); font-family: var(--titre-police); font-weight: 600; font-size: 1.125rem; } .pilule .gros { width: 28px; height: 28px; }
 .salut { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--e2); margin-bottom: calc(-1 * var(--e1)); } .salut h1 { font-size: 1.875rem; line-height: 1.12; padding-bottom: var(--e3); } .salut .mascotte { pointer-events: none; margin: -64px -4px -6px 0; filter: drop-shadow(0 6px 8px rgb(112 2 19 / .16)); }
 .recherche { display: flex; align-items: center; gap: var(--e3); width: 100%; min-height: 68px; padding: 0 var(--e4); border-radius: 34px; font-size: 1.125rem; font-weight: 700; color: var(--texte-2); } .recherche .ic { width: 28px; height: 28px; stroke-width: 3; color: var(--marque); } [data-replie=true] .recherche { color: var(--texte); font-family: var(--titre-police); font-weight: 600; font-size: 1.375rem; }
-.reperes { display: flex; gap: var(--e2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--e4)); padding: 2px var(--e4); scroll-snap-type: x proximity; } .reperes::-webkit-scrollbar { display: none; }
+.reperes { min-height: 56px; display: flex; gap: var(--e2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--e4)); padding: 2px var(--e4); scroll-snap-type: x proximity; } .reperes::-webkit-scrollbar { display: none; }
 .reperes button { flex: none; display: flex; align-items: center; gap: 7px; min-height: 50px; max-width: 200px; padding: 0 var(--e4) 0 10px; border-radius: 25px; background: var(--champ); box-shadow: inset 0 0 0 2px var(--bordure); font-weight: 700; scroll-snap-align: start; scroll-margin-left: var(--e4); } .reperes .gros { width: 28px; height: 28px; } .reperes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 370px) { .salut h1 { font-size: 1.5rem; } .haut > .logo { width: 96px; height: auto; } }
 /* La nuit, un fin contour détache les éléments flottants de la carte. */
@@ -78,7 +78,7 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .lieux { list-style: none; padding: 0; }
 .lieux button { display: flex; align-items: center; gap: var(--e3); width: 100%; min-height: 60px; padding: var(--e2) 0; }
 .lieux li + li, .stations li + li, .membres li + li { border-top: 1.5px solid var(--bordure); }
-.lieux .ic { color: var(--accent); } .lieux span { min-width: 0; display: grid; } .lieux b, .lieux small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lieux .gros { width: 32px; height: 32px; } .lieux span { min-width: 0; display: grid; } .lieux b, .lieux small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* La mascotte se penche par-dessus le bord du panneau. */
 [data-mode=accueil] .feuille { overflow: visible; }
@@ -91,6 +91,8 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .perles .debut { width: 26px; height: 26px; background: radial-gradient(circle, var(--orange) 0 24%, var(--creme) 26% 50%, var(--framboise) 53%); }
 .perles .halte { width: 22px; height: 22px; background: radial-gradient(circle, var(--creme) 0 32%, var(--orange) 36%); }
 .perles .fin { width: 24px; height: 24px; border-radius: 50% 50% 50% 0; rotate: -45deg; margin: 0 2px 6px; background: radial-gradient(circle, var(--creme) 0 30%, var(--framboise) 34%); }
+/* La voiture avance sur les perles */
+.perles.avance { position: relative; height: 56px; } .avance i { opacity: .28; transition: opacity 500ms; } .avance i.fait, .avance .debut, .avance .fin { opacity: 1; } .roule { position: absolute; top: 50%; left: calc(18px + var(--part, 0) * (100% - 36px)); transition: left 1600ms cubic-bezier(.35, .1, .2, 1); } .roule .auto { rotate: 90deg; translate: -50% -50%; filter: drop-shadow(3px 0 3px rgb(43 23 32 / .3)); }
 .perles.anime i { animation: poser 260ms var(--m-courbe) backwards; animation-delay: calc(var(--n) * 28ms); }
 .etape { display: flex; align-items: center; gap: var(--e3); font-weight: 700; } .etape i { width: 18px; height: 18px; border-radius: 50%; border: 5px solid var(--orange); background: var(--creme); flex: none; } .etape span { min-width: 0; } .etape > span { flex: 1; }
 .choix-liste { display: flex; gap: var(--e3); }
@@ -104,14 +106,16 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .partir { position: sticky; bottom: calc(-1 * var(--e4) - var(--bas-sur)); margin: 0 calc(-1 * var(--e4)) calc(-1 * var(--e4) - var(--bas-sur)); padding: var(--e2) var(--e4) calc(var(--e4) + var(--bas-sur)); background: var(--surface); z-index: 2; }
 .partir .rond { flex: none; width: 60px; height: 60px; background: var(--douce); color: var(--lien); } .partir .principal { flex: 1; min-height: 60px; border-radius: 30px; font-family: var(--titre-police); font-weight: 600; font-size: 1.375rem; }
 
-/* Plein intelligent */
-.essence { display: grid; gap: var(--e2); }
+/* Plein intelligent : la meilleure en grand, les autres sur le chemin */
+.essence { display: grid; gap: var(--e3); }
 .titre-section { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); }
 .economie { background: var(--gain-fond); color: var(--gain); font-weight: 800; border-radius: var(--r-champ); padding: var(--e3) var(--e4); line-height: 1.3; }
-.stations { list-style: none; padding: 0; }
-.stations li { display: grid; grid-template-columns: 78px 1fr auto; gap: var(--e3); align-items: center; padding: var(--e3) 0; }
-.stations div { display: grid; min-width: 0; } .stations .prix b { font-size: 1.1875rem; font-weight: 800; } .stations .top .prix b { color: var(--gain); } .stations small { overflow-wrap: anywhere; }
-.stations button { min-height: var(--tactile); padding: 0 var(--e4); border-radius: var(--r-bouton); background: var(--douce); font-weight: 700; } .stations .top button { background: var(--action); color: var(--sur-action); }
+.stations { display: grid; gap: var(--e3); } .stations > * { min-width: 0; }
+.stations .top { display: grid; gap: var(--e3); border-radius: var(--r-panneau); padding: var(--e3) var(--e4) var(--e4); }
+.gain { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--e2); color: var(--gain); } .gain b { font-family: var(--titre-police); font-weight: 600; font-size: 2.375rem; line-height: 1.1; white-space: nowrap; } .gain span { font-weight: 700; }
+.fiche { display: grid; } .fiche b { font-family: var(--titre-police); font-weight: 600; font-size: 1.375rem; line-height: 1.2; } .fiche span { font-weight: 700; } .fiche small { overflow-wrap: anywhere; }
+.perles .halte.vedette { width: 32px; height: 32px; background: radial-gradient(circle, var(--creme) 0 30%, var(--framboise) 34%); }
+.autres { list-style: none; padding: 0; } .autres li + li { border-top: 1.5px solid var(--bordure); } .autres button { display: flex; align-items: center; gap: var(--e3); width: 100%; min-height: 62px; padding: var(--e2) 0; } .autres button > b { font-size: 1.125rem; font-weight: 800; white-space: nowrap; } .autres button > span:not(.ecart-prix) { flex: 1; display: grid; min-width: 0; } .ecart-prix { font-weight: 700; color: var(--texte-2); white-space: nowrap; }
 
 /* Guidage : la lecture d'abord */
 .panneau { position: fixed; z-index: 6; top: calc(var(--e2) + var(--haut)); left: var(--e2); right: var(--e2); background: var(--surface); border-radius: var(--r-panneau); box-shadow: var(--o-panneau); overflow: hidden; animation: monter var(--m-element) var(--m-courbe); }
@@ -138,15 +142,18 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .bilan .plier .ic { transition: transform var(--m-element); } .bilan .plier[aria-expanded=true] .ic { transform: rotate(180deg); }
 
 /* Bienvenue, arrivée : la marque s'exprime */
-.accueil { display: grid; justify-items: center; gap: var(--e4); text-align: center; } .accueil ul { list-style: none; padding: 0; display: grid; gap: var(--e3); text-align: left; width: 100%; } .accueil li { display: flex; align-items: center; gap: var(--e3); } .accueil li > i { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--d-orange); color: var(--encre); } .accueil li b { display: block; } .accueil .logo { max-width: 88%; height: auto; }
+.accueil { display: grid; justify-items: center; gap: var(--e4); text-align: center; } .accueil ul { list-style: none; padding: 0; display: grid; gap: var(--e3); text-align: left; width: 100%; } .accueil li { display: flex; align-items: center; gap: var(--e3); } .accueil li > i { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 16px; background: var(--champ); box-shadow: inset 0 0 0 2px var(--bordure); } .accueil li b { display: block; } .accueil .logo { max-width: 88%; height: auto; }
 .fenetre.bienvenue { background: var(--d-creme); } .fenetre.bienvenue header { display: none; } .fenetre.bienvenue .corps { padding-top: var(--e8); }
-.feuille.arrivee { overflow: visible; background: var(--d-retro); justify-items: center; text-align: center; } .arrivee .mascotte { margin-top: -76px; } .arrivee .principal { width: 100%; }
+.feuille.arrivee { overflow: visible; max-height: 92dvh; background: var(--d-retro); justify-items: center; text-align: center; } .arrivee h1 { font-size: 2rem; } .ou-arrivee { font-weight: 700; } .arrivee .perles { width: 100%; }
+.bilan-trajet { list-style: none; padding: 0; width: 100%; display: flex; gap: var(--e2); } .bilan-trajet li { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 2px; padding: var(--e3) var(--e1); border-radius: var(--r-bouton); background: var(--surface); box-shadow: var(--o-legere); animation: eclore 380ms var(--m-courbe) backwards; } .bilan-trajet li:nth-child(2) { animation-delay: 160ms; } .bilan-trajet li:nth-child(3) { animation-delay: 320ms; } .bilan-trajet b { font-family: var(--titre-police); font-weight: 600; font-size: 1.25rem; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; } .arrivee .mascotte { margin-top: -76px; } .arrivee .principal { width: 100%; }
 #demarrage { position: fixed; inset: 0; z-index: 30; display: grid; place-content: center; justify-items: center; gap: var(--e4); background: var(--d-creme); transition: opacity 280ms; } #demarrage.fini { opacity: 0; pointer-events: none; } #demarrage .logo { width: min(320px, 78vw); height: auto; } #demarrage .mascotte { width: 170px; height: auto; }
 
 .bulles { position: fixed; z-index: 7; left: var(--e2); right: var(--e2); bottom: calc(var(--bas, 200px) + var(--e3)); display: grid; gap: var(--e2); pointer-events: none; }
 .bulle { pointer-events: auto; display: flex; align-items: center; gap: var(--e2); background: var(--surface); border-radius: var(--r-principal); padding: var(--e2) 6px var(--e2) var(--e4); box-shadow: var(--o-panneau); animation: monter var(--m-element) var(--m-courbe); }
 .bulle p { flex: 1; font-weight: 700; line-height: 1.3; min-width: 0; overflow-wrap: anywhere; } .bulle button { min-height: var(--tactile); padding: 0 var(--e4); border-radius: var(--r-bouton); background: var(--action); color: var(--sur-action); font-weight: 800; } .bulle .croix { background: none; color: var(--texte-2); padding: 0; width: 44px; display: grid; place-items: center; }
 
+/* La mascotte dépasse du panneau : aucun message ne doit lui cacher le visage. */
+[data-mode=arrivee] .bulles, [data-mode=spectateur] .bulles { bottom: auto; top: calc(var(--e3) + var(--haut)); } [data-mode=accueil] .bulles { bottom: calc(var(--bas, 200px) + 52px); }
 /* En conduite, un message ne cache jamais la vitesse ni le bouton de signalement. */
 [data-mode=guidage] .bulles { bottom: calc(var(--bas, 200px) + 132px); right: 88px; }
 
@@ -176,17 +183,17 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 
 /* Pause votée : de gros boutons, lisibles d'un coup d'œil */
 .arret-propose { display: grid; gap: 4px; width: 100%; padding: var(--e3) var(--e4); border-radius: var(--r-principal); border: 2.5px solid var(--bordure); } .arret-propose:disabled { color: inherit; } .arret-propose[aria-pressed=true] { border-color: var(--marque); background: var(--choisi); } .arret-propose[data-gagnant] { border-color: var(--gain); background: var(--gain-fond); }
-.haut-arret { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); } .haut-arret b { font-size: 1.1875rem; font-weight: 800; line-height: 1.2; } .ou-arret { font-weight: 700; } .atout { font-size: var(--t-note); font-weight: 700; color: var(--texte-2); } .retenu { background: var(--gain); color: var(--gain-fond); border-radius: 12px; padding: 1px 10px; font-size: var(--t-petit); font-weight: 800; }
-.services { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-petit); font-weight: 600; color: var(--texte-2); } .services span { display: inline-flex; align-items: center; gap: 4px; } .services .ic { width: 17px; height: 17px; color: var(--accent); } .votants { display: flex; gap: 6px; } .votants:empty { display: none; } .votants .pastille { width: 32px; height: 32px; font-size: var(--t-petit); } .pause-bloc { display: grid; gap: var(--e2); } #je-passe[aria-pressed=true] { outline: 2.5px solid var(--marque); }
+.haut-arret { display: flex; align-items: center; justify-content: space-between; gap: var(--e2); } .haut-arret b { font-size: 1.1875rem; font-weight: 800; line-height: 1.2; } .ou-arret { font-weight: 700; } .atout { flex: none; max-width: 46%; text-align: right; font-size: var(--t-petit); font-weight: 700; line-height: 1.2; color: var(--texte-2); } .prix-arret { margin-left: auto; font-size: var(--t-note); font-weight: 800; color: var(--texte); } .retenu { background: var(--gain); color: var(--gain-fond); border-radius: 12px; padding: 1px 10px; font-size: var(--t-petit); font-weight: 800; }
+.services { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-petit); font-weight: 600; color: var(--texte-2); } .services span { display: inline-flex; align-items: center; gap: 4px; } .services .gros { width: 28px; height: 28px; } .votants { display: flex; gap: 6px; } .votants:empty { display: none; } .votants .pastille { width: 32px; height: 32px; font-size: var(--t-petit); } .pause-bloc { display: grid; gap: var(--e2); } #je-passe[aria-pressed=true] { outline: 2.5px solid var(--marque); }
 
 /* Suis-moi */
 .direct { display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 800; font-size: var(--t-note); color: var(--gain); } .direct::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: currentColor; animation: perle 1.6s ease-in-out infinite; } .direct.pause { color: var(--texte-2); } .direct.pause::before { animation: none; }
-.enseigne-suivi { display: flex; align-items: center; justify-content: space-between; gap: var(--e3); } .enseigne-suivi .logo { flex: none; } .lieux small.long { white-space: normal; }
+[data-mode=spectateur] .feuille:not(.arrivee) { overflow: visible; } .heure-geante { border-radius: var(--r-panneau); padding: var(--e2) var(--e4) var(--e3); } .heure-geante b { font-family: var(--titre-police); font-weight: 600; font-size: 3.5rem; } .pied-suivi { display: flex; align-items: center; gap: var(--e4); } .pied-suivi .logo { flex: none; } .lieux small.long { white-space: normal; }
 /* Trajet en groupe : présent, mais en retrait */
 .discrets { display: flex; flex-wrap: wrap; column-gap: var(--e4); } .discret { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--t-note); font-weight: 600; color: var(--texte-2); } .discret .ic { width: 19px; height: 19px; } .discret[aria-pressed=true] { color: var(--texte); font-weight: 800; } .discret.lie { color: var(--lien); font-weight: 700; }
 
 /* Frais et économies */
-.part, .tirelire { display: grid; justify-items: center; text-align: center; gap: 2px; background: var(--gain-fond); color: var(--gain); border-radius: var(--r-panneau); padding: var(--e4); } .part b, .tirelire b { font-family: var(--titre-police); font-weight: 600; font-size: 2.5rem; line-height: 1.1; } .part small, .tirelire small { color: inherit; font-size: var(--t-note); } .tirelire span { font-weight: 700; }
+.part, .tirelire { display: grid; justify-items: center; text-align: center; gap: 2px; color: var(--gain); border-radius: var(--r-panneau); padding: var(--e4); } .part { background: var(--gain-fond); } .objectif { width: 100%; } .objectif .perles { height: 34px; } .membres li > .gros { width: 34px; height: 34px; } .part b, .tirelire b { font-family: var(--titre-police); font-weight: 600; font-size: 2.5rem; line-height: 1.1; } .part small, .tirelire small { color: inherit; font-size: var(--t-note); } .tirelire span { font-weight: 700; }
 .compte { display: flex; align-items: center; gap: var(--e3); } .compte b { font-size: 1.5rem; font-weight: 800; min-width: 1.2em; text-align: center; } .compte .rond { background: var(--douce); width: var(--tactile); height: var(--tactile); }
 .membres .rond { width: var(--tactile); height: var(--tactile); color: var(--texte-2); margin-right: calc(-1 * var(--e2)); background: none; } .proposition > .ic { color: var(--accent); } .arrivee .proposition { width: 100%; text-align: left; } .arrivee .proposition .principal { width: auto; } .arrivee .duo { width: 100%; } .arrivee .economie { width: 100%; }
 
@@ -198,11 +205,17 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 
 /* Repères sur la carte */
 .moi { width: 38px; height: 52px; } .moi img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgb(43 23 32 / .35)); } .moi.sans-cap::before { content: ''; position: absolute; inset: -14px -21px; border-radius: 50%; background: var(--orange); animation: halo 2.2s ease-out infinite; z-index: -1; } [data-mode=guidage] .moi { width: 46px; height: 63px; }
+.moi.relief, [data-mode=guidage] .moi.relief { width: 62px; height: 70px; } .moi.relief img { filter: none; transform: rotate(var(--penche, 0deg)); transform-origin: 50% 85%; transition: transform 450ms ease-out; } .moi.relief::after { content: ''; position: absolute; z-index: -1; left: -4px; right: -4px; bottom: -5px; height: 22px; border-radius: 50%; background: radial-gradient(closest-side, rgb(43 23 32 / .55), rgb(43 23 32 / .28) 60%, transparent); }
 .epingle { color: var(--carte-but); width: 40px; height: 50px; } .epingle.halte { color: var(--orange); } .ep { width: 100%; height: 100%; filter: drop-shadow(0 3px 4px rgb(43 23 32 / .35)); }
 .etiquette { background: var(--blanc); color: var(--encre); font-weight: 800; font-size: var(--t-note); padding: 5px 10px; border-radius: 14px; box-shadow: 0 3px 10px rgb(43 23 32 / .3); white-space: nowrap; min-height: 34px; } .etiquette.top { background: var(--valide); font-size: var(--t-bouton); z-index: 2; }
 .auto { display: block; flex: none; } .copain { width: 36px; height: 50px; } .copain .auto { transform: rotate(calc(var(--cap, 0deg) - var(--relevement, 0deg))); filter: drop-shadow(0 3px 4px rgb(43 23 32 / .35)); } .copain span { position: absolute; left: 50%; top: calc(100% + 3px); translate: -50% 0; padding: 1px 9px; border-radius: 11px; background: var(--c); color: var(--ct); border: 2px solid var(--blanc); font-weight: 800; font-size: var(--t-petit); white-space: nowrap; box-shadow: 0 2px 6px rgb(43 23 32 / .3); } .copain.loin { opacity: .55; }
 .signal { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 17px; background: var(--c); color: var(--ct); border: 3px solid var(--blanc); box-shadow: 0 3px 10px rgb(43 23 32 / .4); } .signal .ic { width: 28px; height: 28px; stroke-width: 2.4; }
 #carte .maplibregl-ctrl-top-left { top: calc(66px + var(--haut)); font-size: 12px; } .maplibregl-ctrl-attrib { color: #333; } [data-mode=guidage] #carte .maplibregl-ctrl-top-left { top: calc(236px + var(--haut)); } [data-mode=apercu] #carte .maplibregl-ctrl-top-left, [data-mode=arrivee] #carte .maplibregl-ctrl-top-left, [data-mode=spectateur] #carte .maplibregl-ctrl-top-left { top: var(--haut); }
+
+/* Petits téléphones : tout doit rester atteignable, quitte à faire défiler. */
+@media (max-height: 700px) { .feuille.arrivee { overflow-y: auto; gap: var(--e2); padding-top: var(--e3); } .arrivee .mascotte { margin-top: 0; height: 104px; width: auto; } .arrivee h1 { font-size: 1.625rem; } .arrivee .perles { height: 46px; } .arrivee .bilan-trajet + .note { display: none; } }
+@media (max-height: 700px) { [data-mode=accueil] .pile { grid-auto-flow: column; align-items: center; } }
+@media (max-height: 600px) { [data-mode=accueil] .feuille { overflow-y: auto; max-height: 80dvh; } .salut .mascotte { margin-top: 0; height: 92px; width: auto; } }
 
 @media (min-width: 720px), (orientation: landscape) and (max-height: 500px) {
   .haut, .panneau, .feuille { right: auto; left: 12px; width: 400px; } .feuille { bottom: 12px; border-radius: var(--r-panneau); max-height: calc(100dvh - 160px); } .flottants, .bulles { left: 424px; right: 12px; bottom: 12px; } .bulles, [data-mode=guidage] .bulles { max-width: 460px; }

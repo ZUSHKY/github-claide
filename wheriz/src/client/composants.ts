@@ -38,6 +38,8 @@ const gardees: HTMLImageElement[] = [];
 export function chargerMascottes() { if (!gardees.length) for (const n of new Set(Object.values(HUMEURS).map((x) => x.image))) { const i = new Image(); i.src = `/marque/${n}.webp`; gardees.push(i); } }
 /** La voiture de la mascotte, vue du dessus, dans l'une des huit couleurs du convoi. */
 export const auto = (couleur: number, hauteur = 48, alt = '') => h('img.auto', { src: `/marque/voiture-${couleur}.webp`, alt, width: Math.round(hauteur * 236 / 324), height: hauteur, draggable: 'false' });
+/** La même voiture vue de derrière et d'en haut, comme dans un jeu de course : pour la conduite. */
+export const autoArriere = (couleur: number, hauteur = 70) => h('img.auto', { src: `/marque/arriere-${couleur}.webp`, alt: '', width: Math.round(hauteur * 278 / 316), height: hauteur, draggable: 'false' });
 export const logo = (largeur = 240) => h('img.logo', { src: '/marque/logo.webp', alt: 'WHERIZ', width: largeur, height: Math.round(largeur * 372 / 960), draggable: 'false' });
 /** Écran vide ou en erreur : la mascotte, une phrase, une action. */
 export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node) => h('div.vide', mascotte(humeur, 128), h('h3', titre), h('p.note', texte), action);
@@ -46,9 +48,15 @@ export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node
  * Le chemin de perles du logo : du départ à l'arrivée, avec les arrêts à leur vraie place sur la route.
  * `anime` fait se poser les perles une à une.
  */
-export function perles(arrets: { nom: string; part: number }[], anime: boolean): HTMLElement {
-  const n = 17, pris = new Map(arrets.map((a) => [Math.max(1, Math.min(n - 2, Math.round(a.part * (n - 1)))), a.nom]));
-  return h(`div.perles${anime ? '.anime' : ''}`, { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => h(i === 0 ? 'i.debut' : i === n - 1 ? 'i.fin' : pris.has(i) ? 'i.halte' : 'i', { style: `--n:${i}` })));
+export function perles(arrets: { nom: string; part: number; vedette?: boolean }[], anime: boolean): HTMLElement {
+  const n = 17, pris = new Map(arrets.map((a) => [Math.max(1, Math.min(n - 2, Math.round(a.part * (n - 1)))), !!a.vedette] as const).sort((a, b) => Number(a[1]) - Number(b[1])));
+  return h(`div.perles${anime ? '.anime' : ''}`, { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => h(i === 0 ? 'i.debut' : i === n - 1 ? 'i.fin' : pris.has(i) ? (pris.get(i) ? 'i.halte.vedette' : 'i.halte') : 'i', { style: `--n:${i}` })));
+}
+/** La voiture qui avance sur les perles : celles déjà passées sont pleines, les autres attendent. */
+export function progression(couleur: number | null): { el: HTMLElement; maj(part: number): void } {
+  const n = 15, points = Array.from({ length: n }, (_, i) => h(i === 0 ? 'i.debut' : i === n - 1 ? 'i.fin' : 'i')), voiture = couleur === null ? null : auto(couleur, 46);
+  const el = h('div.perles.avance', { role: 'img' }, points, voiture && h('span.roule', voiture));
+  return { el, maj(part) { const p = Math.max(0, Math.min(1, part)); el.style.setProperty('--part', String(p)); el.setAttribute('aria-label', `${Math.round(p * 100)} % du chemin`); points.forEach((x, i) => x.classList.toggle('fait', i / (n - 1) <= p)); } };
 }
 const doux = matchMedia('(prefers-reduced-motion: reduce)');
 /** Fait défiler un nombre jusqu'à sa valeur, une seule fois. */

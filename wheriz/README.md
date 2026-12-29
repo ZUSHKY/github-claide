@@ -24,6 +24,7 @@ En ligne : https://wheriz.zushky.workers.dev
 ## Système de design
 Tout est dans `src/client/design` : un fichier par famille (couleurs, typographies, espacements, rayons, ombres, dégradés, mouvements) et un par thème (`clair.css`, `sombre.css`). Les écrans n'utilisent que les rôles (`--surface`, `--action`, `--texte`…), la carte lit les mêmes (`--carte-*`, dessin dans `fond.ts`).
 Trois signatures : le chemin de perles du logo (aperçu du trajet), le tube framboise de la mascotte (`.tube`, une seule fois par écran, autour de l'élément principal) et les pictogrammes pleins en deux tons (`gros()` dans `icones.ts`). En conduite, trait plein et textes sobres : la lecture d'abord.
+Voitures officielles en huit couleurs dans `public/marque` : `voiture-N` vue du dessus (carte, convoi), `arriere-N` vue de derrière (conduite, la carte tourne avec elle).
 Les composants communs sont dans `composants.ts`. La mascotte y a huit humeurs et sept dessins : pour ajouter une expression ou une tenue, déposer l'image dans `public/marque` et changer une ligne de `HUMEURS`.
 Logo, mascotte et icône officiels : `public/marque` et `public/icone-*.png`.
 

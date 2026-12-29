@@ -6,7 +6,7 @@ const MAX_PROCHES = 30;
 function lireEtat(v: unknown): EtatSuivi | null {
   const e = v as EtatSuivi | null, coord = (p: { lat: unknown; lon: unknown } | null | undefined) => !!p && nombre(p.lat, -90, 90) && nombre(p.lon, -180, 180);
   if (!e || typeof e !== 'object' || !coord(e) || !coord(e.but) || !nombre(e.arrivee, 0, 1e14) || !nombre(e.reste, 0, 2e7)) return null;
-  return { lat: e.lat, lon: e.lon, cap: ouNul(e.cap, 0, 360), ville: texte(e.ville, 60), but: { lat: e.but.lat, lon: e.but.lon }, arrivee: e.arrivee, reste: e.reste, simule: e.simule === true, couleur: nombre(e.couleur, 0, COULEURS - 1) ? Math.floor(e.couleur) : 1 };
+  return { lat: e.lat, lon: e.lon, cap: ouNul(e.cap, 0, 360), ville: texte(e.ville, 60), but: { lat: e.but.lat, lon: e.but.lon }, arrivee: e.arrivee, reste: e.reste, simule: e.simule === true, couleur: nombre(e.couleur, 0, COULEURS - 1) ? Math.floor(e.couleur) : 1, fait: ouNul(e.fait, 0, 2e7) ?? 0 };
 }
 export class Suivi {
   private meneur: string | null = null;

@@ -2,16 +2,16 @@ import './style.css';
 import './theme.ts';
 import { Vuecarte } from './carte.ts';
 import { autour, CARBURANTS, peageEstime, peageEuros, plein, prixMoyen, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
-import { attente, auto, bouton, bulle, compter, perles, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
+import { attente, auto, bouton, bulle, compter, perles, progression, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
 import { ranger, type Rang } from './cortege.ts';
 import { garder, h, svg } from './dom.ts';
 import { duree, euros, heure, ilYA, km, kmDits, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
 import { Guide, estArrivee, type Avancee, type Fix } from './guidage.ts';
-import { fleche, flecheVoie, gros, ic, picto, type Icone } from './icones.ts';
+import { fleche, flecheVoie, gros, ic, picto, type Dessin, type Icone } from './icones.ts';
 import { calculer, ErreurRoute, limitations, limiteA, tronconIci, type Lieu, type Limite, type Manoeuvre, type Route } from './itineraire.ts';
 import { LimiteLibre } from './limite-libre.ts';
-import { chercher } from './lieux.ts';
+import { chercher, presDeMoi, type Pres } from './lieux.ts';
 import { gainPlein, partFrais, peageJusqua, prevoirPlein, totalEconomies, totalFrais, type Frais, type PleinPrevu } from './frais.ts';
 import { Journal, villeDe } from './journal.ts';
 import { Liaison } from './liaison.ts';
@@ -70,25 +70,33 @@ surTheme(() => { if (document.body.dataset.mode) boutons(); });
 
 // ─────────── Recherche ───────────
 function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void, maPosition?: () => void) {
-  const liste = h('ul.lieux'), etat = h('div'); let ctrl = new AbortController(), minuteur: number | undefined;
-  const ligne = (icone: Icone, nom: string, detail: string | undefined, clic: () => void) => h('li', h('button', { type: 'button', onclick: () => { f.fermer(); clic(); } }, ic(icone), h('span', h('b', nom), detail && h('small', detail))));
+  const liste = h('ul.lieux'), etat = h('div'), titreListe = h('h3', { hidden: true }); let ctrl = new AbortController(), minuteur: number | undefined;
+  const ligne = (dessin: Dessin, nom: string, detail: string | undefined, clic: () => void) => h('li', h('button', { type: 'button', onclick: () => { f.fermer(); clic(); } }, gros(dessin), h('span', h('b', nom), detail && h('small', detail))));
+  const recommencer = () => { clearTimeout(minuteur); ctrl.abort(); ctrl = new AbortController(); return ctrl.signal; };
+  const montrer = (t: string, l: Node[]) => { titreListe.textContent = t; titreListe.hidden = !t || !l.length; liste.replaceChildren(...l); };
+  const panne = () => { montrer('', []); etat.replaceChildren(vide('desole', 'Pas de réponse', 'Vérifie ta connexion, puis réessaie.')); };
   const champ = h<'input'>('input#recherche', { type: 'search', placeholder: 'Ville, adresse, lieu…', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search', 'aria-label': titre, oninput: () => {
-    clearTimeout(minuteur); ctrl.abort(); ctrl = new AbortController();
-    const q = champ.value.trim(), s = ctrl.signal;
+    const s = recommencer(), q = champ.value.trim();
     if (q.length < 3) { repos(); return; }
     minuteur = window.setTimeout(async () => {
       try {
         const l = await chercher(q, position.dernier, s); if (s.aborted) return;
-        liste.replaceChildren(...l.map((x) => ligne('repere', x.nom, x.detail, () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('cherche', 'Rien trouvé', `Aucun lieu pour « ${q} ». Essaie avec le nom de la ville.`)]));
-      } catch { if (!s.aborted) { liste.replaceChildren(); etat.replaceChildren(vide('desole', 'Pas de réponse', 'Vérifie ta connexion, puis réessaie.')); } }
+        montrer('', l.map((x) => ligne(x.genre ?? 'repere', x.nom, x.detail, () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('cherche', 'Rien trouvé', `Aucun lieu pour « ${q} ». Essaie avec le nom de la ville.`)]));
+      } catch { if (!s.aborted) panne(); }
     }, 280);
   } });
+  const autourDeMoi = async (k: Pres, nom: string) => {
+    const ici = position.dernier; if (!ici) { position.demarrer(); etat.replaceChildren(attente('J’attends ta position, puis touche à nouveau')); return; }
+    const s = recommencer(); champ.value = ''; montrer('', []); etat.replaceChildren(attente('Je regarde autour de toi'));
+    try { const l = await presDeMoi(k, ici, s); if (s.aborted) return; montrer(`${nom} près de toi`, l.map((x) => ligne(k, x.nom, [km(x.metres), x.detail?.split(', ').at(-1)].filter(Boolean).join(', '), () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('cherche', 'Rien à proximité', 'Aucun résultat à moins de 40 km.')])); } catch { if (!s.aborted) panne(); }
+  };
+  const raccourci = (dessin: Dessin, nom: string, clic: () => void) => h('button', { type: 'button', onclick: clic }, gros(dessin), h('span', nom));
   const repos = () => {
     const r = memoire.recents(), m = (['maison', 'travail'] as const).map((k) => [k, memoire.repere(k)] as const).filter((x) => x[1]);
-    liste.replaceChildren(...garder(maPosition && ligne('cible', 'Ma position', undefined, maPosition), ...m.map(([k, l]) => ligne(k, k === 'maison' ? 'Maison' : 'Travail', l!.nom, () => choisi(l!))), ...r.map((x) => ligne('horloge', x.nom, x.detail, () => choisi(x)))));
-    etat.replaceChildren(r.length ? bouton('lien', 'Effacer les lieux récents', () => { memoire.oublierRecents(); repos(); }) : h('p.note', 'Tu peux aussi rester appuyé sur la carte pour choisir un point.'));
+    montrer(r.length || m.length ? 'Tes lieux' : '', garder(maPosition && ligne('cible', 'Ma position', undefined, maPosition), ...m.map(([k, l]) => ligne(k, k === 'maison' ? 'Maison' : 'Travail', l!.nom, () => choisi(l!))), ...r.map((x) => ligne(x.genre ?? 'horloge', x.nom, x.detail, () => choisi(x)))));
+    etat.replaceChildren(r.length ? bouton('lien', 'Effacer les lieux récents', () => { memoire.oublierRecents(); repos(); }) : vide('cherche', 'Où est-ce qu’on va ?', 'Écris une adresse, ou reste appuyé sur la carte pour choisir un point.'));
   };
-  const f = fenetre(titre, [h('label.champ', ic('loupe'), champ), liste, etat], { classe: 'haute' });
+  const f = fenetre(titre, [h('label.champ.tube', ic('loupe'), champ), h('div.reperes', mode === 'accueil' && !maPosition && raccourci('pompe', 'Station', () => { f.fermer(); ouvrirPlein(); }), raccourci('parking', 'Parking', () => void autourDeMoi('parking', 'Parkings')), raccourci('gare', 'Gare', () => void autourDeMoi('gare', 'Gares')), raccourci('hopital', 'Hôpital', () => void autourDeMoi('hopital', 'Hôpitaux'))), titreListe, liste, etat], { classe: 'haute' });
   repos(); champ.focus();
 }
 
@@ -140,8 +148,8 @@ async function partagerTrajet() {
 const lienSuivi = (code: string) => `${location.origin}/#s=${code}`;
 function ouvrirPartage() {
   const f = fenetre('Partager', [h('ul.lieux', 
-    h('li', h('button', { type: 'button', id: 'suis-moi', onclick: () => { f.fermer(); suisMoi(); } }, ic('direct'), h('span', h('b', 'Suis-moi en direct'), h('small.long', 'Tes proches voient ta voiture avancer et ton heure d’arrivée, jusqu’à ton arrivée.')))),
-    h('li', h('button', { type: 'button', id: 'envoyer-trajet', onclick: () => { f.fermer(); void partagerTrajet(); } }, ic('partager'), h('span', h('b', 'Envoyer le trajet'), h('small.long', 'Pour faire la même route : durée, distance et prix.')))))]);
+    h('li', h('button', { type: 'button', id: 'suis-moi', onclick: () => { f.fermer(); suisMoi(); } }, gros('direct'), h('span', h('b', 'Suis-moi en direct'), h('small.long', 'Tes proches voient ta voiture avancer et ton heure d’arrivée, jusqu’à ton arrivée.')))),
+    h('li', h('button', { type: 'button', id: 'envoyer-trajet', onclick: () => { f.fermer(); void partagerTrajet(); } }, gros('partager'), h('span', h('b', 'Envoyer le trajet'), h('small.long', 'Pour faire la même route : durée, distance et prix.')))))]);
 }
 function suisMoi() {
   if (meneur.actif) { gererSuivi(); return; }
@@ -159,7 +167,7 @@ function gererSuivi() {
 function commencerDirect() { const r = resteRoute() ?? guide?.route; if (r) meneur.tracer(r.ligne); publierDirect(); }
 function publierDirect() {
   const f = position.dernier, a = avancee; if (!meneur.actif || !f || !a || !dest) return;
-  meneur.publier({ lat: a.ecart < 40 ? a.lat : f.lat, lon: a.ecart < 40 ? a.lon : f.lon, cap: a.cap, ville: villeDe(dest), but: { lat: dest.lat, lon: dest.lon }, arrivee: Date.now() + a.resteS * 1000, reste: Math.max(0, a.reste), simule: !!position.simulation, couleur: maCouleur() });
+  meneur.publier({ lat: a.ecart < 40 ? a.lat : f.lat, lon: a.ecart < 40 ? a.lon : f.lon, cap: a.cap, ville: villeDe(dest), but: { lat: dest.lat, lon: dest.lon }, arrivee: Date.now() + a.resteS * 1000, reste: Math.max(0, a.reste), simule: !!position.simulation, couleur: maCouleur(), fait: Math.round(journal.metres) });
 }
 
 // ─────────── Plein intelligent ───────────
@@ -176,7 +184,7 @@ function reglerVoiture(ensuite?: () => void) {
 }
 async function chercherPlein(faire: (signal: AbortSignal, suivi: (x: Resultat) => void) => Promise<Resultat>) {
   annuleEssence.abort(); annuleEssence = new AbortController(); const s = annuleEssence.signal;
-  essence = { etat: 'cours' }; rendreEssence();
+  essence = { etat: 'cours' }; vedette = 0; rendreEssence();
   try {
     const x = await faire(s, (p) => { if (!s.aborted) { essence = { etat: 'cours', r: p }; montrerStations(); rendreEssence(); } });
     if (s.aborted) return;
@@ -185,39 +193,43 @@ async function chercherPlein(faire: (signal: AbortSignal, suivi: (x: Resultat) =
   montrerStations(); rendreEssence();
 }
 let zoneEssence = h('div'), dialoguePlein: Fenetre | null = null;
+/** La station mise en avant : la meilleure, ou celle qu'on a touchée. */
+let vedette = 0;
 function montrerStations() {
   const l = essence.r?.stations ?? [];
-  carte.stations(arrets.length || mode !== 'apercu' && !dialoguePlein ? [] : l.map((s, i) => ({ id: s.id, p: s, prix: prixLitre(s.prix), meilleure: i === 0 && essence.etat === 'ok', clic: () => carte.aller(s, 14) })));
+  carte.stations(arrets.length || mode !== 'apercu' && !dialoguePlein ? [] : l.map((s, i) => ({ id: s.id, p: s, prix: prixLitre(s.prix), meilleure: i === vedette && essence.etat === 'ok', clic: () => choisirStation(i) })));
 }
 const lieuStation = (s: Station): Lieu => ({ plein: (essence.r && prevoirPlein(s, essence.r, voiture, Date.now())) ?? undefined, nom: s.autoroute ? `Station autoroute, ${s.ville}` : `Station, ${s.ville}`, detail: s.adresse, lat: s.lat, lon: s.lon });
-function economie(r: Resultat): string | null {
-  const p = r.stations[0] && prevoirPlein(r.stations[0], r, voiture, 0);
-  return p && `${euros(gainPlein(p))} de moins que ${p.quoi === 'autoroute' ? 'sur l’autoroute' : `la moyenne ${mode === 'accueil' ? 'du coin' : 'sur ta route'}`}, détour compris`;
-}
-function rendreEssence() { zoneEssence.replaceChildren(...contenuEssence()); }
+function choisirStation(i: number) { if (essence.etat !== 'ok' || i === vedette) return; vedette = i; vibrer(8); montrerStations(); rendreEssence(); }
+/** Pendant la recherche, les stations prennent toute la place de l'aperçu ; on revient au trajet avec la croix. */
+const vueStations = () => mode === 'apercu' && essence.etat !== 'repos';
+let stationsAffichees = false;
+function rendreEssence() { if (mode === 'apercu' && stationsAffichees !== vueStations()) rendre(); else zoneEssence.replaceChildren(...contenuEssence()); }
+function fermerStations() { annuleEssence.abort(); essence = { etat: 'repos' }; montrerStations(); rendre(); cadrer(); }
 function contenuEssence(): Node[] {
   const ici = mode === 'accueil';
   const lancer = () => {
     if (ici) { const p = position.dernier; if (p) void chercherPlein((s) => autour(p, voiture, s)); else { position.demarrer(); bulle('J’attends ta position pour chercher autour de toi.'); dialoguePlein?.fermer(); } return; }
     const r = mode === 'guidage' ? resteRoute() : route(); if (r) void chercherPlein((s, suivi) => plein(r, voiture, { signal: s, sansPeage: choix === 'gratuit', suivi }));
   };
-  const tete = h('div.titre-section', h('h3', ici ? 'Autour de toi' : 'Plein intelligent'), voitureReglee && bouton('lien', `${CARBURANTS[voiture.carburant]}, ${voiture.litres} L`, () => reglerVoiture(essence.etat === 'repos' ? undefined : lancer)));
+  const tete = h('div.titre-section', h('h3', ici ? 'Autour de toi' : 'Sur ta route'), voitureReglee && bouton('lien', `${CARBURANTS[voiture.carburant]}, ${voiture.litres} L`, () => reglerVoiture(essence.etat === 'repos' ? undefined : lancer)));
   if (essence.etat === 'repos') return [h('button.ligne', { type: 'button', id: 'trouver-plein', onclick: () => (voitureReglee ? lancer() : reglerVoiture(lancer)) }, gros('pompe'), h('span', h('b', ici ? 'Trouver le plein le moins cher' : 'Un plein pas cher en route ?'), h('small', voitureReglee ? `${CARBURANTS[voiture.carburant]}, ${voiture.litres} L` : 'Prix officiels, détour compris')), ic('suite'))];
   if (essence.etat === 'erreur') return [tete, h('p.note', 'Les prix officiels ne répondent pas pour le moment.'), bouton('secondaire', 'Réessayer', lancer)];
-  const r = essence.r, l = r?.stations ?? [], eco = essence.etat === 'ok' && r ? economie(r) : null;
+  const r = essence.r, l = r?.stations ?? [];
   if (essence.etat === 'ok' && !l.length) return [tete, h('p.note', r!.nombre ? `Aucune des ${r!.nombre} stations de ta route ne respecte tes réglages (détour, autonomie).` : `Aucune station avec ${CARBURANTS[voiture.carburant]} trouvée ${ici ? 'à moins de 8 km' : 'sur ta route'}.`), bouton('secondaire', 'Changer mes réglages', () => reglerVoiture(lancer))];
+  if (essence.etat === 'cours') return garder(tete, attente(r ? `${r.nombre} stations trouvées, vérification des détours` : 'Lecture des prix officiels'), h('div.vide', mascotte('cherche', 120)));
+  const s = l[vedette] ?? l[0], p = prevoirPlein(s, r!, voiture, 0), rt = mode === 'guidage' ? resteRoute() : route();
+  const ou = (x: Station) => (ici ? `à ${km(x.s)}, ${duree(x.detourS)} aller-retour` : `${x.s < 800 ? 'près du départ' : `dans ${km(x.s)}`}, ${x.reel ? (x.detourS < 45 ? 'sans détour' : `${duree(x.detourS)} de détour`) : 'détour à vérifier'}`);
   return garder(tete,
-    essence.etat === 'cours' && attente(r ? `${r.nombre} stations trouvées, vérification des détours` : 'Lecture des prix officiels'),
-    eco && h('p.economie', eco),
-    h('ol.stations', l.map((s, i) => h('li', { class: i === 0 && essence.etat === 'ok' ? 'top' : '' },
-      h('div.prix', h('b', prixLitre(s.prix)), h('small', euros(s.cout)), h('small', 'le plein')),
-      h('div.ou', h('b', s.ville), h('small', `à ${km(s.s)}, ${ici ? `${duree(s.detourS)} aller-retour` : s.reel ? (s.detourS < 45 ? 'sans détour' : `+${duree(s.detourS)}`) : 'détour à vérifier'}${s.autoroute ? ', sur l’autoroute' : ''}`), h('small', `${s.adresse}, prix ${ilYA(Date.now() - s.maj)}`)),
-      h('button', { type: 'button', disabled: essence.etat !== 'ok', 'aria-label': `${ici ? 'Aller' : 'S’arrêter'} à la station de ${s.ville}`, onclick: () => { if (ici) { dialoguePlein?.fermer(); void choisir(lieuStation(s)); } else ajouterArret(lieuStation(s)); } }, ici ? 'Y aller' : 'Y passer')))),
-  );
+    h('div.stations', h('div.tube.top', h('div.gain', p ? [h('b', euros(gainPlein(p))), h('span', `économisés, comparé ${p.quoi === 'autoroute' ? 'à l’autoroute' : 'à la moyenne'}`)] : [h('b', prixLitre(s.prix)), h('span', 'le litre')]),
+      h('div.fiche', h('b', s.ville), h('span', ou(s)), h('small', `${prixLitre(s.prix)} le litre, ${euros(s.cout)} le plein${s.autoroute ? ', sur l’autoroute' : ''}`), h('small', `${s.adresse}, prix ${ilYA(Date.now() - s.maj)}`)),
+      bouton('principal', ici ? 'Y aller' : 'M’arrêter ici', () => { if (ici) { dialoguePlein?.fermer(); void choisir(lieuStation(s)); } else ajouterArret(lieuStation(s)); })),
+    !ici && rt && l.length > 1 && perles(l.map((x, i) => ({ nom: x.ville, part: x.s / rt.longueur, vedette: i === l.indexOf(s) })), false),
+    l.length > 1 && h('ul.autres', l.map((x, i) => ({ x, i })).filter((y) => y.x !== s).map(({ x, i }) => h('li', h('button', { type: 'button', 'aria-label': `Voir la station de ${x.ville}`, onclick: () => choisirStation(i) }, h('b', prixLitre(x.prix)), h('span', h('b', x.ville), h('small', ou(x))), h('span.ecart-prix', Math.abs(x.cout - s.cout) < .1 ? 'même prix' : x.cout >= s.cout ? `+${euros(x.cout - s.cout)}` : `−${euros(s.cout - x.cout)}`)))))));
 }
 function ouvrirPlein() {
   annuleEssence.abort(); essence = { etat: 'repos' };
-  dialoguePlein = fenetre('Faire le plein', [zoneEssence = h('div.essence')], { ferme: () => { dialoguePlein = null; annuleEssence.abort(); montrerStations(); } });
+  dialoguePlein = fenetre('Faire le plein', [zoneEssence = h('div.essence')], { ferme: () => { dialoguePlein = null; annuleEssence.abort(); essence = { etat: 'repos' }; montrerStations(); } });
   rendreEssence(); if (voitureReglee) zoneEssence.querySelector<HTMLElement>('#trouver-plein')?.click();
 }
 function ajouterArret(l: Lieu) {
@@ -238,7 +250,7 @@ function demarrer(simule: boolean) {
   const r = route(); if (!r) return;
   annule.abort(); annuleEssence.abort(); essence = { etat: 'repos' }; quitterLibre();
   mode = 'guidage'; guide = new Guide(r); avancee = null; deplie = false; chargerLimites(r); arretsFaits = 0; dernierRecalcul = 0; journal = new Journal(); gainRoute = economieRoute();
-  dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
+  zoneBulles.replaceChildren(); dessiner(); montrerStations(); carte.suivre = true; void eveiller(true);
   if (simule) position.simuler(r); else { position.demarrer(); if (position.dernier) surPosition(position.dernier); }
   if (meneur.actif) commencerDirect();
   rendre();
@@ -351,7 +363,7 @@ function arriver() {
 function quitterGuidage() {
   if (avancee && avancee.reste < 500 && journal.metres > 500) { arriver(); return; }
   const v = figer(); noterPlein(); meneur.finir(false);
-  arreter(); mode = 'apercu'; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer();
+  arreter(); mode = 'apercu'; annuleEssence.abort(); essence = { etat: 'repos' }; carte.placer(position.dernier, { guidage: false, cap: null, bas: 0, duree: 0 }); dessiner(); rendre(); cadrer();
   if (v.metres > 2000) bulle(`${km(v.metres)} parcourus.`, { action: { nom: 'Carte souvenir', faire: () => { voyage = v; ouvrirSouvenir(); } } });
 }
 /** Envoie ma position au convoi, au plus toutes les 2,5 secondes. */
@@ -538,7 +550,7 @@ function blocPause(v: Vue): HTMLElement | null {
 function preparerPause() {
   const voie = choix; let moment: Moment = 'bientot'; const besoins = new Set<Service>(); let ctrl: AbortController | null = null;
   const etat = h('div'), souhaits = h('div.puces', { role: 'group', 'aria-label': 'Ce qu’il vous faut' });
-  const peindre = () => souhaits.replaceChildren(...(['manger', 'toilettes', 'enfants'] as const).map((k) => h('button', { type: 'button', 'aria-pressed': String(besoins.has(k)), onclick: () => { if (!besoins.delete(k)) besoins.add(k); peindre(); } }, ic(k), SERVICES[k])));
+  const peindre = () => souhaits.replaceChildren(...(['manger', 'toilettes', 'enfants'] as const).map((k) => h('button', { type: 'button', 'aria-pressed': String(besoins.has(k)), onclick: () => { if (!besoins.delete(k)) besoins.add(k); peindre(); } }, gros(k), SERVICES[k])));
   const chercher = bouton('principal', 'Proposer trois arrêts', async () => {
     const x = maRoute(), v = liaison.vue; if (!x || !v) return;
     ctrl?.abort(); ctrl = new AbortController(); chercher.disabled = true; etat.replaceChildren(attente('Recherche des meilleurs arrêts'));
@@ -562,9 +574,8 @@ function contenuVote(): Node[] {
   const voter = (i: number) => { vibrer(20); liaison.envoyer({ t: 'vote', i }); };
   return garder(
     ...x.options.map((o, i) => h('button.arret-propose', { type: 'button', disabled: !ouvert, 'aria-pressed': String(mien === i), 'data-gagnant': x.resultat === i ? 'oui' : undefined, onclick: () => voter(i) },
-      h('span.haut-arret', h('b', o.nom), x.resultat === i && h('span.retenu', 'Retenu')), h('span.ou-arret', situer(o).texte),
-      h('span.atout', ATOUTS[o.atout], o.prix !== null && ` · ${o.carburant} ${prixLitre(o.prix).replace(' ', '\u00a0')}`),
-      h('span.services', o.services.map((k) => h('span', ic(k), SERVICES[k]))),
+      h('span.haut-arret', h('b', o.nom), x.resultat === i ? h('span.retenu', 'Retenu') : h('span.atout', ATOUTS[o.atout])), h('span.ou-arret', situer(o).texte),
+      h('span.services', o.services.map((k) => h('span', { role: 'img', 'aria-label': SERVICES[k], title: SERVICES[k] }, gros(k))), o.prix !== null && h('span.prix-arret', prixLitre(o.prix).replace(' ', '\u00a0'))),
       h('span.votants', v.membres.filter((m) => x.voix[m.id] === i).map((m) => h('span.votant', auto(m.couleur, 34), m.nom))))),
     x.resultat === -1 && h('p.note', 'Personne n’a choisi d’arrêt cette fois.'),
     ouvert && h('div.duo', h('button.secondaire', { type: 'button', id: 'je-passe', 'aria-pressed': String(mien === -1), onclick: () => voter(-1) }, mien === -1 ? 'Tu passes ton tour' : 'Je passe'), x.de === v.moi && bouton('secondaire', 'Clore le vote', () => { liaison.envoyer({ t: 'vote-fermer' }); }, { id: 'clore-vote' })),
@@ -593,13 +604,13 @@ function definirRepere(k: 'maison' | 'travail', ensuite?: () => void) { ouvrirRe
 function ouvrirProfil() {
   const p = { ...memoire.profil() }, garderProfil = () => { memoire.garderProfil(p); rendre(); };
   const champ = h<'input'>('input#mon-prenom', { type: 'text', maxlength: 16, value: p.nom, autocomplete: 'given-name', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom', onchange: () => { p.nom = champ.value.trim(); garderProfil(); } });
-  const repere = (k: 'maison' | 'travail') => { const l = memoire.repere(k); return h('li', h('button', { type: 'button', onclick: () => { f.fermer(); definirRepere(k, ouvrirProfil); } }, ic(k), h('span', h('b', k === 'maison' ? 'Maison' : 'Travail'), h('small', l ? `${l.nom}${l.detail ? `, ${l.detail}` : ''}` : 'Ajouter une adresse')))); };
+  const repere = (k: 'maison' | 'travail') => { const l = memoire.repere(k); return h('li', h('button', { type: 'button', onclick: () => { f.fermer(); definirRepere(k, ouvrirProfil); } }, gros(k), h('span', h('b', k === 'maison' ? 'Maison' : 'Travail'), h('small', l ? `${l.nom}${l.detail ? `, ${l.detail}` : ''}` : 'Ajouter une adresse')))); };
   let voix = estMuet() ? 'non' : 'oui';
   const f = fenetre('Mon profil', [
     h('div.identite', mascotte('coucou', 92), h('div', logo(150), h('small', 'Tes réglages restent sur ce téléphone.'))),
     h('label.champ', ic('profil'), champ), h('h3', 'Ta voiture'), choixCouleur(p, garderProfil),
-    h('ul.lieux', repere('maison'), repere('travail'), h('li', h('button', { type: 'button', id: 'ma-voiture', onclick: () => { f.fermer(); reglerVoiture(); } }, ic('voiture'), h('span', h('b', 'Ma voiture'), h('small', voitureReglee ? `${CARBURANTS[voiture.carburant]}, ${String(voiture.conso).replace('.', ',')} L / 100 km` : 'Pour estimer le carburant et trouver le bon plein')))),
-      h('li', h('button', { type: 'button', id: 'mes-economies', onclick: () => { f.fermer(); ouvrirEconomies(); } }, ic('tirelire'), h('span', h('b', 'Mes économies'), h('small', `${euros(totalEconomies(memoire.economies(), new Date().getFullYear()))} cette année`))))),
+    h('ul.lieux', repere('maison'), repere('travail'), h('li', h('button', { type: 'button', id: 'ma-voiture', onclick: () => { f.fermer(); reglerVoiture(); } }, gros('voiture'), h('span', h('b', 'Ma voiture'), h('small', voitureReglee ? `${CARBURANTS[voiture.carburant]}, ${String(voiture.conso).replace('.', ',')} L / 100 km` : 'Pour estimer le carburant et trouver le bon plein')))),
+      h('li', h('button', { type: 'button', id: 'mes-economies', onclick: () => { f.fermer(); ouvrirEconomies(); } }, gros('tirelire'), h('span', h('b', 'Mes économies'), h('small', `${euros(totalEconomies(memoire.economies(), new Date().getFullYear()))} cette année`))))),
     h('h3', 'Apparence'), puces<Apparence>('Apparence', [['auto', 'Auto', 'auto'], ['jour', 'Jour', 'soleil'], ['nuit', 'Nuit', 'lune']], memoire.apparence, (a) => { memoire.garderApparence(a); appliquer(); }),
     h('p.note', 'En auto, la nuit s’allume au coucher du soleil, là où tu te trouves.'),
     h('h3', 'Voix du guidage'), puces('Voix du guidage', [['oui', 'Activée', 'son'], ['non', 'Coupée', 'muet']], () => voix, (v) => { if (v !== voix) basculer(); voix = v; }),
@@ -607,7 +618,7 @@ function ouvrirProfil() {
 }
 function bienvenue() {
   memoire.accueillir();
-  const ligne = (i: Icone, t: string, d: string) => h('li', h('i', ic(i)), h('span', h('b', t), h('small', d)));
+  const ligne = (i: Dessin, t: string, d: string) => h('li', h('i', gros(i)), h('span', h('b', t), h('small', d)));
   const f = fenetre('Bienvenue sur WHERIZ', [h('div.accueil', logo(280), mascotte('coucou', 150), h('h2', 'La route, mais ensemble'),
     h('ul', ligne('pompe', 'Le plein au meilleur prix', 'Prix officiels, vrai détour compris'), ligne('convoi', 'Roulez en convoi', 'Tout le monde sur la même carte'), ligne('peage', 'Le vrai coût du trajet', 'Temps, péage et carburant avant de partir')),
     bouton('principal', 'C’est parti', () => { f.fermer(); position.demarrer(); }, { id: 'cest-parti' }), h('p.note', 'WHERIZ va demander ta position pour te guider.'))], { classe: 'bienvenue' });
@@ -689,6 +700,12 @@ function rendreAccueil() {
   ));
 }
 function rendreApercu() {
+  stationsAffichees = vueStations();
+  if (stationsAffichees) {
+    zoneEssence = h('div.essence', contenuEssence());
+    feuille.replaceChildren(h('div.vers', h('div', h('h2', 'Où faire le plein ?')), rond('fermer', 'Revenir au trajet', fermerStations)), zoneEssence);
+    return;
+  }
   const o = origine(), rt = route(), nouveau = !!rt && presente !== rt; if (rt) presente = rt;
   zoneEssence = h('div.essence', contenuEssence());
   const part = (a: Point) => (rt ? projeter(a, rt.ligne, rt.cumul).s / rt.longueur : .5);
@@ -718,10 +735,15 @@ function rendreGuidage() {
   ));
 }
 function rendreArrivee() {
-  const v = voyage!;
-  feuille.replaceChildren(mascotte('bravo', 150), h('h2', 'Tu es arrivé !'), h('p', h('b', dest?.nom ?? ''), h('br'), `${km(v.metres)} en ${duree(v.ms / 1000)}`),
-    ...garder(gagne > 0 && h('p.economie', v.simule ? `En vrai, tu aurais économisé ${gagne} € en évitant le péage.` : `Environ ${gagne} € économisés en évitant le péage !`), questionPlein(),
-      bouton('principal', 'On immortalise ?', ouvrirSouvenir, { id: 'souvenir', icone: 'photo' }), h('div.duo', enGroupe && bouton('secondaire', 'Frais', () => ouvrirFrais(v.metres, v.peage), { id: 'frais', icone: 'frais' }), bouton('secondaire', 'Terminer', fermerApercu, { id: 'fini' }))));
+  const v = voyage!, chemin = progression(maCouleur()), chiffre = (d: Dessin, fin: number, ecrire: (n: number) => string, nom: string) => { const b = h('b'); compter(b, fin, ecrire, 900); return h('li', gros(d), b, h('small', nom)); };
+  feuille.replaceChildren(...garder(mascotte('bravo', 156), h('div', h('h1', 'Tu es arrivé !'), h('p.ou-arrivee', dest?.nom ?? '')), chemin.el,
+    h('ul.bilan-trajet', chiffre('rue', v.metres, km, 'parcourus'), chiffre('horloge', Math.round(v.ms / 1000), duree, 'de route'),
+      gagne > 0 ? chiffre('tirelire', gagne, (n) => `${n} €`, v.simule ? 'en vrai' : 'économisés') : v.voitures > 1 ? chiffre('convoi', v.voitures, String, 'voitures') : null),
+    gagne > 0 && h('p.note', v.simule ? 'En vrai, tu aurais fait cette économie en évitant le péage.' : 'Une belle économie en évitant le péage !'), questionPlein(),
+    bouton('principal', 'On immortalise ?', ouvrirSouvenir, { id: 'souvenir', icone: 'photo' }),
+    h('div.duo', enGroupe && bouton('secondaire', 'Frais', () => ouvrirFrais(v.metres, v.peage), { id: 'frais', icone: 'frais' }), bouton('secondaire', 'Terminer', fermerApercu, { id: 'fini' }))));
+  // La voiture finit le chemin sous tes yeux.
+  chemin.maj(0); requestAnimationFrame(() => requestAnimationFrame(() => chemin.maj(1)));
 }
 
 // ─────────── Partage des frais ───────────
@@ -766,14 +788,21 @@ function confirmerPlein() {
   const f = fenetre('Ton plein', [h('div.part', gain, detail), h('label.reglage', h('span', 'Litres mis', h('small', `${p.ville}, ${prixLitre(p.prix)} le litre`)), h('span.saisie', champ, 'L')), oui, bouton('secondaire', 'Je n’ai pas fait le plein', finir, { id: 'pas-de-plein' })]);
   peindre();
 }
+const PALIERS = [10, 25, 50, 100, 200, 300, 500, 750, 1000, 1500, 2000, 5000];
+/** Le prochain palier, et ce qu'il manque pour y arriver. */
+function objectif(t: number): HTMLElement {
+  const but = PALIERS.find((p) => p > t) ?? Math.ceil((t + 1) / 1000) * 1000, avant = PALIERS.filter((p) => p <= t).at(-1) ?? 0, chemin = progression(null);
+  chemin.maj((t - avant) / (but - avant));
+  return h('div.objectif', chemin.el, h('small', `Encore ${euros(but - t)} avant ${but} €`));
+}
 function ouvrirEconomies() {
   const f = fenetre('Mes économies', [], { classe: 'haute', ferme: () => { if (mode === 'accueil') rendre(); } });
   const peindre = () => {
     const l = memoire.economies(), an = new Date().getFullYear(), t = totalEconomies(l, an), tout = totalEconomies(l), jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
     f.remplir(...garder(
-      h('div.tirelire', mascotte('tirelire', 130), h('b', euros(t)), h('span', `économisés en ${an}`), tout > t && h('small', `${euros(tout)} depuis le début`)),
+      h('div.tube.tirelire', mascotte('tirelire', 130), h('b', euros(t)), h('span', `économisés en ${an}`), objectif(t), tout > t && h('small', `${euros(tout)} depuis le début`)),
       !l.length && h('p.note', 'Choisis une station conseillée ou une route sans péage : à l’arrivée, l’économie s’ajoute ici.'),
-      l.length > 0 && h('ul.membres', l.slice(0, 50).map((e) => h('li', h('span.pastille.c4', ic(e.type === 'plein' ? 'pompe' : 'peage')), h('span', h('b', e.type === 'plein' ? `Plein${e.lieu ? ` à ${e.lieu}` : ''}` : `Péage évité${e.lieu ? `, ${e.lieu}` : ''}`), h('small', jour.format(e.t))), h('span.eta', `+${euros(e.euros)}`), rond('fermer', 'Retirer cette économie', () => { memoire.retirerEconomie(e.t); peindre(); })))),
+      l.length > 0 && h('ul.membres', l.slice(0, 50).map((e) => h('li', gros(e.type === 'plein' ? 'pompe' : 'peage'), h('span', h('b', e.type === 'plein' ? `Plein${e.lieu ? ` à ${e.lieu}` : ''}` : `Péage évité${e.lieu ? `, ${e.lieu}` : ''}`), h('small', jour.format(e.t))), h('span.eta', `+${euros(e.euros)}`), rond('fermer', 'Retirer cette économie', () => { memoire.retirerEconomie(e.t); peindre(); })))),
       t > 0 && bouton('principal', 'Partager', async () => { if (await partagerLien('Mes économies WHERIZ', `J’ai économisé ${euros(t)} en ${an} sur la route avec WHERIZ.`, `${location.origin}/`) === 'copie') f.avis('Message copié.'); }, { icone: 'partager' }),
       h('p.note', 'Ce sont des estimations, par rapport au prix moyen de l’autoroute ou des stations comparées. Les simulations ne comptent pas, et tout reste sur ce téléphone.')));
   };

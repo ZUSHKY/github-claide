@@ -31,6 +31,7 @@ export async function brancher(ctx, o = {}) {
       return json({ trip: { legs, summary: { length: legs.reduce((a, l) => a + l.total, 0), time: legs.reduce((a, l) => a + l.s, 0) } } });
     }
     if (u.host === 'data.geopf.fr') {
+      if (u.searchParams.get('index') === 'poi') return json({ features: [['Équipement de transport', 48.86, 2.36], ['Parking Rivoli', 48.857, 2.353], ['Parking Lointain', 45, 2.3]].map(([toponym, lat, lon]) => ({ type: 'Feature', geometry: { coordinates: [lon, lat] }, properties: { toponym, category: ['parking', 'transport'], city: ['Paris'], postcode: ['75004'], _type: 'poi' } })) });
       const q = u.searchParams.get('q').toLowerCase(), l = [{ name: 'Lyon', city: 'Lyon', postcode: '69001', context: '69, Rhône, Auvergne-Rhône-Alpes', c: [4.8357, 45.764] }, { name: '12 Rue de Lyon', city: 'Paris', postcode: '75012', context: '75, Paris', c: [2.3705, 48.8478] }, { name: 'Melun', city: 'Melun', postcode: '77000', context: '77, Seine-et-Marne', c: [2.6608, 48.5406] }];
       return json({ features: l.filter((x) => x.name.toLowerCase().includes(q)).map(({ c, ...p }) => ({ type: 'Feature', geometry: { coordinates: c }, properties: p })) });
     }

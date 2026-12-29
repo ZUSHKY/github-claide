@@ -3,7 +3,7 @@ import { auMetre, cumuler, decoder, type Point } from './geo.ts';
 import type { PleinPrevu } from './frais.ts';
 
 const SERVEUR = 'https://valhalla1.openstreetmap.de';
-export interface Lieu extends Point { nom: string; detail?: string; /** Présent si WHERIZ a conseillé d'y faire le plein. */ plein?: PleinPrevu }
+export interface Lieu extends Point { nom: string; detail?: string; /** Pour choisir le bon dessin. */ genre?: 'ville' | 'rue' | 'parking' | 'gare' | 'hopital'; /** Présent si WHERIZ a conseillé d'y faire le plein. */ plein?: PleinPrevu }
 export interface Manoeuvre {
   type: number; texte: string; rues: string[]; s: number; longueur: number; temps: number; peage: boolean;
   alerte?: string; avant?: string; apres?: string; sortie?: string; vers?: string; rondPoint?: number; voies?: Voie[];

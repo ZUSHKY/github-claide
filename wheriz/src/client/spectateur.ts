@@ -1,7 +1,7 @@
 /** « Suis-moi », côté proche : une page qui regarde, sans compte, sans position demandée, sans rien installer. */
 import type { SuiviS2C, VueSuivi } from '../shared/protocole.ts';
 import type { Vuecarte } from './carte.ts';
-import { attente, bouton, logo, mascotte, vide } from './composants.ts';
+import { attente, bouton, logo, mascotte, progression, vide } from './composants.ts';
 import { garder, h } from './dom.ts';
 import { duree, heure, ilYA, km } from './format.ts';
 import { decoder, type Point } from './geo.ts';
@@ -10,6 +10,7 @@ import { Prise } from './prise.ts';
 export function regarder(code: string, carte: Vuecarte, feuille: HTMLElement, decouvrir: () => void): { recentrer(): void } {
   let v: VueSuivi | null = null, decalage = 0, trace: Point[] = [], cadre = false, coupe = false, complet = false, affiche = '';
   const G = { heure: h('b'), reste: h('span'), etat: h('p.direct') };
+  let avance = progression(1);
   const prise = new Prise(`/ws/s/${code}`, {
     ouverte: () => { coupe = false; prise.envoyer({ t: 'voir' }); },
     recu: (m) => {
@@ -32,14 +33,16 @@ export function regarder(code: string, carte: Vuecarte, feuille: HTMLElement, de
     if (!cadre) { cadre = true; carte.suivre = false; setTimeout(cadrer, 60); }
   }
   function rendre() {
-    const e = v?.etat, cle = complet ? 'complet' : !v ? 'attente' : v.fini ?? (e ? `route${v.nom}${e.ville}${e.simule}` : v.nom ? 'avant' : 'inconnu');
+    const e = v?.etat, cle = complet ? 'complet' : !v ? 'attente' : v.fini ?? (e ? `route${v.nom}${e.ville}${e.simule}${e.couleur}` : v.nom ? 'avant' : 'inconnu');
     if (e && v && !v.fini) {
       const age = Date.now() + decalage - v.vu, frais = v.enLigne && !coupe && age < 30_000;
       G.heure.textContent = heure(e.arrivee); G.reste.textContent = `dans ${duree(Math.max(0, (e.arrivee - Date.now() - decalage) / 1000))} · ${km(e.reste)}`;
+      avance.maj(e.fait / Math.max(1, e.fait + e.reste));
       G.etat.className = `direct${frais ? '' : ' pause'}`; G.etat.textContent = coupe ? 'Connexion en cours…' : frais ? 'En direct' : `Dernière position ${ilYA(age)}`;
     }
     if (cle === affiche) return;
     affiche = cle;
+    if (e) { avance = progression(e.couleur); avance.maj(e.fait / Math.max(1, e.fait + e.reste)); }
     feuille.className = `feuille entree${cle === 'arrive' ? ' arrivee' : ''}`;
     const invite = bouton('secondaire', 'Découvrir WHERIZ', decouvrir, { id: 'decouvrir' }), nom = v?.nom || 'Ton proche';
     feuille.replaceChildren(...garder(...(cle === 'attente' ? [attente('Connexion au trajet')]
@@ -48,7 +51,7 @@ export function regarder(code: string, carte: Vuecarte, feuille: HTMLElement, de
       : cle === 'arrete' ? [vide('pause', 'Le direct est terminé', `${nom} a arrêté de partager son trajet.`), invite]
       : cle === 'avant' ? [vide('route', `${nom} n’est pas encore en route`, 'Garde cette page ouverte : la carte s’animera au départ.'), invite]
       : cle === 'inconnu' ? [vide('cherche', 'Rien à suivre pour l’instant', 'Ce trajet est terminé, ou n’a pas encore commencé.'), invite]
-      : [h('div.enseigne-suivi', h('h2', `${nom} arrive${e!.ville ? ` à ${e!.ville}` : ''}`), logo(96)), h('div.bilan', h('div', G.heure, G.reste)), G.etat, e!.simule && h('p.note', 'C’est une simulation, pas un vrai trajet.'), invite])));
+      : [h('div.salut.enseigne-suivi', h('h1', `${nom} arrive${e!.ville ? ` à ${e!.ville}` : ''}`), mascotte('route', 132)), h('div.tube.bilan.heure-geante', h('div', G.heure, G.reste)), avance.el, G.etat, e!.simule && h('p.note', 'C’est une simulation, pas un vrai trajet.'), h('div.pied-suivi', logo(104), invite)])));
   }
   rendre(); setInterval(rendre, 5000);
   return { recentrer: cadrer };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Suivi } from '../../src/server/suivi.ts';
 import { codeSuivi, estCodeSuivi, OUBLI_MS, type EtatSuivi, type SuiviS2C, type VueSuivi } from '../../src/shared/protocole.ts';
-const J = 'a'.repeat(32), e: EtatSuivi = { lat: 48, lon: 2, cap: 10, ville: 'Lyon', but: { lat: 45.7, lon: 4.8 }, arrivee: 1e12, reste: 5000, simule: false, couleur: 3 };
+const J = 'a'.repeat(32), e: EtatSuivi = { lat: 48, lon: 2, cap: 10, ville: 'Lyon', but: { lat: 45.7, lon: 4.8 }, arrivee: 1e12, reste: 5000, simule: false, couleur: 3, fait: 1000 };
 async function scene() {
   let t = 1000; const recu = new Map<string, SuiviS2C[]>(), fermes: string[] = [], code = await codeSuivi(J);
   const s = new Suivi(code, { maintenant: () => t, envoyer: (id, m) => { recu.set(id, [...(recu.get(id) ?? []), m]); }, fermer: (id) => { fermes.push(id); } });
