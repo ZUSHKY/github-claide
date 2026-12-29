@@ -17,6 +17,7 @@ En ligne : https://wheriz.zushky.workers.dev
 - **Plein intelligent** : prix officiels sur la route ou autour de soi, vrai détour calculé, coût du plein détour compris, limite d'autonomie.
 - **Convoi** (12 voitures au plus) : lien, QR code ou code, positions en direct, qui est devant, pause commune, messages en un geste, six signalements.
 - **Carte souvenir** : à l'arrivée, une image 9:16 à partager avec une photo, le tracé vraiment parcouru et les kilomètres. Tout est fabriqué sur le téléphone ; seule la ville apparaît, jamais l'adresse. Cadre officiel : `public/marque/souvenir.webp`.
+- **Pause votée** : dans un convoi, trois arrêts réels proposés selon le moment et les besoins (restauration, toilettes, espace bébé), un vote de deux minutes, et l'arrêt gagnant s'ajoute aux trajets (`pauses.ts`). Seules les aires avec station-service sont connues.
 - **Apparence** : jour, nuit, ou automatique selon la hauteur du soleil.
 - **Simulation** : rejoue un trajet sans bouger (×1 à ×60), convoi compris.
 

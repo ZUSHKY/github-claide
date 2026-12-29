@@ -1,5 +1,5 @@
 /** Calcul d'itinéraire avec Valhalla (serveur public de FOSSGIS, données OpenStreetMap). */
-import { cumuler, decoder, type Point } from './geo.ts';
+import { auMetre, cumuler, decoder, type Point } from './geo.ts';
 import type { PleinPrevu } from './frais.ts';
 
 const SERVEUR = 'https://valhalla1.openstreetmap.de';
@@ -87,6 +87,11 @@ export async function calculer(points: Point[], o: Options = {}, signal?: AbortS
 }
 
 export interface Detour { m: number; s: number }
+/**
+ * Le service compte plusieurs minutes d'accès pour une aire posée au bord de l'autoroute, alors que la distance en plus est juste.
+ * On borne donc le temps : 90 secondes pour entrer et sortir, puis environ 20 km/h sur les mètres ajoutés.
+ */
+export const corriger = (m: number, s: number): Detour => ({ m: Math.max(0, m), s: Math.max(0, Math.min(s, 90 + Math.max(0, m) / 6)) });
 /** Ce que coûte le passage par chacun des lieux, entre deux points de la route : une seule demande pour tous. */
 export async function detours(de: Point & { cap?: number }, a: Point & { cap?: number }, lieux: Point[], o: Options, signal?: AbortSignal): Promise<(Detour | null)[] | null> {
   const p = (x: Point & { cap?: number }) => ({ lat: +x.lat.toFixed(6), lon: +x.lon.toFixed(6), ...(x.cap !== undefined ? { heading: Math.round(x.cap) % 360, heading_tolerance: 45 } : {}) });
@@ -96,7 +101,7 @@ export async function detours(de: Point & { cap?: number }, a: Point & { cap?: n
     if (!rep.ok) return null;
     const g = ((await rep.json()) as { sources_to_targets: { distance: number | null; time: number | null }[][] }).sources_to_targets, n = lieux.length, direct = g[0][n];
     if (direct.time === null || direct.distance === null) return null;
-    return lieux.map((_, i) => { const x = g[0][i], y = g[i + 1][n]; return x.time === null || y.time === null ? null : { m: (x.distance! + y.distance! - direct.distance!) * 1000, s: x.time + y.time - direct.time! }; });
+    return lieux.map((_, i) => { const x = g[0][i], y = g[i + 1][n]; return x.time === null || y.time === null ? null : corriger((x.distance! + y.distance! - direct.distance!) * 1000, x.time + y.time - direct.time!); });
   }, signal);
 }
 
@@ -138,4 +143,14 @@ export function lireTroncon(j: RTroncon): Troncon | null {
   // La longueur rendue est celle de la partie parcourue : on en déduit le tronçon entier.
   const part = (e.target_percent_along ?? 1) - (e.source_percent_along ?? 0), entier = part > 0.005 ? (e.length * 1000) / part : e.length * 1000;
   return { kmh: e.speed_limit && e.speed_limit >= 5 && e.speed_limit <= 130 ? e.speed_limit : 0, reste: Math.max(0, entier * (1 - (m!.distance_along_edge ?? 1))) };
+}
+/** Détours pour des lieux rangés le long d'une route. Un tronçon trop long pour le serveur est recoupé en deux. */
+export async function detoursLeLong<T extends Point & { s: number }>(r: Route, lieux: T[], marge: number, o: Options, signal?: AbortSignal): Promise<{ lieu: T; d: Detour }[]> {
+  const file = [lieux], out: { lieu: T; d: Detour }[] = [];
+  for (let n = 0; n < 8 && file.length; n++) {
+    const g = file.shift()!; if (!g.length) continue;
+    const d = await detours(auMetre(r.ligne, r.cumul, Math.max(0, g[0].s - marge)), auMetre(r.ligne, r.cumul, Math.min(r.longueur, g.at(-1)!.s + marge)), g, o, signal);
+    if (d) d.forEach((x, i) => { if (x) out.push({ lieu: g[i], d: x }); }); else if (g.length > 1) file.unshift(g.slice(0, g.length >> 1), g.slice(g.length >> 1));
+  }
+  return out;
 }

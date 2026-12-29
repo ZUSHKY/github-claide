@@ -27,7 +27,7 @@ export function lireStation(b: Brute, v: Vehicule, r: Route, maintenant: number,
 }
 const completer = (s: Station, v: Vehicule): Station => ({ ...s, cout: s.prix * (v.litres + (Math.max(0, s.detour) / 1000) * (v.conso / 100)) });
 /** Les adresses officielles sont souvent tout en majuscules. */
-function propre(t: unknown): string {
+export function propre(t: unknown): string {
   const x = String(t ?? '').trim();
   return x && x === x.toUpperCase() ? x.toLowerCase().replace(/(^|[\s'’(-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase()).replace(/ (De|Du|Des|La|Le|Les|Sur|En|Et|À|Aux?) (?=\S)/g, (m) => m.toLowerCase()) : x;
 }
@@ -73,11 +73,11 @@ export function espacer(l: Station[], ecart = 40_000): Station[] {
   for (const e of [ecart, 0]) for (const s of l) if (out.length < 3 && !out.includes(s) && out.every((x) => Math.abs(x.s - s.s) >= e)) out.push(s);
   return out;
 }
-async function lireZones(zones: [number, number, number, number][], v: Vehicule, signal: AbortSignal): Promise<Brute[]> {
+export async function lireZones(zones: [number, number, number, number][], v: Vehicule, signal: AbortSignal, services = false): Promise<Brute[]> {
   const brutes = new Map<string, Brute>(), lots: string[] = [], c = v.carburant;
   for (let i = 0; i < zones.length; i += 20) lots.push(zones.slice(i, i + 20).map((b) => `in_bbox(geom, ${b.map((x) => x.toFixed(4)).join(', ')})`).join(' or '));
   await Promise.all(lots.map(async (zone) => {
-    const u = new URLSearchParams({ select: `id, geom, pop, adresse, ville, ${c}_prix, ${c}_maj`, where: `${c}_prix is not null and (${zone})` });
+    const u = new URLSearchParams({ select: `id, geom, pop, adresse, ville, ${c}_prix, ${c}_maj${services ? ', services_service' : ''}`, where: services ? `services_service is not null and (${zone})` : `${c}_prix is not null and (${zone})` });
     const rep = await fetch(`${API}?${u}`, { signal });
     if (!rep.ok) throw new Error(`Prix des carburants : ${rep.status}`);
     for (const b of await rep.json() as Brute[]) brutes.set(String(b.id), b);

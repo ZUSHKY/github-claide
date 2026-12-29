@@ -118,6 +118,14 @@ async function suivi() {
   const r1 = await v.innerText('.bilan'); await n.click('#options'); await n.click('#vitesse-sim'); await n.click('#vitesse-sim'); await dormir(5000); verifie(r1 !== await v.innerText('.bilan'), 'la distance restante descend en direct'); verifie(!(await deborde(v)).length, 'page du proche : rien ne dépasse');
   await n.click('#direct'); await n.click('#arreter-suivi'); await v.waitForSelector('.vide:has-text("Le direct est terminé")'); verifie(!await v.locator('.copain').count(), 'direct arrêté : la position disparaît'); await v.click('#decouvrir'); await v.waitForSelector('#cest-parti'); verifie(true, 'le proche peut découvrir WHERIZ');
 }
+async function vote() {
+  const a = await telephone('Inès'), b = await telephone('Tom', { viewport: { width: 320, height: 640 } }), profil = (p, nom) => p.addInitScript((n) => { try { localStorage.setItem('wheriz:profil', JSON.stringify({ nom: n, couleur: n.length })); } catch { /* page d’erreur */ } }, nom); await profil(a, 'Inès'); await profil(b, 'Tom');
+  await a.goto(BASE); await vers(a, 'Lyon'); await a.click('.rond[aria-label=Convoi]'); await a.click('#creer-convoi'); const code = (await a.textContent('#code-convoi')).trim(); await b.goto(`${BASE}/#c=${code}`); await b.click('.proposition button'); await b.waitForSelector('.choix'); await b.click('#simuler'); await b.waitForSelector('.panneau:not([hidden])');
+  await a.click('#pause-groupe'); await a.click('.puces button:has-text("Restauration")'); await dormir(300); await photo(a, '40-preparer'); await a.click('#proposer-pause'); await a.waitForSelector('.arret-propose', { timeout: 15000 }); const l = await a.locator('.arret-propose b').allInnerTexts(); verifie(l.length === 3 && !l.some((x) => /Loin/.test(x)) && l.includes('Aire de Nemours'), `trois arrêts proposés : ${l.join(', ')}`);
+  await b.waitForSelector('.bulle:has-text("Inès propose une pause")'); verifie((await b.evaluate(() => window.dits)).some((t) => t.includes('Demande à un passager')), 'la proposition est dite à voix haute'); await b.click('.bulle button:has-text("Voter")'); await b.waitForSelector('.arret-propose'); await b.click('.arret-propose:has-text("Nemours")'); await a.waitForSelector('.votants .pastille'); await dormir(400); await photo(a, '41-vote'); await photo(b, '42-vote-petit'); verifie(!(await deborde(b)).length, `vote à 320 px : rien ne dépasse (${await deborde(b)})`);
+  await a.click('.arret-propose:has-text("Nemours")'); await a.waitForSelector('.etape:has-text("Aire de Nemours")'); await b.waitForSelector('.epingle.halte'); verifie(true, 'l’arrêt gagnant s’ajoute aux deux trajets'); verifie((await b.evaluate(() => window.dits)).some((t) => t.includes('Pause choisie : Aire de Nemours')), 'et il est annoncé en conduite'); await dormir(900); await photo(a, '43-resultat'); await photo(b, '44-resultat-conduite');
+  await a.click('.rond[aria-label=Convoi]'); await a.waitForSelector('.pause-bloc:has-text("Aire de Nemours")'); await dormir(300); await photo(a, '45-convoi-pause'); await a.click('#pause-groupe'); await a.click('#proposer-pause'); await a.waitForSelector('.arret-propose'); await b.waitForSelector('.bulle button:has-text("Voter")'); await b.click('.bulle button:has-text("Voter")'); await b.click('#je-passe'); await a.waitForSelector('.note:has-text("1 réponse sur 2")'); await a.click('#clore-vote'); await a.waitForSelector('.bulle:has-text("personne n’a choisi")'); verifie(true, 'passer son tour et clore le vote');
+}
 async function sansPosition() {
   // Sans GPS, faux code, grand écran
   const d = await telephone('Dom', { permissions: [], geolocation: undefined, viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false }); await d.goto(BASE);
@@ -125,8 +133,8 @@ async function sansPosition() {
   await d.click('#ou'); await d.fill('#recherche', 'zzzzz'); await d.waitForSelector('.vide:has-text("Rien trouvé")'); await dormir(300); await photo(d, '35-rien'); await d.fill('#recherche', 'Lyon'); await d.click('.fenetre .lieux button:has-text("Rhône")'); await d.click('#depart'); await d.fill('#recherche', 'Melun'); await d.click('.fenetre .lieux button:has-text("Melun")'); await d.waitForSelector('.choix'); verifie(!await d.locator('#demarrer').count(), 'sans GPS : trajet préparé et simulable'); await dormir(1200); await photo(d, '17-ordinateur');
 }
 try {
-  // Les sept parcours sont indépendants : ils se jouent en même temps.
-  await Promise.all([convoi(), seul(), sansGps(), sansDestination(), argent(), suivi(), sansPosition()]);
+  // Les huit parcours sont indépendants : ils se jouent en même temps.
+  await Promise.all([convoi(), seul(), sansGps(), sansDestination(), argent(), suivi(), vote(), sansPosition()]);
   verifie(!erreurs.length, `aucune erreur dans les pages ${erreurs.join(' | ')}`);
   console.log(`\n${ok} vérifications réussies.`);
 } catch (e) { console.error(e.message, erreurs); for (const [i, x] of nav.contexts().entries()) await x.pages()[0]?.screenshot({ path: `${CAP}/echec-${i}.png` }).catch(() => 0); process.exitCode = 1; } finally { await nav.close(); srv?.kill(); }

@@ -7,12 +7,22 @@ export const SIGNAUX = { danger: 'Danger', bouchon: 'Bouchon', travaux: 'Travaux
 export type TypeSignal = keyof typeof SIGNAUX;
 export interface Signal { id: number; k: TypeSignal; lat: number; lon: number; de: string; t: number }
 export interface Membre { id: string; nom: string; couleur: number; enLigne: boolean; vu: number; pos: Pos | null }
-export interface Vue { moi: string; maintenant: number; membres: Membre[]; destination: Endroit | null; arret: (Endroit & { de: string }) | null; signaux: Signal[] }
+// ─────────── Pause votée ───────────
+export const SERVICES = { toilettes: 'Toilettes', manger: 'Restauration', enfants: 'Espace bébé', boutique: 'Boutique', recharge: 'Recharge' } as const;
+export type Service = keyof typeof SERVICES;
+export const ATOUTS = { rapide: 'Le moins de détour', complete: 'La plus complète', prix: 'Le carburant le moins cher', autre: 'Autre choix' } as const;
+export type Atout = keyof typeof ATOUTS;
+export interface OptionPause { nom: string; lat: number; lon: number; atout: Atout; services: Service[]; /** Détour en secondes pour la voiture qui propose. */ detour: number; prix: number | null; carburant: string }
+/** `voix` : membre → numéro du choix, ou -1 pour « Je passe ». `resultat` : null tant que le vote est ouvert, -1 si personne n'a choisi. */
+export interface Vote { id: number; de: string; options: OptionPause[]; voix: Record<string, number>; fin: number; resultat: number | null }
+export const VOTE_MS = 120_000;
+export interface Vue { vote: Vote | null; moi: string; maintenant: number; membres: Membre[]; destination: Endroit | null; arret: (Endroit & { de: string }) | null; signaux: Signal[] }
 /** `mode` : créer un convoi, y entrer par le lien, entrer avec un code tapé à la main (il doit exister), ou revenir après une coupure. */
 export type C2S =
   | { t: 'salut'; jeton: string; nom: string; couleur: number; mode: 'cree' | 'lien' | 'code' | 'retour'; destination: Endroit | null }
   | { t: 'pos'; pos: Pos | null } | { t: 'phrase'; k: Phrase } | { t: 'signal'; k: TypeSignal; lat: number; lon: number }
-  | { t: 'destination'; e: Endroit } | { t: 'arret'; e: Endroit | null } | { t: 'quitte' };
+  | { t: 'destination'; e: Endroit } | { t: 'arret'; e: Endroit | null } | { t: 'quitte' }
+  | { t: 'vote-ouvrir'; options: OptionPause[] } | { t: 'vote'; i: number } | { t: 'vote-fermer' };
 export type Fin = 'introuvable' | 'complet' | 'ailleurs';
 export type S2C = { t: 'vue'; v: Vue } | { t: 'phrase'; de: string; k: Phrase } | { t: 'fin'; raison: Fin };
 

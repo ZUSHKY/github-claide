@@ -1,5 +1,5 @@
 /** Un convoi : tout reste en mémoire, rien n'est écrit sur disque ni dans un journal. */
-import { COULEURS, MAX, OUBLI_MS, PHRASES, SIGNAL_MS, SIGNAUX, type C2S, type Endroit, type Fin, type Membre, type Phrase, type Pos, type S2C, type Signal, type TypeSignal } from '../shared/protocole.ts';
+import { ATOUTS, COULEURS, MAX, OUBLI_MS, PHRASES, SERVICES, SIGNAL_MS, SIGNAUX, VOTE_MS, type C2S, type Endroit, type Fin, type Membre, type OptionPause, type Phrase, type Pos, type S2C, type Signal, type TypeSignal, type Vote } from '../shared/protocole.ts';
 
 export const nombre = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b;
 export const ouNul = (v: unknown, a: number, b: number) => (nombre(v, a, b) ? v : null);
@@ -14,6 +14,11 @@ function position(v: unknown): Pos | null {
   const p = v as Pos | null;
   if (!p || typeof p !== 'object' || !nombre(p.lat, -90, 90) || !nombre(p.lon, -180, 180)) return null;
   return { lat: p.lat, lon: p.lon, cap: ouNul(p.cap, 0, 360), vitesse: ouNul(p.vitesse, 0, 120), reste: ouNul(p.reste, 0, 2e7), arrivee: ouNul(p.arrivee, 0, 1e14) };
+}
+function option(v: unknown): OptionPause | null {
+  const o = v as OptionPause | null, e = endroit(v);
+  if (!o || !e || !Array.isArray(o.services) || !Object.hasOwn(ATOUTS, o.atout) || !nombre(o.detour, 0, 7200)) return null;
+  return { ...e, atout: o.atout, services: [...new Set(o.services)].filter((s) => typeof s === 'string' && Object.hasOwn(SERVICES, s)), detour: o.detour, prix: ouNul(o.prix, 0.2, 9), carburant: texte(o.carburant, 12) };
 }
 /** Texte reçu → message, ou null s'il est illisible. */
 export function decode(brut: unknown): C2S | null {
@@ -34,6 +39,7 @@ export class Convoi {
   private destination: Endroit | null = null;
   private arret: (Endroit & { de: string }) | null = null;
   private signaux: Signal[] = [];
+  private vote: Vote | null = null;
   private n = 0;
   constructor(private o: Sortie) {}
 
@@ -43,7 +49,20 @@ export class Convoi {
     const t = this.o.maintenant(), a = this.membres.length + this.signaux.length;
     this.membres = this.membres.filter((m) => m.cx || t - m.vu < OUBLI_MS);
     this.signaux = this.signaux.filter((s) => t - s.t < SIGNAL_MS);
-    return a !== this.membres.length + this.signaux.length;
+    const clos = this.depouiller();
+    if (this.vote?.resultat != null && t - this.vote.fin > SIGNAL_MS) this.vote = null;
+    return clos || a !== this.membres.length + this.signaux.length;
+  }
+  /** Clôt le vote à l'échéance, ou dès que toutes les voitures en ligne ont répondu. */
+  private depouiller(force = false): boolean {
+    const v = this.vote; if (!v || v.resultat !== null) return false;
+    const tous = this.membres.filter((m) => m.cx).every((m) => m.id in v.voix);
+    if (!force && !tous && this.o.maintenant() < v.fin) return false;
+    const n = v.options.map((_, i) => Object.values(v.voix).filter((x) => x === i).length), max = Math.max(...n), auteur = v.voix[v.de];
+    // Égalité : le choix de la personne qui a lancé le vote l'emporte, sinon l'ordre des propositions.
+    v.resultat = max === 0 ? -1 : auteur >= 0 && n[auteur] === max ? auteur : n.indexOf(max);
+    v.fin = Math.min(v.fin, this.o.maintenant());
+    return true;
   }
   /** Vrai si la vue doit être renvoyée à tout le monde. */
   recevoir(cx: string, m: C2S): boolean {
@@ -51,18 +70,30 @@ export class Convoi {
     const moi = this.membres.find((x) => x.cx === cx), t = this.o.maintenant();
     if (!moi) return false;
     moi.vu = t;
+    const clos = this.depouiller();
     switch (m.t) {
       case 'pos': moi.pos = position(m.pos); return true;
       case 'phrase':
         if (Object.hasOwn(PHRASES, m.k)) for (const x of this.membres) if (x.cx && x !== moi) this.o.envoyer(x.cx, { t: 'phrase', de: moi.id, k: m.k as Phrase });
-        return false;
+        return clos;
       case 'signal':
         if (!Object.hasOwn(SIGNAUX, m.k) || !nombre(m.lat, -90, 90) || !nombre(m.lon, -180, 180)) return false;
         this.signaux = [...this.signaux, { id: ++this.n, k: m.k as TypeSignal, lat: m.lat, lon: m.lon, de: moi.id, t }].slice(-30);
         return true;
       case 'destination': { const e = endroit(m.e); if (e) this.destination = e; return !!e; }
       case 'arret': { const e = endroit(m.e); this.arret = e ? { ...e, de: moi.id } : null; return true; }
-      case 'quitte': this.membres = this.membres.filter((x) => x !== moi); this.signaux = this.signaux.filter((s) => s.de !== moi.id); this.o.fermer(cx); return true;
+      case 'vote-ouvrir': {
+        const l = Array.isArray(m.options) && m.options.length <= 3 ? m.options.map(option).filter((x): x is OptionPause => !!x) : [];
+        if (l.length < 2 || (this.vote && this.vote.resultat === null)) return clos;
+        this.vote = { id: ++this.n, de: moi.id, options: l, voix: {}, fin: t + VOTE_MS, resultat: null };
+        return true;
+      }
+      case 'vote': {
+        const v = this.vote; if (!v || v.resultat !== null || !Number.isInteger(m.i) || m.i < -1 || m.i >= v.options.length) return clos;
+        v.voix = { ...v.voix, [moi.id]: m.i }; this.depouiller(); return true;
+      }
+      case 'vote-fermer': return this.vote?.de === moi.id ? this.depouiller(true) || clos : clos;
+      case 'quitte': this.membres = this.membres.filter((x) => x !== moi); this.signaux = this.signaux.filter((s) => s.de !== moi.id); if (this.vote?.resultat === null) delete this.vote.voix[moi.id]; this.depouiller(); this.o.fermer(cx); return true;
       default: return false;
     }
   }
@@ -90,11 +121,12 @@ export class Convoi {
     const m = this.membres.find((x) => x.cx === cx);
     if (!m) return false;
     m.cx = null; m.vu = this.o.maintenant();
+    if (!this.vide) this.depouiller();
     return true;
   }
   diffuser(): void {
     const membres: Membre[] = this.membres.map(({ id, nom, couleur, vu, pos, cx }) => ({ id, nom, couleur, vu, pos, enLigne: !!cx }));
-    for (const m of this.membres) if (m.cx) this.o.envoyer(m.cx, { t: 'vue', v: { moi: m.id, maintenant: this.o.maintenant(), membres, destination: this.destination, arret: this.arret, signaux: this.signaux } });
+    for (const m of this.membres) if (m.cx) this.o.envoyer(m.cx, { t: 'vue', v: { vote: this.vote, moi: m.id, maintenant: this.o.maintenant(), membres, destination: this.destination, arret: this.arret, signaux: this.signaux } });
   }
 }
 

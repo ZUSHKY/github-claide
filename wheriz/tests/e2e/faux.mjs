@@ -37,6 +37,7 @@ export async function brancher(ctx, o = {}) {
     if (u.host === 'data.economie.gouv.fr') {
       if (u.pathname.endsWith('/records')) return json({ results: [{ prix: 1.8 }] });
       const t = new Date(Date.now() - 3 * 3600e3).toISOString(), c = u.searchParams.get('select').match(/(\w+)_prix/)[1], st = (id, lat, lon, prix, ville, pop = 'R') => ({ id, geom: { lat, lon }, pop, adresse: 'ROUTE DE PARIS', ville, [`${c}_prix`]: prix, [`${c}_maj`]: t });
+      if (u.searchParams.get('select').includes('services_service')) { const s = (id, t, nom, prix, sv) => { const lat = 48.8566 - 3.0926 * t; return { ...st(id, lat, 2.3522 + 2.4835 * t + Math.sin(t * Math.PI) * 0.06, prix, 'NEMOURS', 'A'), adresse: `AUTOROUTE A6 - AIRE DE ${nom}`, services_service: sv }; }; return json([s(11, 0.08, 'LISSES', 1.95, ['Toilettes publiques', 'Boutique alimentaire']), s(12, 0.105, 'NEMOURS', 1.99, ['Toilettes publiques', 'Restauration sur place', 'Espace bébé', 'Boutique alimentaire']), s(13, 0.13, 'VILLIERS', 1.85, ['Toilettes publiques', 'Restauration à emporter']), s(14, 0.6, 'TROP LOIN', 1.5, ['Toilettes publiques'])]); }
       return json([st(1, 47.99, 3.12, 1.899, 'NEMOURS', 'A'), st(2, 47.5, 3.52, 1.629, 'AUXERRE'), st(3, 47.0, 3.95, 1.589, 'AVALLON'), st(4, 46.4, 4.4, 1.659, 'MACON'), st(5, 46.4, 6.4, 1.2, 'TROP LOIN'), st(6, 48.87, 2.37, 1.75, 'PARIS')]);
     }
     return r.abort();

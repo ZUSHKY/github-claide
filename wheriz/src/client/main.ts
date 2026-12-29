@@ -4,7 +4,7 @@ import { Vuecarte, initiales } from './carte.ts';
 import { autour, CARBURANTS, peageEstime, peageEuros, plein, prixMoyen, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
 import { attente, bouton, bulle, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
 import { garder, h, svg } from './dom.ts';
-import { duree, euros, heure, ilYA, km, prixLitre } from './format.ts';
+import { duree, euros, heure, ilYA, km, kmDits, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
 import { Guide, estArrivee, type Avancee, type Fix } from './guidage.ts';
 import { fleche, flecheVoie, ic, picto, type Icone } from './icones.ts';
@@ -19,10 +19,11 @@ import { Meneur } from './meneur.ts';
 import { ecrireLien, lireTrajet, partager as partagerLien } from './partage.ts';
 import { Position } from './position.ts';
 import { dessiner as dessinerSouvenir, HAUTEUR, LARGEUR, lirePhoto, preparer, type Place, type Reglages, type Voyage } from './souvenir.ts';
+import { chercherPauses, tempsA, type Moment } from './pauses.ts';
 import { regarder } from './spectateur.ts';
 import { appliquer, surTheme, type Apparence } from './theme.ts';
 import { basculer, dire, estMuet, eveiller, taire } from './voix.ts';
-import { estCode, estCodeSuivi, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type Phrase, type TypeSignal, type Vue } from '../shared/protocole.ts';
+import { ATOUTS, SERVICES, estCode, estCodeSuivi, joli, normaliser, nouveauCode, PHRASES, SIGNAUX, type Endroit, type Membre, type OptionPause, type Phrase, type Service, type TypeSignal, type Vote, type Vue } from '../shared/protocole.ts';
 import qrcode from 'qrcode-generator';
 
 // ─────────── État ───────────
@@ -431,6 +432,7 @@ function contenuConvoi(): Node[] {
     v && h('ul.membres', v.membres.map((m) => ligneMembre(m, v))),
     v?.destination && (!dest || distance(dest, v.destination) > 200) && h('div.proposition', h('span', h('small', 'Destination du convoi'), h('b', v.destination.nom)), bouton('principal', 'Y aller', () => { dialogueConvoi?.fermer(); if (mode === 'guidage') arreter(); void choisir({ ...v.destination! }); })),
     v && dest && (!v.destination || distance(dest, v.destination) > 200) && bouton('secondaire', `Emmener le convoi à ${dest.nom}`, () => { liaison.envoyer({ t: 'destination', e: enEndroit(dest!) }); }, { icone: 'repere' }),
+    v && !seul && blocPause(v),
     v && !seul && h('h3', 'Prévenir le convoi'),
     v && !seul && h('div.phrases', (Object.keys(PHRASES) as Phrase[]).filter((k) => k !== 'arrive').map((k) => h('button', { type: 'button', onclick: () => { if (liaison.envoyer({ t: 'phrase', k })) { dialogueConvoi?.fermer(); bulle(`Envoyé : ${PHRASES[k]}`); } } }, PHRASES[k]))),
     h('p.note', 'Ta position n’est visible que par ce convoi.'),
@@ -466,6 +468,7 @@ function surVue(v: Vue, avant: Vue | null) {
     if (mode === 'guidage') dire(t);
     bulle(t, dest ? { mascotte: 'pause', action: { nom: 'Ajouter', faire: () => { arrets = [{ ...a }]; if (mode === 'guidage') { marquer(); void recalculer('Pause ajoutée'); } else void tracer(); } } } : { mascotte: 'pause', action: { nom: 'Y aller', faire: () => void choisir({ ...a }) } });
   }
+  suivreVote(v, avant);
   if (mode === 'accueil' && v.membres.length !== avant?.membres.length) rendre();
   boutons(); rafraichirConvoi();
 }
@@ -488,6 +491,83 @@ function signaler() {
   const p = position.dernier; if (!p) { position.demarrer(); bulle('J’attends ta position GPS.'); return; }
   const ici = { lat: p.lat, lon: p.lon };
   const f = fenetre('Que se passe-t-il ?', [h('div.signaler-grille', (Object.keys(SIGNAUX) as TypeSignal[]).map((k) => h(`button.s-${k}`, { type: 'button', onclick: () => { f.fermer(); vibrer(25); if (liaison.envoyer({ t: 'signal', k, ...ici })) bulle(`Merci ! ${SIGNAUX[k]} signalé au convoi.`, { mascotte: 'merci' }); else bulle('Convoi hors ligne : signalement non envoyé.', { mascotte: 'desole' }); } }, h('i', picto(k)), SIGNAUX[k])))]);
+}
+
+// ─────────── Pause votée ───────────
+/** La route que je suis (ou que je prépare) et ma place dessus. */
+function maRoute(): { r: Route; s: number } | null { const r = mode === 'guidage' ? guide?.route : mode === 'apercu' ? route() : null; return r ? { r, s: mode === 'guidage' ? avancee?.s ?? 0 : 0 } : null; }
+/** Où se trouve un arrêt pour MOI : chaque voiture du convoi lit sa propre distance. */
+function situer(o: Point): { texte: string; m: number | null } {
+  const x = maRoute(), p = x && projeter(o, x.r.ligne, x.r.cumul);
+  if (x && p && p.ecart < 1600) { const m = p.s - x.s; return m > 0 ? { texte: `dans ${km(m)}, vers ${heure(Date.now() + (tempsA(x.r, p.s) - tempsA(x.r, x.s)) * 1000)}`, m } : { texte: 'déjà passé', m: null }; }
+  return { texte: position.dernier ? `à ${km(distance(position.dernier, o))} de toi` : '', m: null };
+}
+const dejaPrevu = (o: Point) => arrets.some((a) => distance(a, o) < 200);
+function ajouterPause(o: OptionPause, msg: string) {
+  const x = maRoute(), l: Lieu = { nom: o.nom, lat: o.lat, lon: o.lon };
+  if (!x) { void choisir(l); return; }
+  if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; }
+  const s = (p: Point) => projeter(p, x.r.ligne, x.r.cumul).s;
+  arrets = [...arrets.filter((a) => distance(a, o) > 200), l].sort((a, b) => s(a) - s(b));
+  if (mode === 'guidage') { marquer(); void recalculer(msg); } else { void tracer(); bulle(msg, { mascotte: 'pause' }); }
+}
+function blocPause(v: Vue): HTMLElement | null {
+  const x = v.vote, gagnant = x && x.resultat !== null && x.resultat >= 0 ? x.options[x.resultat] : null;
+  if (x && x.resultat === null) return h('div.proposition', h('span', h('small', 'Vote en cours'), h('b', v.moi in x.voix ? 'Tu as répondu' : 'Où s’arrête-t-on ?')), bouton('principal', v.moi in x.voix ? 'Voir' : 'Voter', () => { dialogueConvoi?.fermer(); ouvrirVote(); }, { id: 'voter' }));
+  const lancer = maRoute() ? bouton('secondaire', gagnant ? 'Choisir une autre pause' : 'Choisir une pause ensemble', () => { dialogueConvoi?.fermer(); preparerPause(); }, { id: 'pause-groupe', icone: 'pause' }) : h('p.note', 'Lance un trajet pour choisir une pause ensemble sur la route.');
+  return h('div.pause-bloc', gagnant && h('div.proposition', h('span', h('small', 'Pause du groupe'), h('b', gagnant.nom), h('small', situer(gagnant).texte)), !dejaPrevu(gagnant) && bouton('principal', 'Ajouter', () => { dialogueConvoi?.fermer(); ajouterPause(gagnant, `Pause ajoutée : ${gagnant.nom}.`); })), lancer);
+}
+function preparerPause() {
+  const voie = choix; let moment: Moment = 'bientot'; const besoins = new Set<Service>(); let ctrl: AbortController | null = null;
+  const etat = h('div'), souhaits = h('div.puces', { role: 'group', 'aria-label': 'Ce qu’il vous faut' });
+  const peindre = () => souhaits.replaceChildren(...(['manger', 'toilettes', 'enfants'] as const).map((k) => h('button', { type: 'button', 'aria-pressed': String(besoins.has(k)), onclick: () => { if (!besoins.delete(k)) besoins.add(k); peindre(); } }, ic(k), SERVICES[k])));
+  const chercher = bouton('principal', 'Proposer trois arrêts', async () => {
+    const x = maRoute(), v = liaison.vue; if (!x || !v) return;
+    ctrl?.abort(); ctrl = new AbortController(); chercher.disabled = true; etat.replaceChildren(attente('Recherche des meilleurs arrêts'));
+    // Personne ne doit faire demi-tour : on cherche devant la voiture la plus avancée.
+    const devant = v.membres.reduce((max, m) => { if (m.id === v.moi || !m.enLigne || !m.pos) return max; const p = projeter(m.pos, x.r.ligne, x.r.cumul); return p.ecart < 300 ? Math.max(max, p.s) : max; }, x.s);
+    try {
+      const l = await chercherPauses(x.r, voiture, { depuis: x.s, devant, moment, besoins: [...besoins], sansPeage: voie === 'gratuit', signal: ctrl.signal });
+      if (l.length < 2) { etat.replaceChildren(vide('cherche', l.length ? 'Un seul arrêt trouvé' : 'Aucun arrêt trouvé', l.length ? `Seulement ${l[0].nom}. Essaie un autre moment pour avoir le choix.` : 'Essaie un autre moment, ou demande moins de services.')); return; }
+      if (liaison.envoyer({ t: 'vote-ouvrir', options: l })) f.fermer(); else etat.replaceChildren(h('p.avis', { role: 'alert' }, 'Convoi hors ligne. Réessaie dans un instant.'));
+    } catch (e) { if (!ctrl.signal.aborted) { console.error(e); etat.replaceChildren(vide('desole', 'Pas de réponse', 'Les données des stations ne répondent pas. Réessaie dans un instant.')); } } finally { chercher.disabled = false; }
+  }, { id: 'proposer-pause', icone: 'pause' });
+  const f = fenetre('Pause du groupe', [h('div.vide', mascotte('pause', 120)), h('h3', 'Quand ?'), puces<Moment>('Quand', [['bientot', 'Bientôt'], ['demi', 'Dans 30 min'], ['heure', 'Dans 1 h']], () => moment, (m) => { moment = m; }),
+    h('h3', 'Il vous faut'), souhaits, etat, chercher, h('p.note', 'Chacun vote depuis sa voiture. En roulant, laisse un passager répondre.')], { ferme: () => ctrl?.abort() });
+  peindre();
+}
+let dialogueVote: Fenetre | null = null;
+function ouvrirVote() { if (!liaison.vue?.vote || dialogueVote) return; dialogueVote = fenetre('Où s’arrête-t-on ?', contenuVote(), { ferme: () => { dialogueVote = null; } }); }
+function contenuVote(): Node[] {
+  const v = liaison.vue, x = v?.vote; if (!v || !x) return [vide('pause', 'Pas de vote en cours', 'Lance une pause depuis le convoi.')];
+  const ouvert = x.resultat === null, mien = x.voix[v.moi], reste = Math.max(0, Math.round((x.fin - v.maintenant) / 1000)), enLigne = v.membres.filter((m) => m.enLigne).length;
+  const voter = (i: number) => { vibrer(20); liaison.envoyer({ t: 'vote', i }); };
+  return garder(
+    ...x.options.map((o, i) => h('button.arret-propose', { type: 'button', disabled: !ouvert, 'aria-pressed': String(mien === i), 'data-gagnant': x.resultat === i ? 'oui' : undefined, onclick: () => voter(i) },
+      h('span.haut-arret', h('b', o.nom), x.resultat === i && h('span.retenu', 'Retenu')), h('span.ou-arret', situer(o).texte),
+      h('span.atout', ATOUTS[o.atout], o.prix !== null && ` · ${o.carburant} ${prixLitre(o.prix).replace(' ', '\u00a0')}`),
+      h('span.services', o.services.map((k) => h('span', ic(k), SERVICES[k]))),
+      h('span.votants', v.membres.filter((m) => x.voix[m.id] === i).map((m) => h(`span.pastille.c${m.couleur}`, { 'aria-label': m.nom }, initiales(m.nom)))))),
+    x.resultat === -1 && h('p.note', 'Personne n’a choisi d’arrêt cette fois.'),
+    ouvert && h('div.duo', h('button.secondaire', { type: 'button', id: 'je-passe', 'aria-pressed': String(mien === -1), onclick: () => voter(-1) }, mien === -1 ? 'Tu passes ton tour' : 'Je passe'), x.de === v.moi && bouton('secondaire', 'Clore le vote', () => { liaison.envoyer({ t: 'vote-fermer' }); }, { id: 'clore-vote' })),
+    ouvert && h('p.note', `${Object.keys(x.voix).length} réponse${Object.keys(x.voix).length > 1 ? 's' : ''} sur ${enLigne}. Fin du vote dans ${reste < 60 ? `${reste} s` : `${Math.floor(reste / 60)} min ${String(reste % 60).padStart(2, '0')}`}.`));
+}
+function suivreVote(v: Vue, avant: Vue | null) {
+  const x: Vote | null = v.vote, y = avant?.vote ?? null;
+  if (x && x.resultat === null && x.id !== y?.id && avant) {
+    if (x.de === v.moi) { ouvrirVote(); return; }
+    const t = `${v.membres.find((m) => m.id === x.de)?.nom ?? 'Quelqu’un'} propose une pause.`;
+    bulle(`${t} On vote ?`, { mascotte: 'pause', action: { nom: 'Voter', faire: ouvrirVote }, ms: Math.max(5000, x.fin - v.maintenant) });
+    if (mode === 'guidage') dire(`${t} ${x.options.length} choix. Demande à un passager de voter.`);
+  } else if (x && x.resultat !== null && y?.id === x.id && y.resultat === null) {
+    dialogueVote?.fermer();
+    const o = x.options[x.resultat];
+    if (!o) { bulle('Vote terminé : personne n’a choisi d’arrêt.', { mascotte: 'pause' }); return; }
+    const ou = situer(o); if (mode === 'guidage') dire(`Pause choisie : ${o.nom}${ou.m ? `, dans ${kmDits(ou.m)}` : ''}.`);
+    // Voter, c'est accepter le résultat. Qui passe son tour, ou n'a pas répondu, décide ensuite.
+    if ((x.voix[v.moi] ?? -1) >= 0 && maRoute()) ajouterPause(o, `Pause choisie : ${o.nom}. Ajoutée à ton trajet.`);
+    else bulle(`Pause choisie : ${o.nom}.`, { mascotte: 'pause', action: { nom: maRoute() ? 'Ajouter' : 'Y aller', faire: () => ajouterPause(o, `Pause ajoutée : ${o.nom}.`) } });
+  } else if (dialogueVote) dialogueVote.remplir(...contenuVote());
 }
 
 // ─────────── Profil ───────────
