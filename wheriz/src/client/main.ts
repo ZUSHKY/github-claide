@@ -2,7 +2,7 @@ import './style.css';
 import './theme.ts';
 import { Vuecarte, initiales } from './carte.ts';
 import { autour, CARBURANTS, peageEstime, peageEuros, plein, prixMoyen, type Carburant, type Resultat, type Station, type Vehicule } from './carburant.ts';
-import { attente, bouton, bulle, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, type Fenetre } from './composants.ts';
+import { attente, bouton, bulle, fenetre, logo, mascotte, poignee, puces, rond, tuile, vibrer, vide, zoneBulles, chargerMascottes, type Fenetre, type Humeur } from './composants.ts';
 import { garder, h, svg } from './dom.ts';
 import { duree, euros, heure, ilYA, km, prixLitre } from './format.ts';
 import { distance, projeter, type Point } from './geo.ts';
@@ -75,7 +75,7 @@ function ouvrirRecherche(titre: string, choisi: (l: Lieu) => void, maPosition?: 
     minuteur = window.setTimeout(async () => {
       try {
         const l = await chercher(q, position.dernier, s); if (s.aborted) return;
-        liste.replaceChildren(...l.map((x) => ligne('repere', x.nom, x.detail, () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('desole', 'Rien trouvé', `Aucun lieu pour « ${q} ». Essaie avec le nom de la ville.`)]));
+        liste.replaceChildren(...l.map((x) => ligne('repere', x.nom, x.detail, () => choisi(x)))); etat.replaceChildren(...(l.length ? [] : [vide('cherche', 'Rien trouvé', `Aucun lieu pour « ${q} ». Essaie avec le nom de la ville.`)]));
       } catch { if (!s.aborted) { liste.replaceChildren(); etat.replaceChildren(vide('desole', 'Pas de réponse', 'Vérifie ta connexion, puis réessaie.')); } }
     }, 280);
   } });
@@ -147,7 +147,7 @@ function suisMoi() {
 function gererSuivi() {
   if (!meneur.code) return;
   const url = lienSuivi(meneur.code), ville = villeDe(dest), a = avancee;
-  const f = fenetre('Suis-moi en direct', [h('div.vide', mascotte('coucou', 110), h('h3', mode === 'guidage' ? 'Ton trajet est en direct' : 'Ton lien est prêt'), h('p.note', mode === 'guidage' ? 'Toute personne qui a le lien voit ta position. Le direct s’arrête à l’arrivée.' : 'Envoie-le maintenant : ta position ne partira que quand tu toucheras « Démarrer ».')),
+  const f = fenetre('Suis-moi en direct', [h('div.vide', mascotte('route', 140), h('h3', mode === 'guidage' ? 'Ton trajet est en direct' : 'Ton lien est prêt'), h('p.note', mode === 'guidage' ? 'Toute personne qui a le lien voit ta position. Le direct s’arrête à l’arrivée.' : 'Envoie-le maintenant : ta position ne partira que quand tu toucheras « Démarrer ».')),
     bouton('principal', 'Envoyer le lien', async () => { if (await partagerLien('Suis-moi sur WHERIZ', `Suis mon trajet${ville ? ` vers ${ville}` : ''} en direct${a ? `, arrivée vers ${heure(Date.now() + a.resteS * 1000)}` : ''} :`, url) === 'copie') f.avis('Lien copié. Colle-le dans un message.'); }, { id: 'envoyer-suivi', icone: 'partager' }),
     bouton('lien', 'Arrêter le direct', () => { meneur.finir(false); f.fermer(); bulle('Direct arrêté : ta position n’est plus visible.'); }, { id: 'arreter-suivi' })]);
 }
@@ -297,7 +297,7 @@ function surPosition(f: Fix) {
     carte.placer(net ? { ...f, lat: a.lat, lon: a.lon } : f, { guidage: true, cap: net ? a.cap : f.cap, bas: feuille.offsetHeight + 20, duree: position.simulation ? 500 : 1000 });
     journal.noter(guide.route, a, f);
     if (a.dire) dire(a.dire);
-    if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; const p = noterPlein(); bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`, p ? { action: { nom: 'J’ai fait le plein', faire: confirmerPlein }, ms: 60_000 } : {}); }
+    if (arrets.length && a.etapesFaites > arretsFaits && a.etapesFaites <= arrets.length) { arretsFaits = a.etapesFaites; const p = noterPlein(); bulle(`Tu es à ton arrêt : ${arrets[arretsFaits - 1].nom}.`, p ? { mascotte: 'pause', action: { nom: 'J’ai fait le plein', faire: confirmerPlein }, ms: 60_000 } : { mascotte: 'pause' }); }
     // Une fois l'arrêt atteint, un recalcul ne doit pas y ramener.
     if (a.horsRoute && Date.now() - dernierRecalcul > 10_000 && !position.simulation) { if (arretsFaits) { arrets = arrets.slice(arretsFaits); arretsFaits = 0; } void recalculer(); }
     publierDirect();
@@ -414,7 +414,7 @@ function contenuConvoi(): Node[] {
   const code = liaison.code;
   if (!code) {
     const champ = h<'input'>('input#code', { type: 'text', placeholder: 'Code du convoi', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: 11, 'aria-label': 'Code du convoi' });
-    return [h('div.vide', mascotte('coucou', 128), h('p.note', 'Voyez-vous sur la carte, choisissez une pause commune et prévenez-vous d’un danger.')),
+    return [h('div.vide', mascotte('route', 150), h('p.note', 'Voyez-vous sur la carte, choisissez une pause commune et prévenez-vous d’un danger.')),
       bouton('principal', 'Créer un convoi', () => rejoindre(nouveauCode(), 'cree'), { id: 'creer-convoi' }),
       h('form.rejoindre', { onsubmit: (e: Event) => { e.preventDefault(); const c = normaliser(champ.value); if (estCode(c)) rejoindre(c, 'code'); else dialogueConvoi?.avis('Le code fait 8 caractères, par exemple KZT4-8MPQ.'); } }, h('label.champ', champ), h('button.secondaire', { type: 'submit' }, 'Rejoindre'))];
   }
@@ -464,14 +464,15 @@ function surVue(v: Vue, avant: Vue | null) {
   if (v.arret && v.arret.de !== v.moi && (v.arret.lat !== avant?.arret?.lat || v.arret.lon !== avant?.arret?.lon)) {
     const a = v.arret, t = `${nom(a.de)} propose une pause : ${a.nom}.`;
     if (mode === 'guidage') dire(t);
-    bulle(t, dest ? { action: { nom: 'Ajouter', faire: () => { arrets = [{ ...a }]; if (mode === 'guidage') { marquer(); void recalculer('Pause ajoutée'); } else void tracer(); } } } : { action: { nom: 'Y aller', faire: () => void choisir({ ...a }) } });
+    bulle(t, dest ? { mascotte: 'pause', action: { nom: 'Ajouter', faire: () => { arrets = [{ ...a }]; if (mode === 'guidage') { marquer(); void recalculer('Pause ajoutée'); } else void tracer(); } } } : { mascotte: 'pause', action: { nom: 'Y aller', faire: () => void choisir({ ...a }) } });
   }
   if (mode === 'accueil' && v.membres.length !== avant?.membres.length) rendre();
   boutons(); rafraichirConvoi();
 }
 function surPhrase(de: string, k: Phrase) {
   const n = liaison.vue?.membres.find((m) => m.id === de)?.nom ?? 'Quelqu’un', t = `${n} : ${PHRASES[k]}`;
-  bulle(t, k === 'pause' || k === 'attends' ? { action: { nom: PHRASES.ok, faire: () => liaison.envoyer({ t: 'phrase', k: 'ok' }) }, ms: 12_000 } : { ms: 12_000 });
+  const humeur = ({ pause: 'pause', attends: 'pause', perdu: 'cherche', arrive: 'bravo' } as Partial<Record<Phrase, Humeur>>)[k];
+  bulle(t, k === 'pause' || k === 'attends' ? { mascotte: humeur, action: { nom: PHRASES.ok, faire: () => liaison.envoyer({ t: 'phrase', k: 'ok' }) }, ms: 12_000 } : { mascotte: humeur, ms: 12_000 });
   if (mode === 'guidage') dire(t.replace(' : ', ' dit : '));
 }
 function surFin(r: 'introuvable' | 'complet' | 'ailleurs') {
@@ -644,7 +645,7 @@ function confirmerPlein() {
   const peindre = () => { const g = gainPlein(p, litres); gain.textContent = euros(Math.max(0, g)); oui.disabled = g <= 0; };
   const finir = () => { memoire.garderPlein(null); f.fermer(); rendre(); };
   const champ = h<'input'>('input#litres', { type: 'text', inputmode: 'decimal', value: enTexte(p.litres), oninput: () => { litres = Math.min(150, montant(champ.value)); peindre(); } });
-  const oui = bouton('principal', 'Ajouter à mes économies', () => { const g = gainPlein(p, litres); memoire.ajouterEconomie({ t: Date.now(), type: 'plein', lieu: p.ville, euros: g }); finir(); vibrer(30); bulle(`${euros(g)} de plus dans ta tirelire !`, { mascotte: 'bravo' }); }, { id: 'ajouter-economie', icone: 'tirelire' });
+  const oui = bouton('principal', 'Ajouter à mes économies', () => { const g = gainPlein(p, litres); memoire.ajouterEconomie({ t: Date.now(), type: 'plein', lieu: p.ville, euros: g }); finir(); vibrer(30); bulle(`${euros(g)} de plus dans ta tirelire !`, { mascotte: 'tirelire' }); }, { id: 'ajouter-economie', icone: 'tirelire' });
   const f = fenetre('Ton plein', [h('div.part', gain, detail), h('label.reglage', h('span', 'Litres mis', h('small', `${p.ville}, ${prixLitre(p.prix)} le litre`)), h('span.saisie', champ, 'L')), oui, bouton('secondaire', 'Je n’ai pas fait le plein', finir, { id: 'pas-de-plein' })]);
   peindre();
 }
@@ -653,7 +654,7 @@ function ouvrirEconomies() {
   const peindre = () => {
     const l = memoire.economies(), an = new Date().getFullYear(), t = totalEconomies(l, an), tout = totalEconomies(l), jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
     f.remplir(...garder(
-      h('div.tirelire', mascotte(t > 0 ? 'bravo' : 'coucou', 120), h('b', euros(t)), h('span', `économisés en ${an}`), tout > t && h('small', `${euros(tout)} depuis le début`)),
+      h('div.tirelire', mascotte('tirelire', 130), h('b', euros(t)), h('span', `économisés en ${an}`), tout > t && h('small', `${euros(tout)} depuis le début`)),
       !l.length && h('p.note', 'Choisis une station conseillée ou une route sans péage : à l’arrivée, l’économie s’ajoute ici.'),
       l.length > 0 && h('ul.membres', l.slice(0, 50).map((e) => h('li', h('span.pastille.c4', ic(e.type === 'plein' ? 'pompe' : 'peage')), h('span', h('b', e.type === 'plein' ? `Plein${e.lieu ? ` à ${e.lieu}` : ''}` : `Péage évité${e.lieu ? `, ${e.lieu}` : ''}`), h('small', jour.format(e.t))), h('span.eta', `+${euros(e.euros)}`), rond('fermer', 'Retirer cette économie', () => { memoire.retirerEconomie(e.t); peindre(); })))),
       t > 0 && bouton('principal', 'Partager', async () => { if (await partagerLien('Mes économies WHERIZ', `J’ai économisé ${euros(t)} en ${an} sur la route avec WHERIZ.`, `${location.origin}/`) === 'copie') f.avis('Message copié.'); }, { icone: 'partager' }),
@@ -744,4 +745,4 @@ new ResizeObserver(mesurer).observe(feuille); window.addEventListener('resize', 
 window.addEventListener('offline', () => bulle('Plus de réseau. Le guidage en cours continue.', { mascotte: 'desole' }));
 // L'écran de démarrage s'efface dès que la carte est prête, et jamais plus tard qu'une seconde et demie.
 const ouvrir = () => { const d = document.getElementById('demarrage'); if (!d || d.classList.contains('fini')) return; d.classList.add('fini'); setTimeout(() => d.remove(), 300); if (!parLien && !memoire.accueilli()) bienvenue(); };
-carte.m.once('load', ouvrir); setTimeout(ouvrir, 1500);
+carte.m.once('load', ouvrir); setTimeout(ouvrir, 1500); setTimeout(chargerMascottes, 3000);

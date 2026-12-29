@@ -25,11 +25,17 @@ export function puces<T extends string | number>(nom: string, l: [T, string, Ico
  * il suffit de déposer l'image dans public/marque et de changer la ligne correspondante.
  */
 const HUMEURS = {
-  coucou: { image: '/marque/mascotte.webp', geste: 'coucou' }, bravo: { image: '/marque/mascotte.webp', geste: 'saut' },
-  cherche: { image: '/marque/mascotte.webp', geste: 'coucou' }, merci: { image: '/marque/mascotte.webp', geste: 'saut' }, desole: { image: '/marque/mascotte.webp', geste: 'calme' },
+  coucou: { image: 'mascotte', ratio: 720 / 712, geste: 'coucou' }, merci: { image: 'mascotte', ratio: 720 / 712, geste: 'saut' },
+  bravo: { image: 'mascotte-photo', ratio: 503 / 480, geste: 'saut' }, desole: { image: 'mascotte-desolee', ratio: 487 / 480, geste: 'calme' },
+  cherche: { image: 'mascotte-loupe', ratio: 500 / 480, geste: 'coucou' }, route: { image: 'mascotte-volant', ratio: 387 / 480, geste: 'roule' },
+  pause: { image: 'mascotte-pause', ratio: 603 / 480, geste: 'calme' }, tirelire: { image: 'mascotte-tirelire', ratio: 408 / 480, geste: 'saut' },
 } as const;
 export type Humeur = keyof typeof HUMEURS;
-export const mascotte = (humeur: Humeur, taille = 120) => h('img.mascotte', { src: HUMEURS[humeur].image, alt: '', width: taille, height: Math.round(taille * 712 / 720), 'data-geste': HUMEURS[humeur].geste, draggable: 'false' });
+/** `taille` est la hauteur ; la largeur suit les proportions du dessin. */
+export const mascotte = (humeur: Humeur, taille = 120) => h('img.mascotte', { src: `/marque/${HUMEURS[humeur].image}.webp`, alt: '', width: Math.round(taille * HUMEURS[humeur].ratio), height: taille, 'data-geste': HUMEURS[humeur].geste, 'data-humeur': humeur, draggable: 'false' });
+/** Charge les dessins à l'avance : celui des erreurs sert justement quand le réseau est coupé. */
+const gardees: HTMLImageElement[] = [];
+export function chargerMascottes() { if (!gardees.length) for (const n of new Set(Object.values(HUMEURS).map((x) => x.image))) { const i = new Image(); i.src = `/marque/${n}.webp`; gardees.push(i); } }
 export const logo = (largeur = 240) => h('img.logo', { src: '/marque/logo.webp', alt: 'WHERIZ', width: largeur, height: Math.round(largeur * 372 / 960), draggable: 'false' });
 /** Écran vide ou en erreur : la mascotte, une phrase, une action. */
 export const vide = (humeur: Humeur, titre: string, texte: string, action?: Node) => h('div.vide', mascotte(humeur, 128), h('h3', titre), h('p.note', texte), action);

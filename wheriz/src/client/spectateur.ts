@@ -45,8 +45,8 @@ export function regarder(code: string, carte: Vuecarte, feuille: HTMLElement, de
     feuille.replaceChildren(...garder(...(cle === 'attente' ? [attente('Connexion au trajet')]
       : cle === 'complet' ? [vide('desole', 'Trop de monde regarde', 'Ce trajet est déjà suivi par trente personnes.'), invite]
       : cle === 'arrive' ? [mascotte('bravo', 150), h('h2', `${nom} est à destination !`), h('p.note', 'Le direct est terminé et sa position est effacée.'), invite]
-      : cle === 'arrete' ? [vide('coucou', 'Le direct est terminé', `${nom} a arrêté de partager son trajet.`), invite]
-      : cle === 'avant' ? [vide('coucou', `${nom} n’est pas encore en route`, 'Garde cette page ouverte : la carte s’animera au départ.'), invite]
+      : cle === 'arrete' ? [vide('pause', 'Le direct est terminé', `${nom} a arrêté de partager son trajet.`), invite]
+      : cle === 'avant' ? [vide('route', `${nom} n’est pas encore en route`, 'Garde cette page ouverte : la carte s’animera au départ.'), invite]
       : cle === 'inconnu' ? [vide('cherche', 'Rien à suivre pour l’instant', 'Ce trajet est terminé, ou n’a pas encore commencé.'), invite]
       : [h('div.enseigne-suivi', h('h2', `${nom} arrive${e!.ville ? ` à ${e!.ville}` : ''}`), logo(96)), h('div.bilan', h('div', G.heure, G.reste)), G.etat, e!.simule && h('p.note', 'C’est une simulation, pas un vrai trajet.'), invite])));
   }

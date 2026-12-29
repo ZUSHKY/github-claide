@@ -5,4 +5,5 @@
 @keyframes perle { 0%, 70%, 100% { transform: scale(.55); opacity: .5; } 35% { transform: scale(1); opacity: 1; } }
 @keyframes coucou { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(4deg) translateY(-3px); } }
 @keyframes saut { 0%, 55%, 100% { transform: translateY(0) scale(1); } 12% { transform: translateY(0) scale(1.05, .94); } 32% { transform: translateY(-16px) scale(.98, 1.03); } }
+@keyframes roule { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px) rotate(.6deg); } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }

@@ -18,7 +18,7 @@ small { font-size: var(--t-petit); color: var(--texte-2); font-weight: 600; line
 .note { color: var(--texte-2); font-size: var(--t-note); }
 .avis { background: var(--alerte-fond); color: var(--alerte); border-radius: var(--r-champ); padding: var(--e3) var(--e4); font-weight: 700; }
 .mascotte { display: block; user-select: none; -webkit-user-select: none; flex: none; }
-.mascotte[data-geste=coucou] { animation: coucou 2.4s ease-in-out infinite; } .mascotte[data-geste=saut] { animation: saut 1.5s var(--m-courbe) 3; }
+.mascotte[data-geste=coucou] { animation: coucou 2.4s ease-in-out infinite; } .mascotte[data-geste=saut] { animation: saut 1.5s var(--m-courbe) 3; } .mascotte[data-geste=roule] { animation: roule .5s ease-in-out infinite; } .bulle .mascotte { animation: none; }
 .logo { display: block; }
 
 /* Boutons */
