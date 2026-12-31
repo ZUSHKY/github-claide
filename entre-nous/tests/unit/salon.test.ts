@@ -159,6 +159,17 @@ describe('confidentialité', () => {
   });
 });
 
+describe('musique', () => {
+  it('passe du téléphone de l’hôte à la télé, et revient si la télé s’éteint', () => {
+    const t = new Table(['A', 'B', 'C']); t.tv(); expect(t.vue(0).musiqueTv).toBe(false);
+    t.dit(1, { t: 'musique', oui: true }); expect(t.vue(0).musiqueTv).toBe(false);
+    t.dit('tv', { t: 'musique', oui: true }); expect(t.vue(0).musiqueTv).toBe(true);
+    t.tv('tv2'); t.dit('tv2', { t: 'musique', oui: false }); expect(t.vue(0).musiqueTv).toBe(true);
+    t.s.deconnecter('tv'); expect(t.vue(0).musiqueTv).toBe(false);
+    t.dit('tv2', { t: 'musique', oui: true }); t.dit('tv2', { t: 'musique', oui: false }); expect(t.vue(0).musiqueTv).toBe(false);
+  });
+});
+
 describe('téléphones capricieux', () => {
   it('rend sa place et son vote après un rafraîchissement', () => {
     const t = new Table(HUIT); t.dit(0, { t: 'lancer' }); t.ouvre();

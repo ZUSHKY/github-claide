@@ -1,12 +1,12 @@
 /** La partie vue d'un téléphone : barre du haut, menu, pause, et l'écran de la phase en cours. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { FUITE, MANCHES } from '../../shared/config.ts';
 import type { Vue } from '../../shared/protocol.ts';
 import { Icone } from '../art/Icones.tsx';
 import { imageMascotte, Mascotte } from '../art/Mascotte.tsx';
 import { net, useNet } from '../net.ts';
 import { son, vibrer } from '../son.ts';
-import { Bouton, BoutonSon, Confirme, Dialogue, Nom, Photo } from '../ui/commun.tsx';
+import { Bouton, BoutonSon, Confirme, Dialogue, Interrupteur, Nom, Photo } from '../ui/commun.tsx';
 import { Regles } from '../ui/Regles.tsx';
 import { Ceremonie } from './Ceremonie.tsx';
 import { Invitation, Salon } from './Salon.tsx';
@@ -61,6 +61,12 @@ export function useAmbiance(v: Vue) {
   }, [cle]);
 }
 
+/** Musique de fond, réglée pour cet appareil seulement. */
+function ReglageMusique() {
+  const oui = useSyncExternalStore(son.abonner, son.musique), coupe = useSyncExternalStore(son.abonner, son.muet);
+  return <Interrupteur oui={oui && !coupe} change={(o) => { if (o && coupe) son.basculer(); son.reglerMusique(o); }}>Musique de fond<small>Sur cet appareil seulement</small></Interrupteur>;
+}
+
 function Menu({ v, fermer }: { v: Vue; fermer: () => void }) {
   const moi = v.moi!, jeu = v.phase !== 'salon' && v.phase !== 'ceremonie';
   const [ecran, setEcran] = useState<'menu' | 'regles' | 'qr'>('menu');
@@ -73,6 +79,7 @@ function Menu({ v, fermer }: { v: Vue; fermer: () => void }) {
         <li key={j.id} className={j.connecte ? '' : 'absent'}><Photo j={j} /><Nom>{j.nom}</Nom><small>{[j.id === v.hoteId && 'hôte', j.id === moi.id && 'toi', !j.connecte && 'absent'].filter(Boolean).join(', ')}</small>
           {moi.hote && j.id !== moi.id && <Confirme question={`Retirer ${j.nom} ?`} onOui={() => net.envoyer({ t: 'exclure', id: j.id })}>Retirer</Confirme>}</li>
       ))}</ul>
+      <ReglageMusique />
       <div className="pile">
         {moi.hote && jeu && <Bouton genre="or" icone="pause" id="pause" onClick={() => { net.envoyer({ t: 'pause', oui: true }); fermer(); }}>Mettre en pause</Bouton>}
         {moi.hote && (v.phase === 'choix' || v.phase === 'lecture') && lecteur && <Bouton genre="creme" icone="relance" onClick={() => { net.envoyer({ t: 'relever', tour: v.tour!.id }); fermer(); }}>{`Remplacer ${lecteur.nom} à la lecture`}</Bouton>}

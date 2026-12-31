@@ -74,4 +74,6 @@ export interface Etat {
   palmares: Palmares | null;
   etape: number;
   dejaVues: number[];
+  /** Connexion de la télé qui joue la musique. */
+  tvMusique?: string | null;
 }

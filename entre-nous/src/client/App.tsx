@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { usePath } from './route.ts';
 import { verifierVersion } from './maj.ts';
+import { son } from './son.ts';
 import { net, useNet } from './net.ts';
 import { Accueil, SaisieCode } from './ecrans/Accueil.tsx';
 import { Creer, Rejoindre } from './ecrans/Entree.tsx';
@@ -16,6 +17,11 @@ export function App() {
   useEffect(() => { document.documentElement.classList.toggle('tv', !!tv); }, [!!tv]);
   // Quitter l'écran du salon (retour arrière) coupe la connexion ; la place reste gardée, l'accueil propose de la reprendre.
   useEffect(() => { if (!tv && !salon) net.fermer(); }, [!!tv, !!salon]);
+  // La musique sort d'un seul appareil : la télé, sinon le téléphone de l'hôte. À l'accueil, celui qui ouvre le jeu l'entend aussi.
+  const accueil = !tv && !salon && chemin !== '/j', musique = !!tv || accueil || (!!vue?.moi?.hote && !vue.musiqueTv);
+  // Pendant une coupure de réseau, on ne change rien.
+  const incertain = !!salon && !vue && statut !== 'repos';
+  useEffect(() => { if (!incertain) son.musiqueParDefaut(musique); }, [musique, incertain]);
   // L'écran reste allumé pendant la partie.
   const eveil = statut !== 'repos';
   useEffect(() => {

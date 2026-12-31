@@ -19,7 +19,7 @@ export function Bouton({ children, onClick, genre = 'plein', icone, disabled, id
 }
 export function BoutonSon() {
   const m = useSyncExternalStore(son.abonner, son.muet);
-  return <button type="button" className="rond" aria-label={m ? 'Activer les bruitages' : 'Couper les bruitages'} aria-pressed={!m} onClick={son.basculer}><Icone n={m ? 'muet' : 'son'} /></button>;
+  return <button type="button" className="rond" aria-label={m ? 'Activer le son' : 'Couper le son'} aria-pressed={!m} onClick={son.basculer}><Icone n={m ? 'muet' : 'son'} /></button>;
 }
 
 /** Un prénom qui tient toujours dans sa case : la taille suit la largeur disponible et son plus long morceau, jamais coupé en plein mot. */
@@ -79,6 +79,10 @@ export function Confettis({ n = 44 }: { n?: number }) {
 
 /** Projecteur et éclats de lumière, derrière les écrans d'ambiance. */
 export const Halo = () => <div className="halo" aria-hidden="true"><i /><Eclat className="a" /><Eclat className="b" /></div>;
+
+export function Interrupteur({ oui, change, children, disabled }: { oui: boolean; change: (o: boolean) => void; children: ReactNode; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={oui} disabled={disabled} className="interrupteur" onClick={() => { son.joue('clic'); change(!oui); }}><span>{children}</span><i /></button>;
+}
 
 /** Petits messages passagers. */
 export function Annonces() {

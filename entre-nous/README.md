@@ -85,6 +85,7 @@ tests/                 unitaires et parties en navigateurs
 - **Coupures** : un jeton privé, gardé dans le navigateur, rend sa place, son avatar et son vote. Lecteur absent 15 s : la carte passe au suivant. Hôte absent 45 s (3 min au salon) : le rôle est transmis. Plus personne : la partie se fige.
 - **Tirage** : cinq manches égales, catégories alternées, duo 41-42 inséparable, 89 dans les trois dernières, 100 toujours en dernier.
 - **Écran TV** : `/tv/CODE`. Il ne vote pas et ne reçoit aucun secret.
+- **Musique** : tout le monde étant dans la même pièce, un seul appareil la joue, la télé si son son est activé, sinon le téléphone de l'hôte. Chacun peut la régler chez soi dans le menu. Volume : `VOLUME` dans `src/client/son.ts`.
 - **Abus** : 25 codes erronés en 10 minutes bloquent l'adresse quelques minutes. Un salon est oublié après 4 h sans activité.
 
 ### Modifier
@@ -94,6 +95,7 @@ Textes des questions : `src/server/questions.json`. Intensités et règles de ti
 ## Ressources
 
 - Logo, portraits, mascotte et trophée 3D : images fournies par l'auteur du projet (créées avec ChatGPT), recadrées et allégées dans `src/client/images/`.
+- Musique : « Sergio's Magic Dustbin », Kevin MacLeod ([incompetech.com](https://incompetech.com)), licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr), volume lissé et adaptée en boucle par `scripts/musique.py`. Le crédit affiché dans « Comment jouer ? » est obligatoire.
 - Style « Midnight Bordeaux » : couleurs et dégradés en tête de `src/client/style.css`. Icônes, podium, décors et bruitages créés pour ce jeu.
 - Icône de l'application : image fournie par l'auteur, déclinée dans `public/icones/` (`512-android.png` a des marges, pour les Android qui découpent en rond).
 - Image de partage : `node scripts/images.mjs`, serveur lancé.
