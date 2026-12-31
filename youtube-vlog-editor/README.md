@@ -28,7 +28,10 @@ bash youtube-vlog-editor/install-macos.sh
 ```
 
 Le script :
-- lit la version de Resolve et la compare à celle validée par l'auteur du MCP (21 Studio) ;
+- liste toutes tes installations de Resolve (ex. Studio 20 et 21) et te fait choisir celle que tu
+  utilises ; le MCP est configuré sur sa bibliothèque de scripting (`RESOLVE_SCRIPT_LIB`) et sa
+  version est comparée à celle validée par l'auteur (21 Studio). Pour forcer un choix :
+  `RESOLVE_APP="/Applications/…/DaVinci Resolve.app" bash install-macos.sh` ;
 - installe `python@3.11`, `ffmpeg`, `whisper-cpp` (Homebrew) ;
 - clone le MCP dans `~/Developer/resolve-mcp-bridge` au commit analysé (`adb82db`) ;
 - crée le venv avec **`mcp[cli]<2`** (la commande du README d'origine installe mcp 2.x, qui casse
