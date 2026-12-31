@@ -119,8 +119,15 @@ fi
 
 say_step "9. Skill youtube-vlog-editor → $SKILL_DST"
 mkdir -p "$HOME/.claude/skills"
+for old_bk in "$SKILL_DST".backup-*; do
+  [ -d "$old_bk" ] || continue
+  mkdir -p "$HOME/.claude/skill-backups"
+  mv "$old_bk" "$HOME/.claude/skill-backups/" && echo "Ancienne sauvegarde déplacée hors des skills : $(basename "$old_bk")"
+done
 if [ -d "$SKILL_DST" ]; then
-  BK="$SKILL_DST.backup-$(date +%Y%m%d-%H%M%S)"
+  # Sauvegarde HORS de ~/.claude/skills : sinon Claude Code y verrait un 2e skill du même nom.
+  mkdir -p "$HOME/.claude/skill-backups"
+  BK="$HOME/.claude/skill-backups/youtube-vlog-editor-$(date +%Y%m%d-%H%M%S)"
   cp -R "$SKILL_DST" "$BK"
   echo "Ancienne version sauvegardée : $BK"
 fi
