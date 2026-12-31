@@ -38,9 +38,14 @@ musique principale si la consigne ne la précise pas.
 
 ## Pré-mixage sur copies (les originaux ne sont pas modifiés)
 L'API ne règle pas de façon fiable le volume des clips ni l'automation Fairlight. On prépare
-donc des fichiers dérivés dans `~/.cache/youtube-vlog-editor/<projet>/audio/` :
-- `base_layer.music_bed(nom, piste, level_db=-16, fade_in, fade_out)` : niveau + fondus + durée.
-- `base_layer.sfx_at(nom, fichier, at_sec, gain_db, track_index=3)` : bruitage calé.
+donc des fichiers dérivés dans `<dossier du projet>/YVE-medias/audio/` (pas dans un cache : ils sont
+importés dans Resolve et doivent rester en place). Attention : `music_bed` et `sfx_at` de
+`base_layer` écrivent dans `~/.cache/resolve-mcp-bridge/work` → ne pas les appeler tels quels ;
+générer le fichier avec ffmpeg (mêmes filtres : `volume`, `afade`, `-t`) dans `YVE-medias/audio/`,
+puis le poser avec `place_audio(nom, chemin, at_sec, track_index)`. Recettes :
+- Bed musical : `ffmpeg -i piste -t <durée> -af "volume=-16dB,afade=t=in:st=0:d=0.5,afade=t=out:st=<durée-2>:d=2" -ar 48000 YVE-medias/audio/bed.wav` puis `place_audio`.
+- Bruitage : copie ajustée (`volume=<gain>dB`) dans `YVE-medias/audio/` si le gain change, sinon le fichier
+  d'origine de ta bibliothèque, puis `place_audio(nom, fichier, at_sec, track_index=3)`.
 - **Ducking** (musique qui baisse sous la voix) : 1) rendu de contrôle de la timeline *sans*
   musique ; 2) extraire sa piste son (`dialog.wav`) ; 3)
   ```sh

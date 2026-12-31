@@ -32,7 +32,9 @@ Fichiers de ce skill (lis-les au moment où tu en as besoin, pas tous d'avance) 
 1. **Rushs intouchables.** Jamais de suppression, déplacement, renommage, ré-encodage ou relink des
    fichiers sources ni des clips du media pool. Pas de `DeleteClips`, `ReplaceClip`,
    `SetClipProperty` sur des rushs. Les fichiers dérivés (musique pré-mixée, SFX ajustés) sont des
-   **copies** dans `~/.cache/youtube-vlog-editor/<projet>/`.
+   **copies** dans `<dossier du projet>/YVE-medias/` (à côté des rushs du vlog, jamais dans un
+   cache : un fichier importé dans Resolve doit rester en place, sinon le média passe hors ligne).
+   Les rendus de contrôle, eux, vont dans `~/.cache/youtube-vlog-editor/` et ne sont jamais importés.
 2. **Timeline originale intouchable.** Tout le travail se fait sur une copie :
    `build_edit` (crée une nouvelle timeline) ou `DuplicateTimeline` (recette dans `mcp-outils.md`).
    Nom : `<Nom> — YVE v01`, puis `v02`… Avant toute modification, vérifie avec
@@ -56,6 +58,10 @@ Fichiers de ce skill (lis-les au moment où tu en as besoin, pas tous d'avance) 
    `mp4=` : ils appellent `DeleteAllRenderJobs()`. Utilise `render_timeline` du MCP (qui laisse la
    file intacte) et passe le fichier obtenu à `qa_report(name, mp4=...)`.
 8. **Max 3 boucles d'auto-correction** par problème, puis tu le signales au lieu de tourner en rond.
+9. **Retouches manuelles de l'utilisateur sacrées.** L'utilisateur peut retoucher toute timeline YVE
+   à la main dans Resolve. Avant de retravailler une timeline existante, demande s'il l'a retouchée ;
+   si oui (ou dans le doute), duplique-la (`… — YVE vNN+1`) et travaille sur la copie, après avoir lu
+   son état réel avec `get_timeline_items`. Ne reconstruis jamais par-dessus une version retouchée.
 
 ## Démarrage de session (checklist)
 
