@@ -87,6 +87,7 @@ export class Salon {
     if (!c) return;
     this.cx.delete(id);
     const j = c.joueurId ? this.joueur(c.joueurId) : undefined;
+    if (this.e.tvMusique === id) { this.e.tvMusique = null; this.diffuser(); }
     if (!j) return;
     j.connecte = false; j.absentDepuis = this.m.maintenant();
     this.diffuser();
@@ -99,7 +100,13 @@ export class Salon {
     if (!c) return;
     if (msg.t === 'sync') { this.m.envoyer(id, { t: 'sync', c: Number(msg.c) || 0, maintenant: this.m.maintenant() }); return; }
     const j = c.joueurId ? this.joueur(c.joueurId) : undefined;
-    // Un écran TV regarde, et rien d'autre.
+    // Un écran TV regarde, dit s'il joue la musique, et rien d'autre.
+    if (c.role === 'tv' && msg.t === 'musique') {
+      const avant = this.e.tvMusique ?? null, joue = !!avant && this.cx.has(avant);
+      if (msg.oui === true ? joue : avant !== id) return;
+      this.e.tvMusique = msg.oui === true ? id : null;
+      return this.diffuser();
+    }
     if (!j) return;
     // L'heure du serveur fait foi : une échéance dépassée est traitée avant le message qui arrive.
     this.battre();
@@ -540,7 +547,7 @@ export class Salon {
         votes: e.phase === 'vote' ? { faits: Object.keys(t.bulletins).length, attendus: this.attendus(t).length } : null,
         resultat: devoile ? t.resultat : null, bulletins: devoile ? t.publics : null, prediction: devoile ? t.prediction : null,
       } : null,
-      palmares: e.palmares, etape: e.etape, moi,
+      musiqueTv: !!e.tvMusique && this.cx.has(e.tvMusique), palmares: e.palmares, etape: e.etape, moi,
     };
   }
 }

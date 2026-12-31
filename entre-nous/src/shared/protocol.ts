@@ -54,6 +54,8 @@ export interface Vue {
   progression: { fait: number; total: number; fuite: { fait: number; total: number } | null };
   lecteurId: string | null;
   tour: TourVue | null;
+  /** La télé joue la musique : le téléphone de l'hôte n'a plus à le faire. */
+  musiqueTv?: boolean;
   palmares: Palmares | null;
   etape: number;
   moi: MoiVue | null;
@@ -79,7 +81,9 @@ export type C2S =
   | { t: 'abreger' }
   | { t: 'terminer' }
   | { t: 'etape'; n: number }
-  | { t: 'rejouer' };
+  | { t: 'rejouer' }
+  /** Écran TV seulement : il fait entendre la musique, ou s'arrête. */
+  | { t: 'musique'; oui: boolean };
 
 export type Fin = 'inconnu' | 'introuvable' | 'complet' | 'lancee' | 'exclu' | 'quitte' | 'ailleurs' | 'bloque';
 export type S2C =

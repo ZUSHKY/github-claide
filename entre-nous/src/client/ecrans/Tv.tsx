@@ -1,9 +1,10 @@
 /** Écran commun facultatif, pensé pour une télé 16:9. Il ne vote pas et ne reçoit aucun secret. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { REGLE_GORGEE, REGLES } from '../../shared/config.ts';
 import type { Vue } from '../../shared/protocol.ts';
 import { pluriel } from '../../shared/texte.ts';
 import { net, useNet } from '../net.ts';
+import { son } from '../son.ts';
 import { Mascotte } from '../art/Mascotte.tsx';
 import { BoutonSon, Chrono, Nom, Photo, Qr, Question } from '../ui/commun.tsx';
 import { Icone } from '../art/Icones.tsx';
@@ -23,6 +24,9 @@ export function Tv({ code }: { code: string }) {
 }
 function Scene({ v }: { v: Vue }) {
   useAmbiance(v);
+  // La télé prévient quand elle joue vraiment la musique : le téléphone de l'hôte se tait alors.
+  const joue = useSyncExternalStore(son.abonner, son.joueMusique), pret = useSyncExternalStore(son.abonner, son.debloque), muet = useSyncExternalStore(son.abonner, son.muet);
+  useEffect(() => { if (!!joue !== !!v.musiqueTv) net.envoyer({ t: 'musique', oui: !!joue }); }, [joue, v.musiqueTv]);
   const { base, statut } = useNet(), l = joueur(v, v.lecteurId), nom = l?.nom ?? '', jeu = v.phase !== 'salon' && v.phase !== 'ceremonie', [plein, setPlein] = useState(false);
   const groupe = v.phase === 'defense' ? 'revelation' : v.phase;
   return (
@@ -44,6 +48,7 @@ function Scene({ v }: { v: Vue }) {
       {groupe === 'revelation' && <Verdict key={v.tour!.id} v={v} />}
       {v.phase === 'ceremonie' && <Ceremonie v={v} />}
       {v.pause && <div className="voile"><Mascotte pose="lecture" /><h2 className="titre geant">Suspension d’audience</h2></div>}
+      {!pret && !muet && <button type="button" className="touche-son"><Icone n="son" />Clique ici pour le son</button>}
       <div className="outils-tv">{document.fullscreenEnabled && !plein && <button type="button" className="rond" aria-label="Plein écran" onClick={() => void document.documentElement.requestFullscreen().then(() => setPlein(true)).catch(() => {})}><Icone n="tv" /></button>}<BoutonSon /></div>
     </main>
   );

@@ -6,7 +6,7 @@ import { pluriel } from '../../shared/texte.ts';
 import { Icone, Tampon } from '../art/Icones.tsx';
 import { net, useNet } from '../net.ts';
 import { son } from '../son.ts';
-import { Bouton, Dialogue, Nom, Photo, Qr } from '../ui/commun.tsx';
+import { Bouton, Dialogue, Interrupteur, Nom, Photo, Qr } from '../ui/commun.tsx';
 
 const sansProtocole = (u: string) => u.replace(/^https?:\/\//, '');
 async function copier(texte: string): Promise<boolean> {
@@ -81,10 +81,6 @@ export function Salon({ v }: { v: Vue }) {
       {dossiers && <Dossiers v={v} fermer={() => setDossiers(false)} />}
     </>
   );
-}
-
-function Interrupteur({ oui, change, children, disabled }: { oui: boolean; change: (o: boolean) => void; children: React.ReactNode; disabled?: boolean }) {
-  return <button type="button" role="switch" aria-checked={oui} disabled={disabled} className="interrupteur" onClick={() => { son.joue('clic'); change(!oui); }}><span>{children}</span><i /></button>;
 }
 
 function ReglagesPartie({ v }: { v: Vue }) {

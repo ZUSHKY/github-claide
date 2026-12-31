@@ -14,6 +14,7 @@ export function Regles({ fermer }: { fermer: () => void }) {
       <div className="regle" key={i}><Mascotte pose={p.pose} /><h3>{p.titre}</h3><p>{p.texte}</p></div>
       <div className="points" aria-label={`Écran ${i + 1} sur 3`}>{PAGES.map((_, k) => <i key={k} className={k === i ? 'oui' : ''} />)}</div>
       <Bouton onClick={() => (fin ? fermer() : set(i + 1))}>{fin ? 'Compris, on y va' : 'Suivant'}</Bouton>
+      <p className="credit">Musique : « Sergio’s Magic Dustbin », <a href="https://incompetech.com" target="_blank" rel="noreferrer">Kevin MacLeod</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY 4.0</a>, adaptée en boucle.</p>
     </Dialogue>
   );
 }

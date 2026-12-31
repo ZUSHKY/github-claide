@@ -22,4 +22,6 @@ export const place = {
   derniere: () => { const d = lire<{ code: string; le: number }>('ren:derniere'); return d && Date.now() - d.le < 4 * 3600_000 ? d.code : null; },
 };
 export const muet = { lire: () => lire<boolean>('ren:muet') === true, ecrire: (m: boolean) => ecrire('ren:muet', m) };
+/** Musique de fond sur cet appareil : oui, non, ou rien tant que la personne n'a pas choisi. */
+export const musique = { lire: () => lire<boolean>('ren:musique'), ecrire: (m: boolean) => ecrire('ren:musique', m) };
 export const nouveauJeton = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');

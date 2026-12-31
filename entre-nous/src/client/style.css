@@ -171,6 +171,8 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0
 .dialogue .grand-code { text-align: center; font-size: 3.6rem; } .adresse { text-align: center; font: 700 .9rem var(--chiffre); overflow-wrap: anywhere; }
 .encart { display: grid; gap: .6rem; padding-top: 1rem; border-top: var(--bord); } .encart b { overflow-wrap: anywhere; color: var(--or); }
 .regle { display: grid; justify-items: center; align-content: start; gap: .75rem; min-height: 23.5rem; text-align: center; animation: glisse .25s ease-out; } .regle .mascotte { width: 11.5rem; } .regle h3 { font: 700 1.5rem/1.15 var(--titre); } .regle p { text-wrap: pretty; }
+.credit { font-size: .8rem; text-align: center; color: #f0c9d2; text-wrap: balance; } .credit a { color: inherit; }
+.touche-son { position: fixed; z-index: 10; left: 1.5rem; top: 1rem; display: flex; align-items: center; gap: .6rem; padding: .7rem 1.4rem; border: 0; border-radius: 2rem; color: var(--brun); background: var(--dore); font: 700 1.2rem var(--titre); box-shadow: var(--ombre); }
 .points { display: flex; justify-content: center; gap: .5rem; } .points i { width: .6rem; height: .6rem; border-radius: 50%; background: #7C4A60; } .points .oui { background: var(--or); }
 .gens-menu { display: grid; } .gens-menu li { display: grid; grid-template-columns: 2.75rem 1fr auto auto; align-items: center; gap: .7rem; padding: .45rem 0; border-bottom: var(--bord); } .gens-menu .nom { font-size: 1.05rem; } .gens-menu .absent .photo { opacity: .4; } .gens-menu .bouton { width: auto; padding: .4rem 1rem; font-size: .875rem; } .gens-menu .confirme { grid-column: 1 / -1; } .gens-menu small { font: 700 .78rem var(--chiffre); color: var(--rose); }
 .pile { display: grid; gap: .75rem; }
