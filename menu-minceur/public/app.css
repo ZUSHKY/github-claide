@@ -8,14 +8,15 @@
 
 :root{color-scheme:light dark;
   /* Charte */
-  --bleu:#244CFF;--bleuT:#fff;--bleuL:light-dark(#244CFF,#8197FF);
-  --corail:#FF694D;--corailF:#E04A2F;
+  --bleu:#244CFF;--bleuT:#fff;--bleuL:light-dark(#244CFF,#5B78FF);
+  /* Corail : #FF694D pour les aplats et lignes ; #D33F25 derrière du texte blanc (4,7:1) ; texte corail lisible sur fond clair ou sombre */
+  --corail:#FF694D;--corailF:#D33F25;--corailT:light-dark(#C2391F,#FF694D);
   /* Surfaces */
   --bg:light-dark(#F7F7F7,#171717);--ink:light-dark(#171717,#F7F7F7);--soft:light-dark(#5d6070,#A9ABB3);
-  --card:light-dark(#ECEEF2,#222326);--gris:light-dark(#E3E5EB,#2c2d31);--line:light-dark(#D5D8E0,#3a3b40);--blanc:light-dark(#ffffff,#1d1e21);
+  --card:light-dark(#ECEEF2,#222326);--gris:light-dark(#E3E5EB,#2e3035);--line:light-dark(#D5D8E0,#3a3b40);--blanc:light-dark(#ffffff,#171717);
   --jaune:light-dark(#FFEBC2,#4a3a12);--jauneInk:light-dark(#5a3b00,#ffe2a6);--vert:light-dark(#1f7a3d,#7cd497);--vertPale:light-dark(#E2F3E7,#1b2c20);
   /* Les deux personnes : couleur des courbes, couleur des aplats qui portent du texte blanc */
-  --pa:var(--bleuL);--pb:var(--corail);--paf:var(--bleu);--pbf:var(--corailF);
+  --pa:var(--bleuL);--pb:var(--corail);--paf:var(--bleu);--pbf:var(--corailF);--paT:var(--bleuL);--pbT:var(--corailT);
   --titres:"Space Grotesk",system-ui,sans-serif;
   --haut:env(safe-area-inset-top,0px);--bas:env(safe-area-inset-bottom,0px);--r:12px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -34,7 +35,7 @@ button{cursor:pointer}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .petit{font-size:14px;color:var(--soft)}
 .note{color:var(--soft);font-size:14px;margin-top:10px}
-.erreur{color:var(--corailF);font-weight:600;margin:0}
+.erreur{color:var(--corailT);font-weight:600;margin:0}
 .erreur:empty{display:none}
 
 /* Boutons */
@@ -75,11 +76,12 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 .tete{padding:calc(14px + var(--haut)) max(5vw,16px) 0;max-width:900px;margin:0 auto}
 .marque{display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:2px solid var(--ink)}
 .logo-texte{font-family:var(--titres);font-weight:700;font-size:22px;line-height:.95;letter-spacing:-.03em}
-#btnReglages{position:relative;min-width:56px}
-#btnReglages .pois{width:44px;height:44px;stroke-width:2.6}
-#btnReglages .engrenage{position:absolute;right:2px;bottom:2px;width:20px;height:20px;padding:2px;background:var(--bg);border-radius:50%;stroke-width:2.2}
+#btnReglages{display:flex;align-items:center;gap:8px;min-width:56px}
+#btnReglages .monogramme{font-family:var(--titres);font-weight:700;font-size:38px;line-height:1;letter-spacing:-.06em}
+#btnReglages .monogramme i{display:inline-block;width:.24em;height:.24em;border-radius:50%;background:var(--corail);margin-left:.04em}
+#btnReglages .engrenage{order:-1;width:22px;height:22px;stroke-width:2;color:var(--soft)}
 .titre-page{position:relative;border-bottom:2px solid var(--ink);padding:12px 0 8px;overflow:hidden}
-.titre-page::before{content:"";position:absolute;right:0;top:0;bottom:0;width:34%;background:var(--bleu);clip-path:polygon(42% 0,100% 0,100% 100%,0 100%);z-index:0}
+.titre-page::before{content:"";position:absolute;right:0;top:0;bottom:0;width:34%;background:var(--bleuL);clip-path:polygon(42% 0,100% 0,100% 100%,0 100%);z-index:0}
 .titre-page[data-c=corail]::before{background:var(--corail)}
 .titre-page h1{position:relative;z-index:1;font-size:clamp(46px,13vw,64px);font-weight:700;letter-spacing:-.045em;line-height:.95}
 .sous{margin:8px 0 0;font-size:15px;color:var(--soft);font-weight:500}
@@ -158,7 +160,7 @@ th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);vertic
 thead th{border-bottom:2px solid var(--ink)}
 th{font-weight:700;font-size:14px}
 td:nth-child(n+2),th:nth-child(n+2){white-space:nowrap}
-th:nth-child(2){color:var(--pa)}th:nth-child(3){color:var(--pbf)}
+th:nth-child(2){color:var(--paT)}th:nth-child(3){color:var(--pbT)}
 ol{margin:0;padding-left:0;list-style:none;counter-reset:e}
 ol li{counter-increment:e;position:relative;padding-left:40px;margin-bottom:12px;min-height:28px}
 ol li::before{content:counter(e);position:absolute;left:0;top:-1px;width:28px;height:28px;border-radius:8px;background:var(--bleu);color:var(--bleuT);font-family:var(--titres);font-weight:700;display:grid;place-items:center;font-size:15px}
@@ -192,7 +194,7 @@ label.it input:checked~span{text-decoration:line-through;color:var(--soft)}
 .profil dt{color:var(--soft);font-size:13px;margin-top:8px}
 .profil dd{margin:0;font-weight:700}
 @media(max-width:360px){.profils{grid-template-columns:minmax(0,1fr)}}
-.graphe{background:var(--blanc);border-radius:var(--r);padding:10px 6px 6px}
+.graphe{background:var(--blanc);border-radius:var(--r);padding:10px 6px 6px;border:1px solid light-dark(transparent,var(--line))}
 .graphe svg{display:block;width:100%;height:280px;stroke:none}
 .legende{display:flex;flex-wrap:wrap;gap:6px 16px;padding:4px 12px 6px;font-size:14px;font-weight:600}
 .legende span::before{content:"";display:inline-block;width:16px;height:4px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:6px}
@@ -274,3 +276,6 @@ dialog.scan::backdrop{background:var(--bg)}
 .avec-mascotte{display:flow-root}
 .avec-mascotte .mascotte{float:right;width:84px;height:84px;margin:-6px -4px 4px 8px}
 .bravo .mascotte{display:block;width:96px;height:96px;margin:0 auto 6px;position:relative;animation:saute 1s ease-in-out 2}
+
+/* Choix du thème dans les réglages */
+.theme-choix{margin:4px 0 0}

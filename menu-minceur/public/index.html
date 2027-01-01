@@ -18,6 +18,10 @@
 <link rel="preload" href="/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
+<script>
+  /* Thème choisi dans les réglages (clair, sombre ou automatique), appliqué avant l'affichage pour éviter un flash. */
+  try { const t = localStorage.getItem('mm-theme'); if (t === '"clair"' || t === '"sombre"') document.documentElement.dataset.theme = t === '"clair"' ? 'light' : 'dark'; } catch (e) {}
+</script>
 </head>
 <body>
 
@@ -61,7 +65,7 @@
     <div class="marque">
       <span class="logo-texte">Poids<br>Chiche</span>
       <button type="button" class="icone-btn" id="btnReglages" aria-label="Réglages">
-        <svg class="pois" viewBox="0 0 48 48" aria-hidden="true"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></svg>
+        <span class="monogramme" aria-hidden="true">pc<i></i></span>
         <svg class="engrenage" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </div>
@@ -95,6 +99,13 @@
   <form id="fReglages" class="form">
     <div class="deux" id="reglProfils"></div>
     <label>La semaine A commence le lundi<input id="gDebut" type="date" required></label>
+    <div>
+      <p style="font-weight:600;font-size:15px;margin:0">Apparence</p>
+      <div class="seg theme-choix" role="group" aria-label="Apparence">
+        <button type="button" data-theme-choix="clair">Clair</button><button type="button" data-theme-choix="sombre">Sombre</button><button type="button" data-theme-choix="auto">Automatique</button>
+      </div>
+      <p class="petit" style="margin:0">« Automatique » suit le réglage de l'iPhone. Le choix est gardé sur ce téléphone.</p>
+    </div>
     <p class="petit">Les semaines A et B alternent ensuite toutes seules.</p>
     <p class="erreur" id="eReglages" role="alert"></p>
     <button class="gros" type="submit">Enregistrer</button>

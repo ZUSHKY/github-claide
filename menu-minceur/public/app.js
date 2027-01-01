@@ -129,6 +129,9 @@ const VUES = {
   Aujourdhui: { titre: "Aujourd'hui", c: 'bleu' }, Semaine: { titre: 'Semaine', c: 'corail' }, Courses: { titre: 'Courses', c: 'bleu' }, Suivi: { titre: 'Suivi', c: 'corail' },
 };
 
+/* Couleurs de la charte pour les barres de la journée (texte blanc lisible sur chacune) */
+const COULEUR_PART = { '10 h': '#0F2A99', Midi: '#244CFF', Soir: '#D33F25', Dessert: '#0F2A99', 'Marge plaisir': '#5d6070', Marge: '#5d6070' };
+
 /** Le repas suivant et la collation de 10 h, côte à côte sous le grand repas. */
 function suite(e, etiquette, w, j) {
   const c = COLLATIONS[Math.floor(lire(iso(new Date())) / 864e5) % COLLATIONS.length], r = RECETTES[w][j];
@@ -162,7 +165,7 @@ function vueAujourdhui(e) {
   h += `<details class="info"><summary>Toutes les collations de 10 h</summary><ul>${COLLATIONS.map((x) => `<li><b>${esc(x[0])}</b> · ${esc(x[1])}</li>`).join('')}</ul><p class="note">Faciles à emporter dans la voiture entre deux patients. Variez selon l'envie.</p></details>`;
   h += `<details class="info"><summary>Energy balls du dimanche</summary><p>12 boules d'environ 85 kcal chacune, 10 minutes de préparation. Elles se gardent 7 jours au frigo.</p><table><tbody><tr><td>Flocons d'avoine</td><td>100 g</td></tr><tr><td>Beurre de cacahuète</td><td>60 g</td></tr><tr><td>Miel</td><td>2 c.s.</td></tr><tr><td>Chocolat noir 70 %, haché</td><td>30 g</td></tr><tr><td>Lait</td><td>2 c.s.</td></tr></tbody></table><p class="note">Tout mélanger à la main, former 12 boules, et laisser 1 h au frigo.</p></details>`;
   h += `<details class="info"><summary>Le dessert du soir, pour les deux</summary><ul><li>Skyr ou fromage blanc, avec 1 c.c. de miel ou des fruits rouges surgelés</li><li>2 carrés de chocolat noir, ou une banane</li><li>Une pomme au four à la cannelle, 3 min au micro-ondes</li></ul><p class="note">Environ 200 kcal pour ${esc(noms(e)[0])} et 150 kcal pour ${esc(noms(e)[1])}. Il est compté dans la journée : ne le sautez pas.</p></details>`;
-  h += `<details class="info"><summary>Où passent les calories dans une journée</summary><div class="bars">${JOURNEE.map(([, parts], i) => { const tot = parts.reduce((a, p) => a + p[1], 0); return `<div><span><b>${esc(noms(e)[i])}</b><br>≈ ${tot.toLocaleString('fr-FR')} kcal</span><div class="bar" role="img" aria-label="${esc(parts.map((p) => p[0] + ' ' + p[1]).join(', '))} kcal">${parts.map((p) => `<i style="width:${p[1] / 2400 * 100}%;background:${p[2]}">${esc(p[0])} ${p[1]}</i>`).join('')}</div></div>`; }).join('')}</div><p class="note">La marge est là pour se faire plaisir : un goûter après la kettlebell (par exemple banane et tartine de beurre de cacahuète), une bière, un apéro. Elle compte dans le total, pas en plus.</p></details>`;
+  h += `<details class="info"><summary>Où passent les calories dans une journée</summary><div class="bars">${JOURNEE.map(([, parts], i) => { const tot = parts.reduce((a, p) => a + p[1], 0); return `<div><span><b>${esc(noms(e)[i])}</b><br>≈ ${tot.toLocaleString('fr-FR')} kcal</span><div class="bar" role="img" aria-label="${esc(parts.map((p) => p[0] + ' ' + p[1]).join(', '))} kcal">${parts.map((p) => `<i style="width:${p[1] / 2400 * 100}%;background:${COULEUR_PART[p[0]] ?? '#5d6070'}">${esc(p[0])} ${p[1]}</i>`).join('')}</div></div>`; }).join('')}</div><p class="note">La marge est là pour se faire plaisir : un goûter après la kettlebell (par exemple banane et tartine de beurre de cacahuète), une bière, un apéro. Elle compte dans le total, pas en plus.</p></details>`;
   h += `<details class="info"><summary>Pourquoi ces chiffres</summary><ul><li><b>Toi</b> (kettlebell tous les jours) : tu dépenses environ 3 000 kcal. À 2 200–2 300, tu devrais perdre autour de 0,7 kg par semaine.</li><li><b>Elle</b> (infirmière libérale, beaucoup debout) : elle dépense environ 2 200 kcal. À 1 700, elle devrait perdre autour de 0,5 kg par semaine.</li><li>Sa portion fait environ 75 % de la tienne. Dans chaque recette, la deuxième colonne le fait pour vous.</li><li>Des protéines à chaque repas (poulet, bœuf 5 %, œufs, thon, skyr) pour garder les muscles et tenir jusqu'au repas suivant.</li></ul></details>`;
   h += `<details class="info"><summary>Pour que ça tienne</summary><ul><li><b>Dimanche, 45 min optionnelles</b> : energy balls, œufs durs (pour le mardi en A, le jeudi et le vendredi en B), salade lavée, carottes râpées, sauce skyr-ail-ciboulette pour 3 jours, et les lentilles en semaine B.</li><li><b>Le week-end reste libre.</b> Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</li><li>Pesez-vous une fois par semaine, le même jour, à jeun. Regardez la tendance sur 3 ou 4 semaines, pas le chiffre d'un jour.</li><li>Si la faim est forte, rajoutez d'abord des légumes, puis 20 à 30 g de féculents au repas concerné.</li></ul></details>`;
   h += `<p class="note">Les calories et les prix sont des estimations. Ce plan ne remplace pas l'avis d'un médecin ou d'une diététicienne en cas de question de santé.</p>`;
@@ -320,7 +323,7 @@ function dessiner() {
       let oy = y(s.obj) - 6;
       if (etiqObj.some((v) => Math.abs(v - oy) < 15)) oy = y(s.obj) + 16;
       etiqObj.push(oy);
-      g += `<text x="${W - m.d}" y="${oy}" text-anchor="end" font-size="12" font-weight="600" fill="${c}">Objectif ${esc(s.p.nom)}${mode === 'kg' ? ` (${un(s.p.objectif, 0)} kg)` : ''}</text>`;
+      g += `<text x="${W - m.d}" y="${oy}" text-anchor="end" font-size="12" font-weight="600" fill="var(--p${s.p.id}T)">Objectif ${esc(s.p.nom)}${mode === 'kg' ? ` (${un(s.p.objectif, 0)} kg)` : ''}</text>`;
     }
     if (s.tend.length > 2) g += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" opacity=".6" points="${s.tend.map((q) => `${x(q.t)},${y(q.v)}`).join(' ')}"/>`;
     if (s.pts.length > 1) g += `<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${s.pts.map((q) => `${x(q.t)},${y(q.v)}`).join(' ')}"/>`;
@@ -332,7 +335,7 @@ function dessiner() {
       if (autre !== undefined) ty = ty > autre ? autre + 20 : autre - 20;
       if (ty < 12) ty = y(d.v) + 20;
       etiq.push(ty);
-      g += `<text x="${Math.min(x(d.t) - 6, W - m.d - 4)}" y="${ty}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${un(d.v)}${mode === 'pct' ? ' %' : ''}</text>`;
+      g += `<text x="${Math.min(x(d.t) - 6, W - m.d - 4)}" y="${ty}" text-anchor="end" font-size="14" font-weight="700" fill="var(--p${s.p.id}T)">${un(d.v)}${mode === 'pct' ? ' %' : ''}</text>`;
     }
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -365,11 +368,23 @@ function ouvrirRecette(cle) {
   $('dRecette').scrollTop = 0;
 }
 
+/* ---------- Thème ---------- */
+function appliquerTheme(choix) {
+  const r = document.documentElement;
+  if (choix === 'clair') r.dataset.theme = 'light'; else if (choix === 'sombre') r.dataset.theme = 'dark'; else delete r.dataset.theme;
+  const sombre = choix === 'sombre' || (choix !== 'clair' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach((m) => { m.content = sombre ? '#171717' : '#F7F7F7'; });
+  document.querySelectorAll('[data-theme-choix]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeChoix === choix));
+}
+appliquerTheme(LS.get('mm-theme', 'auto'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => appliquerTheme(LS.get('mm-theme', 'auto')));
+
 /* ---------- Réglages ---------- */
 function ouvrirReglages() {
   const e = etat();
-  $('reglProfils').innerHTML = e.profils.map((p) => `<fieldset class="carte form" style="border-top:6px solid var(--p${p.id}f)"><label>Prénom<input id="g${p.id}Nom" maxlength="30" value="${esc(p.nom)}"></label><label>Poids de départ (kg)<input id="g${p.id}Dep" inputmode="decimal" value="${p.depart ? String(p.depart).replace('.', ',') : ''}" placeholder="sinon la 1re pesée"></label><label>Objectif (kg)<input id="g${p.id}Obj" inputmode="decimal" value="${p.objectif ? String(p.objectif).replace('.', ',') : ''}" placeholder="facultatif"></label></fieldset>`).join('');
+  $('reglProfils').innerHTML = e.profils.map((p) => `<fieldset class="carte form" style="border-top:6px solid var(--p${p.id}f)"><label>Prénom<input id="g${p.id}Nom" maxlength="30" value="${esc(p.nom)}"></label><label>Poids de départ (kg)<input id="g${p.id}Dep" inputmode="decimal" value="${p.depart ? String(p.depart).replace('.', ',') : ''}" placeholder="1re pesée"></label><label>Objectif (kg)<input id="g${p.id}Obj" inputmode="decimal" value="${p.objectif ? String(p.objectif).replace('.', ',') : ''}" placeholder="facultatif"></label></fieldset>`).join('');
   $('gDebut').value = e.debut;
+  appliquerTheme(LS.get('mm-theme', 'auto'));
   $('eReglages').textContent = '';
   $('dReglages').showModal();
 }
@@ -412,6 +427,7 @@ document.addEventListener('click', (ev) => {
   else if (d.qui) { saisieP = d.qui; rendre(); }
   else if (d.modif) { const p = etat().pesees.find((x) => x.id === d.modif); if (p) { remplirPesee(p); $('fPesee').scrollIntoView({ block: 'center' }); } }
   else if (d.suppr) { const p = etat().pesees.find((x) => x.id === d.suppr); if (p && confirm(`Supprimer la pesée du ${court(p.date)} (${un(p.kg)} kg) ?`)) { agir({ t: 'supprimer', id: p.id }); if (edition === p.id) remplirPesee(null); toast('Pesée supprimée'); } }
+  else if (d.themeChoix) { LS.set('mm-theme', d.themeChoix); appliquerTheme(d.themeChoix); dernier = ''; rendre(); }
   else if ('fermer' in d) t.closest('dialog').close();
 });
 document.addEventListener('change', (ev) => {

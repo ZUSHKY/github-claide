@@ -28,6 +28,7 @@ npm run dev          # http://localhost:8787
 npm test             # test sur deux « téléphones », avec npm run dev lancé (Playwright requis)
 node tests/scan-e2e.mjs       # test du scanner avec une caméra simulée (Playwright, ffmpeg, Pillow)
 node tests/reconnaissance.mjs # règles de reconnaissance des produits (Node seul)
+node tests/contrastes.mjs     # audit WCAG AA de tous les textes, en clair et en sombre (avec npm run dev lancé)
 npm run deploy:inline  # mise en ligne depuis une session Claude Code
 npm run icones -- logo.png   # nettoie le logo (couleurs exactes de la charte) et génère toutes les icônes (Pillow, numpy)
 ```
@@ -38,7 +39,7 @@ Le scanner utilise [ZXing](https://github.com/zxing-js/library) (`public/vendor/
 
 ## Direction artistique « Chiche Studio »
 
-Graphisme suisse : cobalt `#244CFF`, corail `#FF694D` (et `#E04A2F` derrière du texte blanc, pour le contraste en plein soleil), blanc `#F7F7F7`, noir `#171717`, gris `#E3E5EB`. Titres en Space Grotesk, textes en Inter, hébergées dans `public/fonts/` (licence OFL). Toute la charte est dans les variables en haut de `public/app.css`, mode sombre compris.
+Graphisme suisse : cobalt `#244CFF`, corail `#FF694D` (et `#E04A2F` derrière du texte blanc, pour le contraste en plein soleil), blanc `#F7F7F7`, noir `#171717`, gris `#E3E5EB`. Titres en Space Grotesk, textes en Inter, hébergées dans `public/fonts/` (licence OFL). Toute la charte est dans les variables en haut de `public/app.css`. Mode sombre (maquette officielle) : fond `#171717`, cartes `#222326`, texte `#F7F7F7` / `#A9ABB3`, bleu `#244CFF` pour les aplats et `#5B78FF` pour les lignes et textes bleus. Pour le niveau AA, le corail derrière du texte blanc est `#D33F25` (4,7:1) et le corail en texte sur fond clair `#C2391F`. Réglages → Apparence : Clair, Sombre ou Automatique, gardé sur le téléphone.
 
 Photos des plats : `python3 scripts/photo.py image.png A-0` recadre en 4:3, réduit à 1000 × 750 et range la photo dans `public/photos/recette-A-0.webp` (semaine A, plat n° 0 dans l'ordre de `data.js`). Tant qu'une photo manque, la carte affiche le pois chiche.
 
