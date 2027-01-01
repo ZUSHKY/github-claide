@@ -123,10 +123,10 @@ async function corps(req) {
 
 /** Fiche produit depuis Open Food Facts, réduite à ce que l'appli affiche, gardée 7 jours en cache. */
 async function produit(ean, ctx) {
-  const cache = caches.default, cle = new Request('https://cache.poids-chiche/produit/' + ean);
+  const cache = caches.default, cle = new Request('https://cache.poids-chiche/produit/v2/' + ean) // changer v2 quand le format de la fiche change;
   const deja = await cache.match(cle);
   if (deja) return deja;
-  const champs = 'product_name,product_name_fr,generic_name_fr,brands,quantity,nutriscore_grade,categories_tags,nutriments';
+  const champs = 'product_name,product_name_fr,generic_name_fr,brands,quantity,nutriscore_grade,categories_tags,nutriments,image_front_small_url';
   let r;
   try {
     r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=${champs}`, {
@@ -144,6 +144,7 @@ async function produit(ean, ctx) {
     kcal100: Number.isFinite(kcal) ? Math.round(kcal) : null,
     prot100: Number.isFinite(Number(n.proteins_100g)) ? Math.round(Number(n.proteins_100g) * 10) / 10 : null,
     nutriscore: /^[a-e]$/.test(p.nutriscore_grade ?? '') ? p.nutriscore_grade : null,
+    image: /^https:\/\/images\.openfoodfacts\.org\/[\w./-]+$/.test(p.image_front_small_url ?? '') ? p.image_front_small_url : null,
     categories: (p.categories_tags ?? []).filter((c) => /^(en|fr):/.test(c)).slice(0, 30).map((c) => c.slice(3).replaceAll('-', ' ')).join(', '),
   } : { ean, trouve: false };
   const rep = json(corpsRep);

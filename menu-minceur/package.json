@@ -8,10 +8,12 @@
     "dev": "wrangler dev --port 8787",
     "deploy": "wrangler deploy",
     "deploy:inline": "node scripts/deploy-inline.mjs",
-    "icones": "node scripts/icones.mjs",
+    "icones": "python3 scripts/icone-depuis-logo.py",
     "test": "node tests/e2e.mjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "devDependencies": {
     "wrangler": "^4.177.0"
   }

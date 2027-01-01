@@ -118,9 +118,9 @@ function verdict(prod, nomArticle) {
   const [, , , ref, portion] = r;
   if (prod.kcal100 > ref * 1.25 && prod.kcal100 - ref >= 15) {
     const plus = Math.round((prod.kcal100 - ref) * (portion || 100) / 100);
-    return { ok: false, txt: `Plus calorique que prévu : ${prod.kcal100} kcal pour 100 g au lieu d'environ ${ref}.`, detail: portion ? `Environ +${plus} kcal sur une portion de ${portion} g. Cherche une version plus légère si tu peux.` : '' };
+    return { ok: false, txt: portion ? `+${plus} kcal sur ta portion` : 'Plus calorique que prévu', detail: `${prod.kcal100} kcal pour 100 g au lieu d'environ ${ref}${portion ? ` (portion de ${portion} g)` : ''}. Cherche une version plus légère si tu peux.` };
   }
-  return { ok: true, txt: `Dans le plan : ${prod.kcal100} kcal pour 100 g (prévu environ ${ref}).` };
+  return { ok: true, txt: 'Dans le plan', detail: `${prod.kcal100} kcal pour 100 g, prévu environ ${ref}.` };
 }
 
 /* ---------- Son et vibration ---------- */
@@ -170,7 +170,7 @@ function arreterCamera() { try { lecteur?.reset(); } catch { /* déjà arrêté 
 /* ---------- Progression (le côté « jeu ») ---------- */
 function progression() {
   const e = PC.etat(), arts = PC.articlesCourses().filter((a) => !a.placard), faits = arts.filter((a) => e.coches[a.id]).length;
-  $('scanProgres').textContent = `${faits} sur ${arts.length} articles dans le panier`;
+  $('scanProgres').innerHTML = `<b>${faits} sur ${arts.length}</b> articles dans le panier`;
   $('scanJauge').style.width = (arts.length ? faits / arts.length * 100 : 0) + '%';
   return { faits, total: arts.length };
 }
@@ -179,6 +179,7 @@ function progression() {
 async function traiter(code) {
   if (!/^\d{8,14}$/.test(code)) return;
   occupe = true; clearTimeout(reprise);
+  $('scanViseur').classList.add('lu'); setTimeout(() => $('scanViseur').classList.remove('lu'), 500);
   const res = $('scanRes');
   res.innerHTML = `<div class="scarte"><p class="petit">Code ${esc(code)}</p><p>Recherche du produit…</p></div>`;
   let prod;
@@ -201,22 +202,26 @@ async function traiter(code) {
   afficher(code, prod, art, auto, choix.map((c) => c.art));
 }
 
-function boutonSuivant() { return `<button type="button" class="btn plein" data-scan="suivant">Scanner le suivant</button>`; }
-const badge = (n) => n ? `<span class="ns ns-${n}" title="Nutri-Score ${n.toUpperCase()}">${n.toUpperCase()}</span>` : '';
+function boutonSuivant() { return `<button type="button" class="gros" data-scan="suivant" style="margin-top:14px">Continuer</button>`; }
+const badge = (n) => n ? `<span class="ns-ligne">Nutri-Score <span class="ns ns-${n}">${n.toUpperCase()}</span></span>` : '';
+const POIS = '<svg class="pois" viewBox="0 0 48 48" aria-hidden="true"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></svg>';
+const ALERTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8 2.8 19.8h18.4z"/><path d="M12 10v4.4M12 17.2v.1"/></svg>';
+const OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>';
+const vignette = (prod) => `<span class="vignette">${/^https:\/\/images\.openfoodfacts\.org\//.test(prod.image || '') ? `<img src="${esc(prod.image)}" alt="" onerror="this.remove()">` : ''}${POIS}</span>`;
 
 function afficher(code, prod, art, auto, suggestions) {
   const e = PC.etat(), res = $('scanRes');
-  const titre = prod.trouve ? `<p class="pnom">${esc(prod.nom || 'Produit sans nom')}${badge(prod.nutriscore)}</p><p class="petit">${esc([prod.marque, prod.quantite].filter(Boolean).join(' · '))}${prod.kcal100 != null ? ` · ${prod.kcal100} kcal / 100 g` : ''}${prod.prot100 != null ? ` · ${String(prod.prot100).replace('.', ',')} g de protéines` : ''}</p>`
-    : `<p class="pnom">Produit inconnu d'Open Food Facts</p><p class="petit">Code ${esc(code)}. Dis-moi quel article c'est, l'appli s'en souviendra.</p>`;
-  let h = `<div class="scarte">${titre}`;
+  const titre = prod.trouve ? `<div class="produit">${vignette(prod)}<div><p class="pnom">${esc(prod.nom || 'Produit sans nom')}</p>${badge(prod.nutriscore)}</div></div><p class="petit">${esc([prod.marque, prod.quantite].filter(Boolean).join(' · '))}${prod.kcal100 != null ? ` · ${prod.kcal100} kcal / 100 g` : ''}${prod.prot100 != null ? ` · ${String(prod.prot100).replace('.', ',')} g de protéines` : ''}</p>`
+    : `<div class="produit">${vignette({})}<div><p class="pnom">Produit inconnu d'Open Food Facts</p><p class="petit">Code ${esc(code)}. Dis-moi quel article c'est, l'appli s'en souviendra.</p></div></div>`;
+  let h = `<div class="scarte" data-neuf>${titre}`;
   if (art) {
     const deja = !!e.coches[art.id];
     if (!deja) PC.agir({ t: 'coche', id: art.id, on: true });
     if (!e.produits?.[code] || e.produits[code].item !== art.nom) PC.agir({ t: 'produit', ean: code, item: art.nom, nom: prod.nom || '', kcal100: prod.kcal100 ?? null });
     const v = prod.trouve ? verdict(prod, art.nom) : null;
     h += `<p class="coche${deja ? ' deja' : ''}">${deja ? 'Déjà dans le panier' : 'Coché'} : <b>${esc(art.nom)}</b>${art.placard ? ' (placard)' : ''}</p>`;
-    if (v) h += `<p class="verdict ${v.ok ? 'ok' : 'ko'}">${esc(v.txt)}${v.detail ? `<br><span>${esc(v.detail)}</span>` : ''}</p>`;
-    h += `<div class="ligne-btn">${boutonSuivant()}<button type="button" class="btn" data-scan="corriger" data-code="${esc(code)}" data-id="${esc(art.id)}" data-deja="${deja ? 1 : 0}">Ce n'est pas ça</button></div>`;
+    if (v) h += `<p class="verdict ${v.ok ? 'ok' : 'ko'}">${v.ok ? OK : ALERTE}<span><b>${esc(v.txt)}</b><small>${esc(v.detail)}</small></span></p>`;
+    h += `${boutonSuivant()}<div class="ligne-btn" style="justify-content:center"><button type="button" class="btn lien" data-scan="corriger" data-code="${esc(code)}" data-id="${esc(art.id)}" data-deja="${deja ? 1 : 0}">Ce n'est pas ça</button></div>`;
   } else {
     h += choixArticles(code, suggestions);
   }
@@ -224,7 +229,12 @@ function afficher(code, prod, art, auto, suggestions) {
   res.innerHTML = h;
   res.dataset.prod = JSON.stringify(prod);
   const { faits, total } = progression();
-  if (art && faits === total && total) { $('scanRes').insertAdjacentHTML('afterbegin', '<div class="bravo">Liste complète ! Bravo, vous êtes au top.</div>'); bip(true); setTimeout(() => bip(true), 160); }
+  if (art && faits === total && total) {
+    const couleurs = ['#FF694D', '#F7F7F7', '#FFD24D', '#7cd497'];
+    const confettis = Array.from({ length: 18 }, (_, i) => `<i style="left:${4 + i * 5.3}%;background:${couleurs[i % 4]};animation-delay:${(i % 6) * 0.08}s"></i>`).join('');
+    $('scanRes').insertAdjacentHTML('afterbegin', `<div class="bravo">${confettis}<img class="mascotte" src="/mascotte/mascotte-bravo.webp" alt="" width="96" height="96">Liste complète ! Bravo, vous êtes au top.</div>`);
+    bip(true); setTimeout(() => bip(true), 160);
+  }
   else if (art && !e.coches[art.id] && (!prod.trouve || verdict(prod, art.nom)?.ok !== false)) reprise = setTimeout(() => reprendre(), 2600);
 }
 
@@ -233,7 +243,7 @@ function choixArticles(code, suggestions) {
   const sugg = suggestions.slice(0, 3);
   let h = sugg.length ? `<p><b>C'est lequel de ta liste ?</b></p><div class="sugg">${sugg.map((a) => `<button type="button" class="btn" data-scan="choisir" data-code="${esc(code)}" data-nom="${esc(a.nom)}">${esc(a.nom)}</button>`).join('')}</div>` : `<p><b>Je ne le trouve pas dans ta liste.</b></p>`;
   h += `<label class="petit">Autre article<select data-scan-select data-code="${esc(code)}"><option value="">Choisir…</option>${restant.map((a) => `<option value="${esc(a.nom)}">${esc(a.nom)}${a.placard ? ' (placard)' : ''}</option>`).join('')}</select></label>`;
-  h += `<div class="ligne-btn"><button type="button" class="btn" data-scan="hors" data-code="${esc(code)}">Pas dans la liste</button>${boutonSuivant()}</div>`;
+  h += `${boutonSuivant()}<div class="ligne-btn" style="justify-content:center"><button type="button" class="btn lien" data-scan="hors" data-code="${esc(code)}">Pas dans la liste</button></div>`;
   return h;
 }
 
@@ -276,7 +286,7 @@ document.addEventListener('click', (ev) => {
     if (d.deja !== '1') PC.agir({ t: 'coche', id: d.id, on: false });
     const prod = JSON.parse($('scanRes').dataset.prod || '{}');
     const sugg = prod.trouve ? classer(prod, PC.articlesCourses()).map((c) => c.art).filter((a) => a.id !== d.id) : [];
-    $('scanRes').querySelector('.scarte').innerHTML = `<p class="pnom">${esc(prod.nom || 'Produit')}</p>` + choixArticles(d.code, sugg);
+    $('scanRes').querySelector('.scarte').innerHTML = `<div class="produit">${vignette(prod)}<div><p class="pnom">${esc(prod.nom || 'Produit')}</p></div></div>` + choixArticles(d.code, sugg);
   }
 });
 document.addEventListener('change', (ev) => { const s = ev.target.closest('[data-scan-select]'); if (s?.value) choisir(s.dataset.code, s.value); });
