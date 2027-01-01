@@ -26,7 +26,7 @@ const ASSETS = { async fetch(req) {
   if (!hit) return new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
   return new Response(req.method === 'HEAD' ? null : hit[0], { headers: { 'content-type': hit[1], 'cache-control': 'no-cache' } });
 } };
-export default { fetch: (req, env) => base.fetch(req, { ...env, ASSETS }) };
+export default { fetch: (req, env, ctx) => base.fetch(req, { ...env, ASSETS }, ctx) };
 `);
 const conf = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'));
 delete conf.assets; delete conf.$schema;

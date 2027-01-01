@@ -29,7 +29,8 @@ export class Foyer extends DurableObject {
     const coches = (await this.ctx.storage.get('coches')) ?? {};
     const liste = await this.ctx.storage.list({ prefix: 'pesee:' });
     const pesees = [...liste.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.cree - b.cree));
-    return { ...meta, coches, pesees };
+    const produits = (await this.ctx.storage.get('produits')) ?? {};
+    return { ...meta, coches, pesees, produits };
   }
 
   async creer(c) {
@@ -91,6 +92,18 @@ export class Foyer extends DurableObject {
         await this.ctx.storage.put('meta', meta);
         return { ok: true };
       }
+      case 'produit': {
+        // Le foyer retient quel article de la liste correspond à un code-barres scanné.
+        const ean = texte(a.ean, 14), item = texte(a.item, 80), kcal = nombre(a.kcal100, 0, 1000);
+        if (!/^\d{8,14}$/.test(ean) || kcal === undefined) return { erreur: 'produit' };
+        const produits = (await this.ctx.storage.get('produits')) ?? {};
+        if (item) produits[ean] = { item, nom: texte(a.nom, 80), kcal100: kcal, le: Date.now() };
+        else delete produits[ean];
+        const cles = Object.keys(produits);
+        if (cles.length > 600) cles.sort((x, y) => produits[x].le - produits[y].le).slice(0, cles.length - 600).forEach((k) => delete produits[k]);
+        await this.ctx.storage.put('produits', produits);
+        return { ok: true };
+      }
       case 'debut': {
         if (!estLundi(a.date)) return { erreur: 'debut' };
         meta.debut = a.date;
@@ -108,10 +121,44 @@ async function corps(req) {
   try { return JSON.parse(t); } catch { return null; }
 }
 
+/** Fiche produit depuis Open Food Facts, réduite à ce que l'appli affiche, gardée 7 jours en cache. */
+async function produit(ean, ctx) {
+  const cache = caches.default, cle = new Request('https://cache.poids-chiche/produit/' + ean);
+  const deja = await cache.match(cle);
+  if (deja) return deja;
+  const champs = 'product_name,product_name_fr,generic_name_fr,brands,quantity,nutriscore_grade,categories_tags,nutriments';
+  let r;
+  try {
+    r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=${champs}`, {
+      headers: { 'user-agent': 'PoidsChiche/1.0 (https://poids-chiche.zushky.workers.dev)' },
+    });
+  } catch { return json({ erreur: 'off' }, 502); }
+  if (!r.ok && r.status !== 404) return json({ erreur: 'off' }, 502);
+  const d = await r.json().catch(() => ({}));
+  const p = d.status === 1 ? d.product ?? {} : null, n = p?.nutriments ?? {};
+  const kcal = Number(n['energy-kcal_100g'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : NaN));
+  const corpsRep = p ? {
+    ean, trouve: true,
+    nom: texte(p.product_name_fr || p.product_name, 120), generique: texte(p.generic_name_fr, 120),
+    marque: texte(p.brands, 80), quantite: texte(p.quantity, 40),
+    kcal100: Number.isFinite(kcal) ? Math.round(kcal) : null,
+    prot100: Number.isFinite(Number(n.proteins_100g)) ? Math.round(Number(n.proteins_100g) * 10) / 10 : null,
+    nutriscore: /^[a-e]$/.test(p.nutriscore_grade ?? '') ? p.nutriscore_grade : null,
+    categories: (p.categories_tags ?? []).filter((c) => /^(en|fr):/.test(c)).slice(0, 30).map((c) => c.slice(3).replaceAll('-', ' ')).join(', '),
+  } : { ean, trouve: false };
+  const rep = json(corpsRep);
+  rep.headers.set('cache-control', 'public, max-age=604800');
+  ctx.waitUntil(cache.put(cle, rep.clone()));
+  rep.headers.set('cache-control', 'no-store');
+  return rep;
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (url.pathname === '/healthz') return new Response('ok');
+    const pr = url.pathname.match(/^\/api\/produit\/(\d{8,14})$/);
+    if (pr) return req.method === 'GET' ? produit(pr[1], ctx) : json({ erreur: 'methode' }, 405);
     const m = url.pathname.match(/^\/api\/foyer\/([^/]+)(?:\/(creer|action))?$/);
     if (!m) {
       if (url.pathname.startsWith('/api/')) return json({ erreur: 'introuvable' }, 404);

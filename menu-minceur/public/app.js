@@ -61,6 +61,7 @@ function appliquer(e, a) {
   } else if (a.t === 'supprimer') e.pesees = e.pesees.filter((p) => p.id !== a.id);
   else if (a.t === 'profil') { const p = e.profils.find((x) => x.id === a.id); if (p) Object.assign(p, { nom: a.nom || p.nom, depart: a.depart, objectif: a.objectif }); }
   else if (a.t === 'debut') e.debut = a.date;
+  else if (a.t === 'produit') { e.produits ??= {}; if (a.item) e.produits[a.ean] = { item: a.item, nom: a.nom, kcal100: a.kcal100, le: Date.now() }; else delete e.produits[a.ean]; }
 }
 /** L'état affiché : celui du serveur, plus les changements pas encore envoyés. */
 function etat() { const c = structuredClone(E); for (const a of file) appliquer(c, a); return c; }
@@ -161,10 +162,23 @@ function vueSemaine(e) {
   $('vSemaine').innerHTML = h;
 }
 
-function vueCourses(e) {
+/** La semaine affichée dans l'onglet Courses : cette semaine, ou la suivante le week-end et juste avant le départ. */
+function semaineCourses() {
   const now = new Date(), dow = (now.getDay() + 6) % 7, avant = Math.round((lire(E.debut) - lundiDe(now)) / (7 * 864e5));
   const decal = coursesDecal ?? (avant === 1 ? 1 : dow >= 5 ? 1 : 0);
-  const lundi = ajoute(lundiDe(now), 7 * decal), s = semaine(lundi), cle = iso(lundi) + '|', ven = ajoute(lundi, 4);
+  const lundi = ajoute(lundiDe(now), 7 * decal);
+  return { decal, lundi, lettre: semaine(lundi).lettre, cle: iso(lundi) + '|' };
+}
+/** Les articles cochables de la semaine affichée et du placard, avec leur identifiant de coche. */
+function articlesCourses() {
+  const { lettre, cle } = semaineCourses(), out = [];
+  COURSES[lettre].forEach(([g, items], gi) => items.forEach((it, ii) => out.push({ nom: it[0], qte: it[1], rayon: g, id: `${cle}${lettre}-${gi}-${ii}`, placard: false })));
+  COURSES.P.forEach(([g, items], gi) => items.forEach((it, ii) => out.push({ nom: it[0], qte: it[1], rayon: g, id: `P|${gi}-${ii}`, placard: true })));
+  return out;
+}
+
+function vueCourses(e) {
+  const now = new Date(), { decal, lundi, cle } = semaineCourses(), s = semaine(lundi), ven = ajoute(lundi, 4);
   $('sousTitre').textContent = `Semaine ${s.lettre} · du ${court(iso(lundi))} au ${court(iso(ven))}`;
   const l0 = semaine(lundiDe(now)).lettre, l1 = semaine(ajoute(lundiDe(now), 7)).lettre;
   let h = `<div class="seg" role="group" aria-label="Choisir la semaine"><button type="button" data-dec="0" aria-pressed="${decal === 0}">Cette semaine · ${l0}</button><button type="button" data-dec="1" aria-pressed="${decal === 1}">Prochaine · ${l1}</button></div>`;
@@ -176,6 +190,7 @@ function vueCourses(e) {
   }).join('')}</div>`).join('');
   const corps = liste(COURSES[s.lettre], cle + s.lettre + '-');
   h += `<div class="total"><div><b>${eur(reste)}</b><br><span class="petit">reste à acheter sur environ ${eur(tout)}</span></div><button type="button" class="btn" data-decocher="${esc(cle)}">Tout décocher</button></div>`;
+  h += `<button type="button" class="gros scanbtn" id="btnScan"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M3 5h2v14H3zm3 0h1v14H6zm2 0h3v14H8zm4 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h1v14h-1z"/></svg>Scanner mes articles</button>`;
   h += corps;
   h += `<p class="note">Prix estimés pour un grand Leclerc (marque Repère ou Eco+), ils peuvent varier de quelques euros. Les pommes de terre, les pâtes, le cheddar, le parmesan et les pains burger de la semaine A servent aussi en semaine B : congèle les 2 pains burger restants.</p>`;
   h += `<h2>Le placard de départ</h2><p class="petit">Acheté une fois, environ 30 € au départ, puis quelques euros de temps en temps pour renouveler. Décoche ce qui manque.</p>`;
@@ -455,6 +470,9 @@ $('fRejoindre').addEventListener('submit', async (ev) => {
     err.textContent = e.status === 404 ? 'Code inconnu. Vérifie-le, majuscules et espaces compris.' : 'Impossible de joindre le serveur. Vérifie la connexion et réessaie.';
   }
 });
+
+/* Ce dont le scanner (scan.js) a besoin */
+window.PoidsChiche = { etat: () => etat(), agir, toast, articlesCourses, semaineCourses, esc, rendre: () => { dernier = ''; rendre(); } };
 
 /* Démarrage */
 if (foyer && E) { montrerAppli(); void synchro(); }
