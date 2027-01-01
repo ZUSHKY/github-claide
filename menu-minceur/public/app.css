@@ -16,7 +16,7 @@
   --card:light-dark(#ECEEF2,#222326);--gris:light-dark(#E3E5EB,#2e3035);--line:light-dark(#D5D8E0,#3a3b40);--blanc:light-dark(#ffffff,#171717);
   --jaune:light-dark(#FFEBC2,#4a3a12);--jauneInk:light-dark(#5a3b00,#ffe2a6);--vert:light-dark(#1f7a3d,#7cd497);--vertPale:light-dark(#E2F3E7,#1b2c20);
   /* Les deux personnes : couleur des courbes, couleur des aplats qui portent du texte blanc */
-  --pa:var(--bleuL);--pb:var(--corail);--paf:var(--bleu);--pbf:var(--corailF);--paT:var(--bleuL);--pbT:var(--corailT);
+  --pa:var(--bleuL);--pb:var(--corail);--paf:var(--bleu);--pbf:var(--corailF);--paT:light-dark(#244CFF,#6F88FF);--pbT:var(--corailT);
   --titres:"Space Grotesk",system-ui,sans-serif;
   --haut:env(safe-area-inset-top,0px);--bas:env(safe-area-inset-bottom,0px);--r:12px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -129,7 +129,8 @@ main{padding:4px max(5vw,16px) calc(104px + var(--bas));max-width:900px;margin:0
 .libre h3{margin-bottom:4px}
 .libre .coin{display:block;position:relative;overflow:hidden}
 .mini-carte{background:var(--card);border-radius:var(--r);padding:12px;position:relative;overflow:hidden}
-.mini-carte::before{content:"";position:absolute;right:0;top:0;width:22%;height:22px;background:var(--corail);clip-path:polygon(40% 0,100% 0,100% 100%,0 100%)}
+.mini-carte .photo{aspect-ratio:1;margin:-12px -12px 10px;border-radius:0}
+.mini-carte::before{content:"";position:absolute;right:0;top:0;width:22%;height:22px;z-index:1;background:var(--corail);clip-path:polygon(40% 0,100% 0,100% 100%,0 100%)}
 .mini-carte small{display:block;font-family:var(--titres);font-weight:700;font-size:16px;color:var(--ink);position:relative;padding-right:18%}
 .mini-carte b{display:block;font-family:var(--titres);font-size:19px;line-height:1.1;margin:6px 0 4px;letter-spacing:-.02em}
 
@@ -279,3 +280,48 @@ dialog.scan::backdrop{background:var(--bg)}
 
 /* Choix du thème dans les réglages */
 .theme-choix{margin:4px 0 0}
+
+/* ---------- Écrans complémentaires (maquette officielle) ---------- */
+/* Semaine */
+.seg button.deux-lignes{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-family:var(--titres);font-size:17px;min-height:52px}
+.seg button.deux-lignes small{font-family:Inter,sans-serif;font-weight:500;font-size:13px;opacity:.9}
+#vSemaine .jour{border-top:2px solid var(--ink);padding-top:8px;margin-top:16px}
+#vSemaine .jour h3{font-size:24px;margin-bottom:8px}
+.carte-jour .repas-corps{padding:8px 10px 10px}
+.carte-jour strong{font-size:17px;margin:0 0 6px}
+.duree.petite{font-size:14px;gap:5px}
+.duree.petite svg{width:17px;height:17px}
+.photo.avec-pastilles .moment{position:absolute;left:0;top:0;background:var(--card);color:var(--ink);font-family:var(--titres);font-weight:700;font-size:15px;padding:4px 10px;border-radius:0 0 10px 0}
+.photo.avec-pastilles .plaisir{position:absolute;right:6px;top:6px;background:var(--corailF);color:#fff;font-weight:700;font-style:italic;font-size:13px;padding:3px 9px;border-radius:999px}
+
+/* Courses */
+.rayon h3{background:var(--card);border:0;border-radius:10px;padding:10px 12px;font-size:19px;margin-bottom:2px}
+label.it{padding:0 4px}
+label.it span{font-size:16.5px}
+label.it span em{font-style:normal;color:inherit;font-size:inherit}
+label.it b{font-family:var(--titres);font-size:17px;white-space:nowrap}
+label.it input:checked~span,label.it input:checked~b{text-decoration:line-through;color:var(--soft);font-weight:500}
+.total .btn{background:none;text-decoration:underline;text-underline-offset:3px;padding:0 4px}
+
+/* Fiche recette : panneau qui remonte du bas */
+dialog.recette{max-height:96dvh;padding-top:0}
+.recette-tete{align-items:center;padding:10px 0 8px;justify-content:flex-start}
+.recette-tete .icone-btn{margin-left:-10px}
+.recette-tete .poignee{position:absolute;left:50%;top:8px;width:48px;height:5px;border-radius:9px;background:var(--line);transform:translateX(-50%)}
+.recette-photo{aspect-ratio:16/10}
+.recette-titre{font-size:clamp(30px,8.5vw,40px);line-height:1;letter-spacing:-.035em;margin:14px 0 8px}
+.recette-h{font-size:28px;margin:24px 0 10px}
+table.ingredients{border-collapse:separate;border-spacing:0}
+table.ingredients thead th{background:var(--card);border:0;padding:10px 12px;font-size:15px}
+table.ingredients thead th:first-child{border-radius:10px 0 0 10px}
+table.ingredients thead th:last-child{border-radius:0 10px 10px 0}
+table.ingredients td{padding:9px 12px}
+table.ingredients td:nth-child(n+2),table.ingredients th:nth-child(n+2){text-align:right}
+ol.etapes li{background:var(--card);border-radius:var(--r);padding:12px 14px 12px 56px;min-height:52px;display:flex;align-items:center;margin-bottom:8px}
+ol.etapes li::before{left:14px;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%}
+
+/* Collations */
+.collations{list-style:none;padding:0;margin:6px 0}
+.collations li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;margin-bottom:10px}
+.collations .photo{aspect-ratio:1;border-radius:10px}
+.collations b{display:block}

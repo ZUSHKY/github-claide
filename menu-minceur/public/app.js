@@ -116,11 +116,14 @@ const ICONES = {
 const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 const POIS = '<svg class="pois" viewBox="0 0 48 48" aria-hidden="true"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></svg>';
 /** Photo du plat, ou le pois chiche tant que la photo n'existe pas. */
+/* « recette à droite » venait de la mise en page de la première page : dans l'appli, la recette est plus bas. */
+const texteCollation = (t) => t.replace('recette à droite', 'recette plus bas');
+const photoCollation = (k) => `<span class="photo">${POIS}<img src="/photos/collation-${k + 1}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
 const photo = (w, j, cls = '') => `<span class="photo ${cls}">${POIS}<img src="/photos/recette-${w}-${j}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
 const carte = (e, w, j, etiquette, grand) => {
   const r = RECETTES[w][j], [a, b] = noms(e);
   if (grand) return `<button type="button" class="repas grand" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)}</small><strong>${titre(r)}</strong><span class="duree">${ico('horloge')}${r.t} min</span></span><span class="duo"><span><em>${ico('personne')}${esc(a)}</em><b>${r.k[0]} kcal</b></span><span><em>${ico('personne')}${esc(b)}</em><b>${r.k[1]} kcal</b></span></span></button>`;
-  return `<button type="button" class="repas" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></span></button>`;
+  return `<button type="button" class="repas carte-jour" data-r="${w}-${j}" aria-label="${esc(etiquette)} : ${esc(r.n)}${r.p ? ', repas plaisir' : ''}, ${r.t} minutes">${photo(w, j, 'avec-pastilles').replace('</span>', `<span class="moment">${esc(etiquette)}</span>${r.p ? '<span class="plaisir">Plaisir</span>' : ''}</span>`)}<span class="repas-corps"><strong>${esc(r.n)}</strong><span class="duree petite">${ico('horloge')}${r.t} min</span></span></button>`;
 };
 const indice = (w, jour, moment) => RECETTES[w].findIndex((r) => r.d === jour && r.s === moment);
 
@@ -134,8 +137,8 @@ const COULEUR_PART = { '10 h': '#0F2A99', Midi: '#244CFF', Soir: '#D33F25', Dess
 
 /** Le repas suivant et la collation de 10 h, côte à côte sous le grand repas. */
 function suite(e, etiquette, w, j) {
-  const c = COLLATIONS[Math.floor(lire(iso(new Date())) / 864e5) % COLLATIONS.length], r = RECETTES[w][j];
-  return `<div class="paire" style="margin-top:14px"><button type="button" class="repas" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></span></button><div class="mini-carte"><small>Collation de 10 h pour ${esc(noms(e)[1])}</small><b>${esc(c[0])}</b><span class="kc">${esc(c[1])}</span></div></div>`;
+  const k = Math.floor(lire(iso(new Date())) / 864e5) % COLLATIONS.length, c = COLLATIONS[k], r = RECETTES[w][j];
+  return `<div class="paire" style="margin-top:14px"><button type="button" class="repas" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></span></button><div class="mini-carte">${photoCollation(k)}<small>Collation de 10 h pour ${esc(noms(e)[1])}</small><b>${esc(c[0])}</b><span class="kc">${esc(texteCollation(c[1]))}</span></div></div>`;
 }
 
 function vueAujourdhui(e) {
@@ -162,7 +165,7 @@ function vueAujourdhui(e) {
     h += `<p class="petit">Les courses de la semaine ${s2.lettre} sont prêtes dans l'onglet Courses.</p>`;
   }
   h += `<h2>À savoir</h2>`;
-  h += `<details class="info"><summary>Toutes les collations de 10 h</summary><ul>${COLLATIONS.map((x) => `<li><b>${esc(x[0])}</b> · ${esc(x[1])}</li>`).join('')}</ul><p class="note">Faciles à emporter dans la voiture entre deux patients. Variez selon l'envie.</p></details>`;
+  h += `<details class="info"><summary>Toutes les collations de 10 h</summary><ul class="collations">${COLLATIONS.map((x, i) => `<li>${photoCollation(i)}<span><b>${esc(x[0])}</b><span class="kc">${esc(texteCollation(x[1]))}</span></span></li>`).join('')}</ul><p class="note">Faciles à emporter dans la voiture entre deux patients. Variez selon l'envie.</p></details>`;
   h += `<details class="info"><summary>Energy balls du dimanche</summary><p>12 boules d'environ 85 kcal chacune, 10 minutes de préparation. Elles se gardent 7 jours au frigo.</p><table><tbody><tr><td>Flocons d'avoine</td><td>100 g</td></tr><tr><td>Beurre de cacahuète</td><td>60 g</td></tr><tr><td>Miel</td><td>2 c.s.</td></tr><tr><td>Chocolat noir 70 %, haché</td><td>30 g</td></tr><tr><td>Lait</td><td>2 c.s.</td></tr></tbody></table><p class="note">Tout mélanger à la main, former 12 boules, et laisser 1 h au frigo.</p></details>`;
   h += `<details class="info"><summary>Le dessert du soir, pour les deux</summary><ul><li>Skyr ou fromage blanc, avec 1 c.c. de miel ou des fruits rouges surgelés</li><li>2 carrés de chocolat noir, ou une banane</li><li>Une pomme au four à la cannelle, 3 min au micro-ondes</li></ul><p class="note">Environ 200 kcal pour ${esc(noms(e)[0])} et 150 kcal pour ${esc(noms(e)[1])}. Il est compté dans la journée : ne le sautez pas.</p></details>`;
   h += `<details class="info"><summary>Où passent les calories dans une journée</summary><div class="bars">${JOURNEE.map(([, parts], i) => { const tot = parts.reduce((a, p) => a + p[1], 0); return `<div><span><b>${esc(noms(e)[i])}</b><br>≈ ${tot.toLocaleString('fr-FR')} kcal</span><div class="bar" role="img" aria-label="${esc(parts.map((p) => p[0] + ' ' + p[1]).join(', '))} kcal">${parts.map((p) => `<i style="width:${p[1] / 2400 * 100}%;background:${COULEUR_PART[p[0]] ?? '#5d6070'}">${esc(p[0])} ${p[1]}</i>`).join('')}</div></div>`; }).join('')}</div><p class="note">La marge est là pour se faire plaisir : un goûter après la kettlebell (par exemple banane et tartine de beurre de cacahuète), une bière, un apéro. Elle compte dans le total, pas en plus.</p></details>`;
@@ -175,7 +178,7 @@ function vueAujourdhui(e) {
 function vueSemaine(e) {
   const now = new Date(), s = semaine(now), w = semChoix ?? s.lettre, dow = (now.getDay() + 6) % 7;
   $('sousTitre').textContent = 'Du lundi au vendredi, midi et soir';
-  let h = `<div class="seg" role="group" aria-label="Choisir la semaine">${['A', 'B'].map((x) => `<button type="button" data-sem="${x}" aria-pressed="${x === w}">Semaine ${x}${x === s.lettre ? ' (en cours)' : ''}</button>`).join('')}</div>`;
+  let h = `<div class="seg" role="group" aria-label="Choisir la semaine">${['A', 'B'].map((x) => `<button type="button" class="deux-lignes" data-sem="${x}" aria-pressed="${x === w}">Semaine ${x}${x === s.lettre ? '<small>En cours</small>' : ''}</button>`).join('')}</div>`;
   h += JOURS.map((jour, k) => `<div class="jour${w === s.lettre && k === dow ? ' auj' : ''}"><h3>${jour}${w === s.lettre && k === dow ? " · aujourd'hui" : ''}</h3><div class="paire">${carte(e, w, indice(w, jour, 'Midi'), 'Midi')}${carte(e, w, indice(w, jour, 'Soir'), 'Soir')}</div></div>`).join('');
   h += `<p class="note">Toque un plat pour voir sa recette. Les calories sont des estimations pour les portions indiquées.</p>`;
   $('vSemaine').innerHTML = h;
@@ -205,7 +208,7 @@ function vueCourses(e) {
   const liste = (groupes, prefixe) => groupes.map(([g, items], gi) => `<div class="rayon"><h3>${esc(g)}</h3>${items.map((it, ii) => {
     const id = `${prefixe}${gi}-${ii}`, on = !!e.coches[id], p = it[2] || 0;
     tout += p; if (!on) reste += p;
-    return `<label class="it"><input type="checkbox" data-coche="${esc(id)}"${on ? ' checked' : ''}><span>${esc(it[0])}</span><em>${esc(it[1])}${p ? ' · ' + eur(p) : ''}</em></label>`;
+    return `<label class="it"><input type="checkbox" data-coche="${esc(id)}"${on ? ' checked' : ''}><span>${esc(it[0])}${it[1] ? ` <em>· ${esc(it[1])}</em>` : ''}</span>${p ? `<b>${eur(p)}</b>` : ''}</label>`;
   }).join('')}</div>`).join('');
   const corps = liste(COURSES[s.lettre], cle + s.lettre + '-');
   h += `<div class="total"><div><b>${eur(reste)}</b><span class="petit">reste à acheter sur environ ${eur(tout)}</span></div><button type="button" class="btn" data-decocher="${esc(cle)}">Tout décocher</button></div>`;
@@ -359,10 +362,9 @@ const decimal = (v) => { const s = String(v).trim().replace(',', '.'); return s 
 /* ---------- Recette ---------- */
 function ouvrirRecette(cle) {
   const [w, j] = cle.split('-'), r = RECETTES[w][+j], e = etat(), [a, b] = noms(e);
-  $('dRecetteTitre').innerHTML = titre(r);
-  $('dRecetteCorps').innerHTML = `${photo(w, j, 'recette-photo')}<p class="duree">${ico('horloge')}Semaine ${w} · ${r.d} ${r.s.toLowerCase()} · ${r.t} min</p><div class="duo"><span><em>${ico('personne')}${esc(a)}</em><b>${r.k[0]} kcal</b></span><span><em>${ico('personne')}${esc(b)}</em><b>${r.k[1]} kcal</b></span></div><h3 style="margin:20px 0 4px">Ingrédients</h3>
-    <table><thead><tr><th>Ingrédient</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead><tbody>${r.i.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table>
-    <h3 style="margin:22px 0 12px">Préparation</h3><ol>${r.e.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${r.x ? `<p class="note">${esc(r.x)}</p>` : ''}
+  $('dRecetteCorps').innerHTML = `${photo(w, j, 'recette-photo')}<h2 id="dRecetteTitre" class="recette-titre">${titre(r)}</h2><p class="duree">${ico('horloge')}Semaine ${w} · ${r.d} ${r.s.toLowerCase()} · ${r.t} min</p><div class="duo"><span><em>${ico('personne')}${esc(a)}</em><b>${r.k[0]} kcal</b></span><span><em>${ico('personne')}${esc(b)}</em><b>${r.k[1]} kcal</b></span></div><h2 class="recette-h">Ingrédients</h2>
+    <table class="ingredients"><thead><tr><th>Ingrédient</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead><tbody>${r.i.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table>
+    <h2 class="recette-h">Préparation</h2><ol class="etapes">${r.e.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${r.x ? `<p class="note">${esc(r.x)}</p>` : ''}
     <p class="note">Pour les œufs, le poisson et la viande, les poids sont crus.</p>`;
   $('dRecette').showModal();
   $('dRecette').scrollTop = 0;
