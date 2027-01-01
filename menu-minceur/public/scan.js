@@ -232,7 +232,7 @@ function afficher(code, prod, art, auto, suggestions) {
   if (art && faits === total && total) {
     const couleurs = ['#FF694D', '#F7F7F7', '#FFD24D', '#7cd497'];
     const confettis = Array.from({ length: 18 }, (_, i) => `<i style="left:${4 + i * 5.3}%;background:${couleurs[i % 4]};animation-delay:${(i % 6) * 0.08}s"></i>`).join('');
-    $('scanRes').insertAdjacentHTML('afterbegin', `<div class="bravo">${confettis}<img class="mascotte" src="/mascotte/mascotte-salut.webp" alt="" width="96" height="96">Liste complète ! Bravo, vous êtes au top.</div>`);
+    $('scanRes').insertAdjacentHTML('afterbegin', `<div class="bravo">${confettis}<img class="mascotte" src="/mascotte/mascotte-bravo.webp" alt="" width="96" height="96">Liste complète ! Bravo, vous êtes au top.</div>`);
     bip(true); setTimeout(() => bip(true), 160);
   }
   else if (art && !e.coches[art.id] && (!prod.trouve || verdict(prod, art.nom)?.ok !== false)) reprise = setTimeout(() => reprendre(), 2600);

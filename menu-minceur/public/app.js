@@ -154,7 +154,7 @@ function vueAujourdhui(e) {
     }
   } else {
     const lundi = ajoute(now, 7 - dow), s2 = semaine(lundi);
-    h += `<div class="libre avec-mascotte"><img class="mascotte" src="/mascotte/mascotte-salut.webp" alt="" width="84" height="84"><h3>Week-end libre</h3><p>Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</p></div>`;
+    h += `<div class="libre avec-mascotte"><img class="mascotte" src="/mascotte/mascotte-weekend.webp" alt="" width="84" height="84"><h3>Week-end libre</h3><p>Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</p></div>`;
     h += `<h2>Lundi midi</h2>${carte(e, s2.lettre, indice(s2.lettre, 'Lundi', 'Midi'), `Semaine ${s2.lettre} · Lundi midi`, true)}${suite(e, 'Lundi soir', s2.lettre, indice(s2.lettre, 'Lundi', 'Soir'))}`;
     h += `<p class="petit">Les courses de la semaine ${s2.lettre} sont prêtes dans l'onglet Courses.</p>`;
   }
@@ -294,7 +294,7 @@ function dessiner() {
   });
   $('sLegende').innerHTML = series.map((s) => `<span style="--c:var(--p${s.p.id})">${esc(s.p.nom)}</span>`).join('') + (series.some((s) => s.obj !== null) ? '<span class="petit">— — objectif</span>' : '');
   const tous = series.flatMap((s) => s.pts);
-  if (!tous.length) { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<image href="/mascotte/mascotte-salut.webp" x="${W / 2 - 60}" y="${H / 2 - 122}" width="120" height="120"/><text x="${W / 2}" y="${H / 2 + 24}" text-anchor="middle" fill="var(--soft)" font-size="15" font-weight="600">Ajoutez votre première pesée en dessous.</text>`; return; }
+  if (!tous.length) { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<image href="/mascotte/mascotte-balance.webp" x="${W / 2 - 60}" y="${H / 2 - 122}" width="120" height="120"/><text x="${W / 2}" y="${H / 2 + 24}" text-anchor="middle" fill="var(--soft)" font-size="15" font-weight="600">Ajoutez votre première pesée en dessous.</text>`; return; }
   let t0 = Math.min(...tous.map((q) => q.t)), t1 = Math.max(...tous.map((q) => q.t));
   if (t1 - t0 < 6 * 864e5) { t0 -= 3 * 864e5; t1 += 3 * 864e5; }
   const vs = [...tous.map((q) => q.v), ...series.map((s) => s.obj).filter((v) => v !== null)];
