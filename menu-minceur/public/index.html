@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Poids Chiche</title>
+<meta name="description" content="Le menu de la semaine, les courses partagées et le suivi des pesées, à deux.">
+<meta name="theme-color" content="#c8381f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Poids Chiche">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<!-- Première ouverture : créer ou rejoindre le foyer -->
+<section id="accueil" class="accueil" hidden>
+  <div class="accueil-haut">
+    <h1>Poids Chiche</h1>
+    <p>Le menu de la semaine, les courses partagées et vos pesées, sur vos deux téléphones.</p>
+  </div>
+  <div class="accueil-corps">
+    <div class="seg" role="group" aria-label="Créer ou rejoindre">
+      <button type="button" id="ongCreer" aria-pressed="true">Créer notre foyer</button>
+      <button type="button" id="ongRejoindre" aria-pressed="false">Rejoindre</button>
+    </div>
+    <form id="fCreer" class="carte form" autocomplete="off">
+      <div class="deux">
+        <label>Ton prénom<input id="cNomA" maxlength="30" placeholder="Toi"></label>
+        <label>Son prénom<input id="cNomB" maxlength="30" placeholder="Elle"></label>
+      </div>
+      <label>La semaine A commence le lundi<input id="cDebut" type="date" required></label>
+      <label>Code foyer secret<input id="cCode" type="password" minlength="8" required autocomplete="new-password" placeholder="8 caractères minimum"></label>
+      <label>Répète le code<input id="cCode2" type="password" minlength="8" required autocomplete="new-password"></label>
+      <p class="petit">Ce code donne accès à vos données. Choisissez-en un que personne ne peut deviner, par exemple une petite phrase, et notez-le : il servira à connecter l'autre téléphone.</p>
+      <p class="erreur" id="eCreer" role="alert"></p>
+      <button class="gros" type="submit">Créer notre foyer</button>
+    </form>
+    <form id="fRejoindre" class="carte form" autocomplete="off" hidden>
+      <label>Code foyer<input id="rCode" type="password" required autocomplete="current-password"></label>
+      <p class="petit">C'est le code choisi sur le premier téléphone.</p>
+      <p class="erreur" id="eRejoindre" role="alert"></p>
+      <button class="gros" type="submit">Rejoindre</button>
+    </form>
+  </div>
+</section>
+
+<!-- L'appli -->
+<div id="appli" hidden>
+  <header class="tete">
+    <div>
+      <h1 id="titreVue">Aujourd'hui</h1>
+      <p id="sousTitre" class="sous"></p>
+    </div>
+    <button type="button" class="rond" id="btnReglages" aria-label="Réglages">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
+    </button>
+  </header>
+  <p id="horsLigne" class="hors" hidden>Pas de réseau : vos changements partiront dès le retour de la connexion.</p>
+
+  <main>
+    <section id="vAujourdhui" class="vue"></section>
+    <section id="vSemaine" class="vue" hidden></section>
+    <section id="vCourses" class="vue" hidden></section>
+    <section id="vSuivi" class="vue" hidden></section>
+  </main>
+
+  <nav class="onglets" aria-label="Sections">
+    <button type="button" data-vue="Aujourdhui" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.6V7h-2v6.4l4.3 2.6 1-1.7z"/></svg>Aujourd'hui</button>
+    <button type="button" data-vue="Semaine"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v17H4V4h3zm-1 7v10h12V9zm2 2h3v3H8z"/></svg>Semaine</button>
+    <button type="button" data-vue="Courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l.9 3H22l-3 9H8.5l-.7 2H19v2H5l1.9-5.1L4.6 4H3z"/></svg>Courses</button>
+    <button type="button" data-vue="Suivi"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h2v16h16v2H3zm4 11 4-4 3 3 5.3-5.3 1.4 1.4L14 15.9l-3-3-2.6 2.6z"/></svg>Suivi</button>
+  </nav>
+</div>
+
+<dialog id="dRecette" class="feuille" aria-labelledby="dRecetteTitre">
+  <div class="feuille-tete"><h2 id="dRecetteTitre"></h2><button type="button" class="rond" data-fermer aria-label="Fermer">✕</button></div>
+  <div id="dRecetteCorps"></div>
+</dialog>
+
+<dialog id="dReglages" class="feuille" aria-labelledby="dReglagesTitre">
+  <div class="feuille-tete"><h2 id="dReglagesTitre">Réglages</h2><button type="button" class="rond" data-fermer aria-label="Fermer">✕</button></div>
+  <form id="fReglages" class="form">
+    <div class="deux" id="reglProfils"></div>
+    <label>La semaine A commence le lundi<input id="gDebut" type="date" required></label>
+    <p class="petit">Les semaines A et B alternent ensuite toutes seules.</p>
+    <p class="erreur" id="eReglages" role="alert"></p>
+    <button class="gros" type="submit">Enregistrer</button>
+  </form>
+  <div class="bloc">
+    <h3>Vos données</h3>
+    <p class="petit">Elles sont gardées sur le serveur du foyer et partagées entre vos téléphones. Vous pouvez aussi en garder une copie.</p>
+    <div class="ligne-btn">
+      <button type="button" class="btn" id="btnExport">Télécharger une copie</button>
+      <button type="button" class="btn" id="btnQuitter">Déconnecter ce téléphone</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/data.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
