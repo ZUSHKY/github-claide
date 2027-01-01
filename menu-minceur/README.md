@@ -8,6 +8,7 @@ Petite appli web (PWA) pour deux : le menu de la semaine, les courses partagées
 - **Aujourd'hui** : le repas du moment (midi avant 15 h, le soir ensuite), le suivant, la collation de 10 h et les repères du plan.
 - **Semaine** : les semaines A et B, qui alternent toutes seules à partir du lundi de départ, avec une fiche par recette (portions des deux personnes, étapes, calories).
 - **Courses** : la liste de la semaine à cocher, avec le total et le « reste à acheter ». Les coches sont partagées entre les téléphones du foyer, et repartent à zéro chaque semaine. Il y a aussi le placard de départ.
+- **Scanner** (dans Courses) : on vise le code-barres d'un article, l'appli le reconnaît grâce à Open Food Facts, le coche dans la liste et compare ses calories au plan (alerte si, par exemple, le bœuf haché est à 15 % au lieu de 5 %). Si elle hésite, elle propose 2 ou 3 articles. Le foyer retient ensuite chaque produit, donc le même code se coche tout seul la fois suivante, sur les deux téléphones. La jauge de progression et le « Liste complète ! » font le côté jeu.
 - **Suivi** : les pesées de chacun, un seul graphique à deux courbes (en kg, en kg perdus ou en % perdu), la tendance sur 3 pesées, un objectif facultatif et le rythme sur 4 semaines.
 
 Les recettes, les listes et les textes du plan sont dans `public/data.js`, repris mot pour mot de la page « Menu minceur à deux ».
@@ -25,8 +26,12 @@ Les recettes, les listes et les textes du plan sont dans `public/data.js`, repri
 npm install
 npm run dev          # http://localhost:8787
 npm test             # test sur deux « téléphones », avec npm run dev lancé (Playwright requis)
+node tests/scan-e2e.mjs       # test du scanner avec une caméra simulée (Playwright, ffmpeg, Pillow)
+node tests/reconnaissance.mjs # règles de reconnaissance des produits (Node seul)
 npm run deploy:inline  # mise en ligne depuis une session Claude Code
 npm run icones       # redessine les icônes (Playwright requis)
 ```
 
 Dans une session Claude Code, Playwright est installé à part : lancer le test et les icônes avec `NODE_PATH=/opt/node-tools/node_modules`.
+
+Le scanner utilise [ZXing](https://github.com/zxing-js/library) (`public/vendor/zxing.min.js`, licence Apache 2.0 dans `public/vendor/ZXING-LICENSE.txt`) et les fiches d'[Open Food Facts](https://world.openfoodfacts.org), lues par le serveur (`/api/produit/<code>`). Les règles qui relient un produit à un article de la liste, avec les calories prévues par le plan, sont en haut de `public/scan.js`.

@@ -103,9 +103,31 @@
   </div>
 </dialog>
 
+<dialog id="dScan" class="scan" aria-labelledby="dScanTitre">
+  <div class="scan-tete">
+    <div><h2 id="dScanTitre">Scanner</h2><p class="sous" id="scanProgres"></p></div>
+    <button type="button" class="rond" id="scanFermer" aria-label="Fermer">✕</button>
+  </div>
+  <div class="jauge"><i id="scanJauge"></i></div>
+  <div class="viseur" id="scanViseur">
+    <video id="scanVideo" playsinline muted></video>
+    <div class="cadre"><span class="laser"></span></div>
+    <p class="viseur-msg" id="scanMsg">Vise le code-barres d'un article</p>
+  </div>
+  <div class="scan-bas">
+    <div id="scanRes" aria-live="polite"></div>
+    <form id="fScanCode" class="scan-code" autocomplete="off">
+      <input id="scanCode" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Ou tape le code (13 chiffres)" aria-label="Code-barres">
+      <button class="btn" type="submit">Chercher</button>
+    </form>
+    <p class="petit">Infos produits : Open Food Facts, base libre et collaborative.</p>
+  </div>
+</dialog>
+
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="/data.js"></script>
 <script src="/app.js"></script>
+<script src="/scan.js"></script>
 </body>
 </html>

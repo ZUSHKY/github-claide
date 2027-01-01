@@ -1,6 +1,6 @@
 /* Garde l'appli utilisable sans réseau : réseau d'abord, copie locale en secours. L'API n'est jamais mise en cache. */
-const CACHE = 'poids-chiche-v2';
-const COQUILLE = ['/', '/app.css', '/app.js', '/data.js', '/manifest.webmanifest', '/icones/icone-192.png'];
+const CACHE = 'poids-chiche-v3';
+const COQUILLE = ['/', '/app.css', '/app.js', '/data.js', '/scan.js', '/manifest.webmanifest', '/icones/icone-192.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
