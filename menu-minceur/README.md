@@ -1,4 +1,7 @@
-# Menu minceur à deux
+# Poids Chiche
+
+L'appli « Menu minceur à deux », rebaptisée Poids Chiche.
+
 
 Petite appli web (PWA) pour deux : le menu de la semaine, les courses partagées et le suivi des pesées.
 
