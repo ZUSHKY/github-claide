@@ -1,6 +1,6 @@
 # Poids Chiche
 
-L'appli « Menu minceur à deux », rebaptisée Poids Chiche.
+L'appli « Menu minceur à deux », rebaptisée Poids Chiche. En ligne sur https://poids-chiche.zushky.workers.dev (Worker « poids-chiche »).
 
 
 Petite appli web (PWA) pour deux : le menu de la semaine, les courses partagées et le suivi des pesées.
