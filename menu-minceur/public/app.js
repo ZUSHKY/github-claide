@@ -106,16 +106,34 @@ function semaine(d) {
 const noms = (e) => [e.profils[0].nom, e.profils[1].nom];
 const kcal = (e, r) => { const [a, b] = noms(e); return `${esc(a)} ${r.k[0]} · ${esc(b)} ${r.k[1]} kcal`; };
 const titre = (r) => esc(r.n) + (r.p ? '<span class="tag">Plaisir</span>' : '');
+/* Icônes au trait (Chiche Studio) */
+const ICONES = {
+  horloge: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  personne: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c0-4.2 3.4-6.5 7.5-6.5s7.5 2.3 7.5 6.5"/>',
+  alerte: '<path d="M12 3.8 2.8 19.8h18.4z"/><path d="M12 10v4.4M12 17.2v.1"/>',
+  codebarres: '<path d="M4 5v14M7.5 5v14M10 5v14M13.5 5v14M16 5v14M20 5v14"/>',
+};
+const ico = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
+const POIS = '<svg class="pois" viewBox="0 0 48 48" aria-hidden="true"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></svg>';
+/** Photo du plat, ou le pois chiche tant que la photo n'existe pas. */
+const photo = (w, j, cls = '') => `<span class="photo ${cls}">${POIS}<img src="/photos/recette-${w}-${j}.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`;
 const carte = (e, w, j, etiquette, grand) => {
-  const r = RECETTES[w][j];
-  return `<button type="button" class="repas${grand ? ' grand' : ''}" data-r="${w}-${j}"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></button>`;
+  const r = RECETTES[w][j], [a, b] = noms(e);
+  if (grand) return `<button type="button" class="repas grand" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)}</small><strong>${titre(r)}</strong><span class="duree">${ico('horloge')}${r.t} min</span></span><span class="duo"><span><em>${ico('personne')}${esc(a)}</em><b>${r.k[0]} kcal</b></span><span><em>${ico('personne')}${esc(b)}</em><b>${r.k[1]} kcal</b></span></span></button>`;
+  return `<button type="button" class="repas" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></span></button>`;
 };
 const indice = (w, jour, moment) => RECETTES[w].findIndex((r) => r.d === jour && r.s === moment);
 
 /* ---------- Vues ---------- */
 const VUES = {
-  Aujourdhui: { titre: "Aujourd'hui" }, Semaine: { titre: 'Semaine' }, Courses: { titre: 'Courses' }, Suivi: { titre: 'Suivi' },
+  Aujourdhui: { titre: "Aujourd'hui", c: 'bleu' }, Semaine: { titre: 'Semaine', c: 'corail' }, Courses: { titre: 'Courses', c: 'bleu' }, Suivi: { titre: 'Suivi', c: 'corail' },
 };
+
+/** Le repas suivant et la collation de 10 h, côte à côte sous le grand repas. */
+function suite(e, etiquette, w, j) {
+  const c = COLLATIONS[Math.floor(lire(iso(new Date())) / 864e5) % COLLATIONS.length], r = RECETTES[w][j];
+  return `<div class="paire" style="margin-top:14px"><button type="button" class="repas" data-r="${w}-${j}">${photo(w, j)}<span class="repas-corps"><small>${esc(etiquette)} · ${r.t} min</small><strong>${titre(r)}</strong><span class="kc">${kcal(e, r)}</span></span></button><div class="mini-carte"><small>Collation de 10 h pour ${esc(noms(e)[1])}</small><b>${esc(c[0])}</b><span class="kc">${esc(c[1])}</span></div></div>`;
+}
 
 function vueAujourdhui(e) {
   const now = new Date(), dow = (now.getDay() + 6) % 7, s = semaine(now);
@@ -125,23 +143,21 @@ function vueAujourdhui(e) {
   if (lundiDe(now) < depart) {
     $('sousTitre').textContent = `${JSEM[now.getDay()][0].toUpperCase() + JSEM[now.getDay()].slice(1)} ${court(iso(now))} · départ le ${court(E.debut)}`;
     h += `<div class="libre"><h3>Votre plan démarre le lundi ${court(E.debut)}</h3><p>Pensez à faire les courses de la semaine A avant : elles sont prêtes dans l'onglet Courses. La date se change dans les réglages.</p></div>`;
-    h += `<h2>Premier repas</h2>${carte(e, 'A', indice('A', 'Lundi', 'Midi'), `Semaine A · Lundi ${court(E.debut)} · Midi`, true)}`;
+    h += `<h2>Premier repas</h2>${carte(e, 'A', indice('A', 'Lundi', 'Midi'), `Semaine A · Lundi ${court(E.debut)} midi`, true)}${suite(e, 'Lundi soir', 'A', indice('A', 'Lundi', 'Soir'))}`;
   } else if (dow <= 4) {
     const jour = JOURS[dow], midi = indice(s.lettre, jour, 'Midi'), soir = indice(s.lettre, jour, 'Soir');
     if (now.getHours() < 15) {
-      h += `<h2>Ce midi</h2>${carte(e, s.lettre, midi, 'Midi', true)}<h2>Ce soir</h2>${carte(e, s.lettre, soir, 'Soir')}`;
+      h += `<h2>Ce midi</h2>${carte(e, s.lettre, midi, `Semaine ${s.lettre} · ${jour} midi`, true)}${suite(e, 'Ce soir', s.lettre, soir)}`;
     } else {
       const lendemain = dow === 4 ? ajoute(now, 3) : ajoute(now, 1), s2 = semaine(lendemain), j2 = JOURS[(lendemain.getDay() + 6) % 7];
-      h += `<h2>Ce soir</h2>${carte(e, s.lettre, soir, 'Soir', true)}<h2>${dow === 4 ? 'Lundi midi' : 'Demain midi'}</h2>${carte(e, s2.lettre, indice(s2.lettre, j2, 'Midi'), (dow === 4 ? `Semaine ${s2.lettre} · ` : '') + 'Midi')}`;
+      h += `<h2>Ce soir</h2>${carte(e, s.lettre, soir, `Semaine ${s.lettre} · ${jour} soir`, true)}${suite(e, dow === 4 ? 'Lundi midi' : 'Demain midi', s2.lettre, indice(s2.lettre, j2, 'Midi'))}`;
     }
   } else {
     const lundi = ajoute(now, 7 - dow), s2 = semaine(lundi);
     h += `<div class="libre"><h3>Week-end libre</h3><p>Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</p></div>`;
-    h += `<h2>Lundi midi</h2>${carte(e, s2.lettre, indice(s2.lettre, 'Lundi', 'Midi'), `Semaine ${s2.lettre} · Midi`, true)}`;
+    h += `<h2>Lundi midi</h2>${carte(e, s2.lettre, indice(s2.lettre, 'Lundi', 'Midi'), `Semaine ${s2.lettre} · Lundi midi`, true)}${suite(e, 'Lundi soir', s2.lettre, indice(s2.lettre, 'Lundi', 'Soir'))}`;
     h += `<p class="petit">Les courses de la semaine ${s2.lettre} sont prêtes dans l'onglet Courses.</p>`;
   }
-  const c = COLLATIONS[Math.floor(lire(iso(now)) / 864e5) % COLLATIONS.length];
-  h += `<h2>Collation de 10 h pour ${esc(noms(e)[1])}</h2><div class="libre"><b>${esc(c[0])}</b><br><span class="kc">${esc(c[1])}</span></div>`;
   h += `<h2>À savoir</h2>`;
   h += `<details class="info"><summary>Toutes les collations de 10 h</summary><ul>${COLLATIONS.map((x) => `<li><b>${esc(x[0])}</b> · ${esc(x[1])}</li>`).join('')}</ul><p class="note">Faciles à emporter dans la voiture entre deux patients. Variez selon l'envie.</p></details>`;
   h += `<details class="info"><summary>Energy balls du dimanche</summary><p>12 boules d'environ 85 kcal chacune, 10 minutes de préparation. Elles se gardent 7 jours au frigo.</p><table><tbody><tr><td>Flocons d'avoine</td><td>100 g</td></tr><tr><td>Beurre de cacahuète</td><td>60 g</td></tr><tr><td>Miel</td><td>2 c.s.</td></tr><tr><td>Chocolat noir 70 %, haché</td><td>30 g</td></tr><tr><td>Lait</td><td>2 c.s.</td></tr></tbody></table><p class="note">Tout mélanger à la main, former 12 boules, et laisser 1 h au frigo.</p></details>`;
@@ -189,8 +205,8 @@ function vueCourses(e) {
     return `<label class="it"><input type="checkbox" data-coche="${esc(id)}"${on ? ' checked' : ''}><span>${esc(it[0])}</span><em>${esc(it[1])}${p ? ' · ' + eur(p) : ''}</em></label>`;
   }).join('')}</div>`).join('');
   const corps = liste(COURSES[s.lettre], cle + s.lettre + '-');
-  h += `<div class="total"><div><b>${eur(reste)}</b><br><span class="petit">reste à acheter sur environ ${eur(tout)}</span></div><button type="button" class="btn" data-decocher="${esc(cle)}">Tout décocher</button></div>`;
-  h += `<button type="button" class="gros scanbtn" id="btnScan"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M3 5h2v14H3zm3 0h1v14H6zm2 0h3v14H8zm4 0h1v14h-1zm3 0h2v14h-2zm3 0h1v14h-1zm2 0h1v14h-1z"/></svg>Scanner mes articles</button>`;
+  h += `<div class="total"><div><b>${eur(reste)}</b><span class="petit">reste à acheter sur environ ${eur(tout)}</span></div><button type="button" class="btn" data-decocher="${esc(cle)}">Tout décocher</button></div>`;
+  h += `<button type="button" class="gros scanbtn" id="btnScan">${ico('codebarres')}Scanner mes articles</button>`;
   h += corps;
   h += `<p class="note">Prix estimés pour un grand Leclerc (marque Repère ou Eco+), ils peuvent varier de quelques euros. Les pommes de terre, les pâtes, le cheddar, le parmesan et les pains burger de la semaine A servent aussi en semaine B : congèle les 2 pains burger restants.</p>`;
   h += `<h2>Le placard de départ</h2><p class="petit">Acheté une fois, environ 30 € au départ, puis quelques euros de temps en temps pour renouveler. Décoche ce qui manque.</p>`;
@@ -224,12 +240,12 @@ function suiviSquelette() {
   </div>
   <div class="graphe"><svg id="sGraphe" role="img" aria-label="Graphique des pesées"></svg><div class="legende" id="sLegende"></div></div>
   <h2 id="sFormTitre">Nouvelle pesée</h2>
-  <form id="fPesee" class="carte form" autocomplete="off">
+  <form id="fPesee" class="carte form" autocomplete="off" style="scroll-margin-top:20px">
     <div class="choixP" id="sChoixP" role="group" aria-label="Pour qui"></div>
     <div class="deux"><label>Date<input id="pDate" type="date" required></label><label>Poids (kg)<input id="pKg" inputmode="decimal" required placeholder="ex. 98,4"></label></div>
     <div class="deux"><label>Tour de taille (cm)<input id="pTaille" inputmode="decimal" placeholder="facultatif"></label><label>Note<input id="pNote" maxlength="200" placeholder="facultatif"></label></div>
     <p class="erreur" id="ePesee" role="alert"></p>
-    <div class="ligne-btn"><button class="btn plein" type="submit" id="pOk">Enregistrer</button><button class="btn" type="button" id="pAnnuler" hidden>Annuler</button></div>
+    <button class="gros" type="submit" id="pOk">Enregistrer la pesée</button><button class="btn lien" type="button" id="pAnnuler" hidden>Annuler la modification</button>
   </form>
   <h2>Historique</h2>
   <div class="pesees" id="sListe"></div>
@@ -244,14 +260,14 @@ function vueSuivi(e) {
   document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
   $('sProfils').innerHTML = e.profils.map((p, i) => {
     const st = statistiques(e, p);
-    return `<div class="profil" style="--c:var(--p${p.id})"><h3>${esc(p.nom)}</h3><div class="grosChiffre">${st.actuel ? un(st.actuel) + ' kg' : '—'}</div><dl>
+    return `<div class="profil" style="--c:var(--p${p.id}f)"><div class="profil-haut"><h3>${ico('personne')}${esc(p.nom)}</h3><div class="grosChiffre">${st.actuel ? un(st.actuel) + ' <small>kg</small>' : '—'}</div></div><dl>
       <dt>Départ</dt><dd>${st.depart ? un(st.depart) + ' kg' : '—'}</dd>
       <dt>Perdu</dt><dd>${st.perdu !== null ? signe(st.perdu, ' kg') + ` · ${un(Math.abs(st.pct))} %` : '—'}</dd>
       <dt>Rythme sur 4 semaines</dt><dd>${st.rythme !== null ? signe(st.rythme, ' kg') + ' / semaine' : '—'}</dd>
       <dt>Objectif</dt><dd>${p.objectif ? un(p.objectif) + ' kg' + (st.reste !== null ? (st.reste > 0 ? ` · encore ${un(st.reste)}` : ' · atteint') : '') : '—'}</dd>
     </dl></div>`;
   }).join('');
-  $('sChoixP').innerHTML = e.profils.map((p) => `<button type="button" data-qui="${p.id}" style="--c:var(--p${p.id})" aria-pressed="${p.id === saisieP}">${esc(p.nom)}</button>`).join('');
+  $('sChoixP').innerHTML = e.profils.map((p) => `<button type="button" data-qui="${p.id}" style="--c:var(--p${p.id}f)" aria-pressed="${p.id === saisieP}">${esc(p.nom)}</button>`).join('');
   const liste = [...e.pesees].reverse();
   $('sListe').innerHTML = liste.length ? liste.map((x) => {
     const p = e.profils.find((q) => q.id === x.p);
@@ -268,7 +284,7 @@ function valeur(st, kg) {
 function dessiner() {
   const svg = $('sGraphe');
   if (!svg || !E || vue !== 'Suivi') return;
-  const e = etat(), W = svg.clientWidth || 320, H = 260, m = { g: 44, d: 14, h: 14, b: 28 };
+  const e = etat(), W = svg.clientWidth || 320, H = 280, m = { g: 52, d: 14, h: 16, b: 28 };
   const series = e.profils.map((p) => {
     const st = statistiques(e, p);
     const pts = st.pes.map((x) => ({ t: lire(x.date).getTime(), v: valeur(st, x.kg) })).filter((q) => q.v !== null);
@@ -278,7 +294,7 @@ function dessiner() {
   });
   $('sLegende').innerHTML = series.map((s) => `<span style="--c:var(--p${s.p.id})">${esc(s.p.nom)}</span>`).join('') + (series.some((s) => s.obj !== null) ? '<span class="petit">— — objectif</span>' : '');
   const tous = series.flatMap((s) => s.pts);
-  if (!tous.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--soft)" font-size="15">Ajoutez votre première pesée juste en dessous.</text>`; return; }
+  if (!tous.length) { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<g transform="translate(${W / 2 - 24} ${H / 2 - 64})" fill="none" stroke="var(--soft)" stroke-width="2.4" stroke-linecap="round" opacity=".6"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></g><text x="${W / 2}" y="${H / 2 + 14}" text-anchor="middle" fill="var(--soft)" font-size="15" font-weight="600">Ajoutez votre première pesée juste en dessous.</text>`; return; }
   let t0 = Math.min(...tous.map((q) => q.t)), t1 = Math.max(...tous.map((q) => q.t));
   if (t1 - t0 < 6 * 864e5) { t0 -= 3 * 864e5; t1 += 3 * 864e5; }
   const vs = [...tous.map((q) => q.v), ...series.map((s) => s.obj).filter((v) => v !== null)];
@@ -291,17 +307,24 @@ function dessiner() {
   const pas = [0.5, 1, 2, 5, 10, 20, 25, 50].find((p) => (v1 - v0) / p <= 5) ?? 100;
   let g = '';
   for (let v = Math.ceil(v0 / pas) * pas; v <= v1; v += pas) {
-    g += `<line x1="${m.g}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.g - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${un(v, pas < 1 ? 1 : 0)}${mode === 'pct' ? ' %' : ''}</text>`;
+    g += `<line x1="${m.g}" x2="${W - m.d}" y1="${y(v)}" y2="${y(v)}" stroke="var(--gris)"/><text x="${m.g - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${un(v, pas < 1 ? 1 : 0)}${mode === 'pct' ? ' %' : ''}</text>`;
   }
+  g += `<text transform="translate(14 ${(m.h + H - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--soft)">${mode === 'kg' ? 'Poids (kg)' : mode === 'perdu' ? 'Kilos perdus' : '% perdu'}</text>`;
   const dates = [t0, (t0 + t1) / 2, t1];
   dates.forEach((t, i) => { const d = new Date(t); g += `<text x="${x(t)}" y="${H - 8}" text-anchor="${['start', 'middle', 'end'][i]}" font-size="12" fill="var(--soft)">${d.getDate()} ${MOIS[d.getMonth()]}</text>`; });
-  const etiq = [];
+  const etiq = [], etiqObj = [];
   for (const s of series) {
     const c = `var(--p${s.p.id})`;
-    if (s.obj !== null) g += `<line x1="${m.g}" x2="${W - m.d}" y1="${y(s.obj)}" y2="${y(s.obj)}" stroke="${c}" stroke-dasharray="6 5" stroke-width="1.5" opacity=".7"/>`;
+    if (s.obj !== null) {
+      g += `<line x1="${m.g}" x2="${W - m.d}" y1="${y(s.obj)}" y2="${y(s.obj)}" stroke="${c}" stroke-dasharray="7 5" stroke-width="1.6"/>`;
+      let oy = y(s.obj) - 6;
+      if (etiqObj.some((v) => Math.abs(v - oy) < 15)) oy = y(s.obj) + 16;
+      etiqObj.push(oy);
+      g += `<text x="${W - m.d}" y="${oy}" text-anchor="end" font-size="12" font-weight="600" fill="${c}">Objectif ${esc(s.p.nom)}${mode === 'kg' ? ` (${un(s.p.objectif, 0)} kg)` : ''}</text>`;
+    }
     if (s.tend.length > 2) g += `<polyline fill="none" stroke="${c}" stroke-width="2" stroke-dasharray="2 4" opacity=".6" points="${s.tend.map((q) => `${x(q.t)},${y(q.v)}`).join(' ')}"/>`;
     if (s.pts.length > 1) g += `<polyline fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${s.pts.map((q) => `${x(q.t)},${y(q.v)}`).join(' ')}"/>`;
-    g += s.pts.map((q) => `<circle cx="${x(q.t)}" cy="${y(q.v)}" r="4" fill="${c}" stroke="var(--card)" stroke-width="2"/>`).join('');
+    g += s.pts.map((q) => `<circle cx="${x(q.t)}" cy="${y(q.v)}" r="5" fill="${c}" stroke="var(--blanc)" stroke-width="2"/>`).join('');
     const d = s.pts[s.pts.length - 1];
     if (d) {
       let ty = y(d.v) - 9;
@@ -309,7 +332,7 @@ function dessiner() {
       if (autre !== undefined) ty = ty > autre ? autre + 20 : autre - 20;
       if (ty < 12) ty = y(d.v) + 20;
       etiq.push(ty);
-      g += `<text x="${Math.min(x(d.t) - 6, W - m.d - 4)}" y="${ty}" text-anchor="end" font-size="13" font-weight="700" fill="${c}">${un(d.v)}${mode === 'pct' ? ' %' : ''}</text>`;
+      g += `<text x="${Math.min(x(d.t) - 6, W - m.d - 4)}" y="${ty}" text-anchor="end" font-size="14" font-weight="700" fill="${c}">${un(d.v)}${mode === 'pct' ? ' %' : ''}</text>`;
     }
   }
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -334,9 +357,9 @@ const decimal = (v) => { const s = String(v).trim().replace(',', '.'); return s 
 function ouvrirRecette(cle) {
   const [w, j] = cle.split('-'), r = RECETTES[w][+j], e = etat(), [a, b] = noms(e);
   $('dRecetteTitre').innerHTML = titre(r);
-  $('dRecetteCorps').innerHTML = `<p class="petit">Semaine ${w} · ${r.d} ${r.s.toLowerCase()} · ${r.t} min</p><p class="kc">${kcal(e, r)}</p>
+  $('dRecetteCorps').innerHTML = `${photo(w, j, 'recette-photo')}<p class="duree">${ico('horloge')}Semaine ${w} · ${r.d} ${r.s.toLowerCase()} · ${r.t} min</p><div class="duo"><span><em>${ico('personne')}${esc(a)}</em><b>${r.k[0]} kcal</b></span><span><em>${ico('personne')}${esc(b)}</em><b>${r.k[1]} kcal</b></span></div><h3 style="margin:20px 0 4px">Ingrédients</h3>
     <table><thead><tr><th>Ingrédient</th><th>${esc(a)}</th><th>${esc(b)}</th></tr></thead><tbody>${r.i.map((x) => `<tr><td>${esc(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table>
-    <h3 style="margin:18px 0 8px">Préparation</h3><ol>${r.e.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${r.x ? `<p class="note">${esc(r.x)}</p>` : ''}
+    <h3 style="margin:22px 0 12px">Préparation</h3><ol>${r.e.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${r.x ? `<p class="note">${esc(r.x)}</p>` : ''}
     <p class="note">Pour les œufs, le poisson et la viande, les poids sont crus.</p>`;
   $('dRecette').showModal();
   $('dRecette').scrollTop = 0;
@@ -345,7 +368,7 @@ function ouvrirRecette(cle) {
 /* ---------- Réglages ---------- */
 function ouvrirReglages() {
   const e = etat();
-  $('reglProfils').innerHTML = e.profils.map((p) => `<fieldset class="carte form" style="border-top:5px solid var(--p${p.id})"><label>Prénom<input id="g${p.id}Nom" maxlength="30" value="${esc(p.nom)}"></label><label>Poids de départ (kg)<input id="g${p.id}Dep" inputmode="decimal" value="${p.depart ? String(p.depart).replace('.', ',') : ''}" placeholder="sinon la 1re pesée"></label><label>Objectif (kg)<input id="g${p.id}Obj" inputmode="decimal" value="${p.objectif ? String(p.objectif).replace('.', ',') : ''}" placeholder="facultatif"></label></fieldset>`).join('');
+  $('reglProfils').innerHTML = e.profils.map((p) => `<fieldset class="carte form" style="border-top:6px solid var(--p${p.id}f)"><label>Prénom<input id="g${p.id}Nom" maxlength="30" value="${esc(p.nom)}"></label><label>Poids de départ (kg)<input id="g${p.id}Dep" inputmode="decimal" value="${p.depart ? String(p.depart).replace('.', ',') : ''}" placeholder="sinon la 1re pesée"></label><label>Objectif (kg)<input id="g${p.id}Obj" inputmode="decimal" value="${p.objectif ? String(p.objectif).replace('.', ',') : ''}" placeholder="facultatif"></label></fieldset>`).join('');
   $('gDebut').value = e.debut;
   $('eReglages').textContent = '';
   $('dReglages').showModal();
@@ -365,6 +388,7 @@ function rendre() {
   if (cle === dernier) return;
   dernier = cle;
   $('titreVue').textContent = VUES[vue].titre;
+  $('titrePage').dataset.c = VUES[vue].c;
   for (const v of Object.keys(VUES)) $('v' + v).hidden = v !== vue;
   document.querySelectorAll('.onglets button').forEach((b) => { if (b.dataset.vue === vue) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   ({ Aujourdhui: vueAujourdhui, Semaine: vueSemaine, Courses: vueCourses, Suivi: vueSuivi })[vue](e);

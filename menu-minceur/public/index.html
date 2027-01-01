@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Poids Chiche</title>
 <meta name="description" content="Le menu de la semaine, les courses partagées et le suivi des pesées, à deux.">
-<meta name="theme-color" content="#c8381f">
+<meta name="theme-color" content="#F7F7F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Poids Chiche">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icones/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="/icones/icone-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
@@ -23,7 +24,8 @@
 <!-- Première ouverture : créer ou rejoindre le foyer -->
 <section id="accueil" class="accueil" hidden>
   <div class="accueil-haut">
-    <h1>Poids Chiche</h1>
+    <img class="logo-app" src="/icones/icone-192.png" alt="" width="72" height="72">
+    <h1>Poids<br>Chiche</h1>
     <p>Le menu de la semaine, les courses partagées et vos pesées, sur vos deux téléphones.</p>
   </div>
   <div class="accueil-corps">
@@ -31,7 +33,7 @@
       <button type="button" id="ongCreer" aria-pressed="true">Créer notre foyer</button>
       <button type="button" id="ongRejoindre" aria-pressed="false">Rejoindre</button>
     </div>
-    <form id="fCreer" class="carte form" autocomplete="off">
+    <form id="fCreer" class="form" autocomplete="off">
       <div class="deux">
         <label>Ton prénom<input id="cNomA" maxlength="30" placeholder="Toi"></label>
         <label>Son prénom<input id="cNomB" maxlength="30" placeholder="Elle"></label>
@@ -43,7 +45,7 @@
       <p class="erreur" id="eCreer" role="alert"></p>
       <button class="gros" type="submit">Créer notre foyer</button>
     </form>
-    <form id="fRejoindre" class="carte form" autocomplete="off" hidden>
+    <form id="fRejoindre" class="form" autocomplete="off" hidden>
       <label>Code foyer<input id="rCode" type="password" required autocomplete="current-password"></label>
       <p class="petit">C'est le code choisi sur le premier téléphone.</p>
       <p class="erreur" id="eRejoindre" role="alert"></p>
@@ -55,13 +57,15 @@
 <!-- L'appli -->
 <div id="appli" hidden>
   <header class="tete">
-    <div>
-      <h1 id="titreVue">Aujourd'hui</h1>
-      <p id="sousTitre" class="sous"></p>
+    <div class="marque">
+      <span class="logo-texte">Poids<br>Chiche</span>
+      <button type="button" class="icone-btn" id="btnReglages" aria-label="Réglages">
+        <svg class="pois" viewBox="0 0 48 48" aria-hidden="true"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></svg>
+        <svg class="engrenage" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
     </div>
-    <button type="button" class="rond" id="btnReglages" aria-label="Réglages">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg>
-    </button>
+    <div class="titre-page" id="titrePage"><h1 id="titreVue">Aujourd'hui</h1></div>
+    <p id="sousTitre" class="sous"></p>
   </header>
   <p id="horsLigne" class="hors" hidden>Pas de réseau : vos changements partiront dès le retour de la connexion.</p>
 
@@ -73,20 +77,20 @@
   </main>
 
   <nav class="onglets" aria-label="Sections">
-    <button type="button" data-vue="Aujourdhui" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 9.6V7h-2v6.4l4.3 2.6 1-1.7z"/></svg>Aujourd'hui</button>
-    <button type="button" data-vue="Semaine"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3v17H4V4h3zm-1 7v10h12V9zm2 2h3v3H8z"/></svg>Semaine</button>
-    <button type="button" data-vue="Courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM3 2h3l.9 3H22l-3 9H8.5l-.7 2H19v2H5l1.9-5.1L4.6 4H3z"/></svg>Courses</button>
-    <button type="button" data-vue="Suivi"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h2v16h16v2H3zm4 11 4-4 3 3 5.3-5.3 1.4 1.4L14 15.9l-3-3-2.6 2.6z"/></svg>Suivi</button>
+    <button type="button" data-vue="Aujourdhui" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7v9a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></svg>Aujourd'hui</button>
+    <button type="button" data-vue="Semaine"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Semaine</button>
+    <button type="button" data-vue="Courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 4h2.6l2.3 11h11.1l2.1-8H6.1"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17" cy="19.5" r="1.4"/></svg>Courses</button>
+    <button type="button" data-vue="Suivi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M10 20V9M15 20V4.5M20 20v-9"/></svg>Suivi</button>
   </nav>
 </div>
 
 <dialog id="dRecette" class="feuille" aria-labelledby="dRecetteTitre">
-  <div class="feuille-tete"><h2 id="dRecetteTitre"></h2><button type="button" class="rond" data-fermer aria-label="Fermer">✕</button></div>
+  <div class="feuille-tete"><h2 id="dRecetteTitre"></h2><button type="button" class="rond" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="dRecetteCorps"></div>
 </dialog>
 
 <dialog id="dReglages" class="feuille" aria-labelledby="dReglagesTitre">
-  <div class="feuille-tete"><h2 id="dReglagesTitre">Réglages</h2><button type="button" class="rond" data-fermer aria-label="Fermer">✕</button></div>
+  <div class="feuille-tete"><h2 id="dReglagesTitre">Réglages</h2><button type="button" class="rond" data-fermer aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <form id="fReglages" class="form">
     <div class="deux" id="reglProfils"></div>
     <label>La semaine A commence le lundi<input id="gDebut" type="date" required></label>
@@ -106,16 +110,21 @@
 
 <dialog id="dScan" class="scan" aria-labelledby="dScanTitre">
   <div class="scan-tete">
-    <div><h2 id="dScanTitre">Scanner</h2><p class="sous" id="scanProgres"></p></div>
-    <button type="button" class="rond" id="scanFermer" aria-label="Fermer">✕</button>
+    <button type="button" class="icone-btn" id="scanFermer" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="dScanTitre">Scanner</h2>
+    <span class="cale" aria-hidden="true"></span>
   </div>
-  <div class="jauge"><i id="scanJauge"></i></div>
+  <div class="scan-progres">
+    <p id="scanProgres"></p>
+    <div class="jauge"><i id="scanJauge"></i></div>
+  </div>
   <div class="viseur" id="scanViseur">
     <video id="scanVideo" playsinline muted></video>
-    <div class="cadre"><span class="laser"></span></div>
+    <div class="cadre"><i></i><i></i><i></i><i></i></div>
     <p class="viseur-msg" id="scanMsg">Vise le code-barres d'un article</p>
   </div>
   <div class="scan-bas">
+    <span class="poignee" aria-hidden="true"></span>
     <div id="scanRes" aria-live="polite"></div>
     <form id="fScanCode" class="scan-code" autocomplete="off">
       <input id="scanCode" inputmode="numeric" pattern="[0-9]*" maxlength="14" placeholder="Ou tape le code (13 chiffres)" aria-label="Code-barres">
