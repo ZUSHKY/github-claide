@@ -42,3 +42,4 @@ Graphisme suisse : cobalt `#244CFF`, corail `#FF694D` (et `#E04A2F` derrière du
 
 Photos des plats : `python3 scripts/photo.py image.png A-0` recadre en 4:3, réduit à 1000 × 750 et range la photo dans `public/photos/recette-A-0.webp` (semaine A, plat n° 0 dans l'ordre de `data.js`). Tant qu'une photo manque, la carte affiche le pois chiche.
 
+Mascotte : `python3 scripts/mascotte.py image.png salut` recale ses couleurs sur la charte et l'enregistre dans `public/mascotte/mascotte-salut.webp` (fond transparent, 512 px). Elle apparaît sur l'écran de bienvenue, les cartes « plan qui démarre » et « week-end », le graphique vide et le « Liste complète ! » du scanner. Jamais sur un aplat bleu : ses bras bleus y disparaissent.

@@ -64,7 +64,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 /* Accueil */
 .accueil{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg)}
 .accueil-haut{padding:calc(28px + var(--haut)) max(6vw,18px) 18px;position:relative;overflow:hidden}
-.accueil-haut::after{content:"";position:absolute;right:0;top:calc(28px + var(--haut));width:42%;height:150px;background:var(--bleu);clip-path:polygon(38% 0,100% 0,100% 100%,0 100%)}
+.accueil-haut::after{content:"";position:absolute;right:0;top:calc(28px + var(--haut));width:42%;height:96px;background:var(--bleu);clip-path:polygon(38% 0,100% 0,100% 100%,0 100%)}
 .accueil-haut>*{position:relative;z-index:1}
 .logo-app{width:72px;height:72px;border-radius:18px;display:block;margin-bottom:22px}
 .accueil-haut h1{font-size:clamp(52px,15vw,76px);font-weight:700;line-height:.92;letter-spacing:-.04em;border-top:3px solid var(--ink);padding-top:10px}
@@ -262,8 +262,15 @@ dialog.scan::backdrop{background:var(--bg)}
 .sugg{display:grid;gap:8px;margin:8px 0 10px}
 .sugg .btn{text-align:left;min-height:50px;background:var(--card)}
 .scarte label{display:block;margin-top:6px}
-.bravo{position:relative;background:var(--bleu);color:var(--bleuT);font-family:var(--titres);font-weight:700;font-size:22px;border-radius:var(--r);padding:16px;margin-bottom:12px;text-align:center;overflow:hidden}
+.bravo{position:relative;background:var(--blanc);color:var(--ink);border:3px solid var(--bleu);font-family:var(--titres);font-weight:700;font-size:22px;border-radius:var(--r);padding:16px;margin-bottom:12px;text-align:center;overflow:hidden}
 .bravo i{position:absolute;top:-10px;width:8px;height:14px;border-radius:2px;animation:tombe 1.4s ease-in forwards}
 @keyframes tombe{to{transform:translateY(90px) rotate(540deg);opacity:0}}
 
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Mascotte */
+.mascotte-accueil{position:absolute;right:max(3vw,8px);top:calc(136px + var(--haut));width:clamp(96px,28vw,128px);height:auto;z-index:2;animation:saute 2.4s ease-in-out infinite}
+@keyframes saute{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(3deg)}}
+.avec-mascotte{display:flow-root}
+.avec-mascotte .mascotte{float:right;width:84px;height:84px;margin:-6px -4px 4px 8px}
+.bravo .mascotte{display:block;width:96px;height:96px;margin:0 auto 6px;position:relative;animation:saute 1s ease-in-out 2}

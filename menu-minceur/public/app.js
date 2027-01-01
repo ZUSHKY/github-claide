@@ -142,7 +142,7 @@ function vueAujourdhui(e) {
   const depart = lire(E.debut);
   if (lundiDe(now) < depart) {
     $('sousTitre').textContent = `${JSEM[now.getDay()][0].toUpperCase() + JSEM[now.getDay()].slice(1)} ${court(iso(now))} · départ le ${court(E.debut)}`;
-    h += `<div class="libre"><h3>Votre plan démarre le lundi ${court(E.debut)}</h3><p>Pensez à faire les courses de la semaine A avant : elles sont prêtes dans l'onglet Courses. La date se change dans les réglages.</p></div>`;
+    h += `<div class="libre avec-mascotte"><img class="mascotte" src="/mascotte/mascotte-salut.webp" alt="" width="84" height="84"><h3>Votre plan démarre le lundi ${court(E.debut)}</h3><p>Pensez à faire les courses de la semaine A avant : elles sont prêtes dans l'onglet Courses. La date se change dans les réglages.</p></div>`;
     h += `<h2>Premier repas</h2>${carte(e, 'A', indice('A', 'Lundi', 'Midi'), `Semaine A · Lundi ${court(E.debut)} midi`, true)}${suite(e, 'Lundi soir', 'A', indice('A', 'Lundi', 'Soir'))}`;
   } else if (dow <= 4) {
     const jour = JOURS[dow], midi = indice(s.lettre, jour, 'Midi'), soir = indice(s.lettre, jour, 'Soir');
@@ -154,7 +154,7 @@ function vueAujourdhui(e) {
     }
   } else {
     const lundi = ajoute(now, 7 - dow), s2 = semaine(lundi);
-    h += `<div class="libre"><h3>Week-end libre</h3><p>Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</p></div>`;
+    h += `<div class="libre avec-mascotte"><img class="mascotte" src="/mascotte/mascotte-salut.webp" alt="" width="84" height="84"><h3>Week-end libre</h3><p>Gardez un vrai repas plaisir, et pour le reste, composez l'assiette à moitié de légumes, un quart de protéines et un quart de féculents.</p></div>`;
     h += `<h2>Lundi midi</h2>${carte(e, s2.lettre, indice(s2.lettre, 'Lundi', 'Midi'), `Semaine ${s2.lettre} · Lundi midi`, true)}${suite(e, 'Lundi soir', s2.lettre, indice(s2.lettre, 'Lundi', 'Soir'))}`;
     h += `<p class="petit">Les courses de la semaine ${s2.lettre} sont prêtes dans l'onglet Courses.</p>`;
   }
@@ -294,7 +294,7 @@ function dessiner() {
   });
   $('sLegende').innerHTML = series.map((s) => `<span style="--c:var(--p${s.p.id})">${esc(s.p.nom)}</span>`).join('') + (series.some((s) => s.obj !== null) ? '<span class="petit">— — objectif</span>' : '');
   const tous = series.flatMap((s) => s.pts);
-  if (!tous.length) { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<g transform="translate(${W / 2 - 24} ${H / 2 - 64})" fill="none" stroke="var(--soft)" stroke-width="2.4" stroke-linecap="round" opacity=".6"><path d="M27.5 6.5c-2 0-3.6 1-4.6 2.6C13.6 9.6 6.5 16.6 6.5 25.5 6.5 35 14.4 42 24 42s17.5-7 17.5-16.5c0-8.3-5.6-15.1-13.1-16.6.2-.8.2-1.6-.9-2.4z"/><path d="M22.9 9.1c3.6 3.6 5.2 9.6 3.6 15.8M29.2 12c3 4 4.1 9.6 2.6 14.8"/></g><text x="${W / 2}" y="${H / 2 + 14}" text-anchor="middle" fill="var(--soft)" font-size="15" font-weight="600">Ajoutez votre première pesée juste en dessous.</text>`; return; }
+  if (!tous.length) { svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.innerHTML = `<image href="/mascotte/mascotte-salut.webp" x="${W / 2 - 60}" y="${H / 2 - 122}" width="120" height="120"/><text x="${W / 2}" y="${H / 2 + 24}" text-anchor="middle" fill="var(--soft)" font-size="15" font-weight="600">Ajoutez votre première pesée en dessous.</text>`; return; }
   let t0 = Math.min(...tous.map((q) => q.t)), t1 = Math.max(...tous.map((q) => q.t));
   if (t1 - t0 < 6 * 864e5) { t0 -= 3 * 864e5; t1 += 3 * 864e5; }
   const vs = [...tous.map((q) => q.v), ...series.map((s) => s.obj).filter((v) => v !== null)];
