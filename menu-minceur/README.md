@@ -29,9 +29,9 @@ npm test             # test sur deux « téléphones », avec npm run dev lancé
 node tests/scan-e2e.mjs       # test du scanner avec une caméra simulée (Playwright, ffmpeg, Pillow)
 node tests/reconnaissance.mjs # règles de reconnaissance des produits (Node seul)
 npm run deploy:inline  # mise en ligne depuis une session Claude Code
-npm run icones       # redessine les icônes (Playwright requis)
+npm run icones -- logo.png   # nettoie le logo (couleurs exactes de la charte) et génère toutes les icônes (Pillow, numpy)
 ```
 
-Dans une session Claude Code, Playwright est installé à part : lancer le test et les icônes avec `NODE_PATH=/opt/node-tools/node_modules`.
+Dans une session Claude Code, Playwright est installé à part : lancer les tests avec `NODE_PATH=/opt/node-tools/node_modules`.
 
 Le scanner utilise [ZXing](https://github.com/zxing-js/library) (`public/vendor/zxing.min.js`, licence Apache 2.0 dans `public/vendor/ZXING-LICENSE.txt`) et les fiches d'[Open Food Facts](https://world.openfoodfacts.org), lues par le serveur (`/api/produit/<code>`). Les règles qui relient un produit à un article de la liste, avec les calories prévues par le plan, sont en haut de `public/scan.js`.
