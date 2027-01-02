@@ -54,10 +54,10 @@ B: [
  i:[["Bœuf haché 5 %","130 g","100 g"],["Haricots rouges égouttés","100 g","75 g"],["Tomates concassées","150 g","110 g"],["Poivron","½","½"],["Riz basmati (cru)","80 g","60 g"],["Emmental râpé","15 g","10 g"],["Skyr","30 g","20 g"],["Huile","1 c.c.","½ c.c."]],
  e:["Lancer le riz. Faire revenir l'ail et le poivron en dés 5 min dans l'huile.","Ajouter le bœuf, 1 c.c. de cumin, 1 c.c. de paprika fumé et une pincée de piment, et faire dorer.","Ajouter les tomates, 1 c.s. de concentré et les haricots rouges, et mijoter 15 min.","Servir sur le riz, avec l'emmental et une cuillère de skyr façon crème."],
  x:"Sans oignon : le cumin et le paprika fumé donnent le goût du chili."},
-{d:"Mardi",s:"Soir",n:"Cabillaud citron-ail, purée maison, haricots verts",t:30,k:[740,520],
- i:[["Cabillaud ou colin (surgelé)","220 g","160 g"],["Pommes de terre","400 g","280 g"],["Lait","5 cl","4 cl"],["Beurre","10 g","7 g"],["Haricots verts (surgelés)","200 g","150 g"],["Crème légère","2 c.s.","1,5 c.s."],["Huile","1 c.c.","½ c.c."]],
- e:["Éplucher les pommes de terre, les couper en morceaux et les cuire 20 min à l'eau salée. Écraser avec le lait chaud, le beurre et du poivre.","Cuire les haricots verts 8 min à l'eau ou à la vapeur.","Poêler le poisson décongelé et séché 3 à 4 min par face dans l'huile, avec l'ail.","Hors du feu : la crème, le jus d'½ citron et le persil dans la poêle, pour la sauce."],
- x:"Sors le poisson du congélateur la veille au soir."},
+{d:"Mardi",s:"Soir",n:"Pavé de saumon au four, purée maison, haricots verts",t:30,k:[730,530],
+ i:[["Pavé de saumon (frais ou surgelé)","130 g","100 g"],["Pommes de terre","400 g","270 g"],["Lait","5 cl","4 cl"],["Beurre","5 g","4 g"],["Haricots verts (surgelés)","200 g","150 g"],["Skyr, citron, ciboulette (sauce)","30 g","25 g"],["Citron, persil ou aneth","à volonté","à volonté"]],
+ e:["Éplucher les pommes de terre, les couper en morceaux et les cuire 20 min à l'eau salée. Écraser avec le lait chaud, le beurre et du poivre.","Four à 200 °C. Poser les pavés sur du papier cuisson, côté peau en dessous, avec sel, poivre, rondelles de citron et persil ou aneth. Cuire 12 à 15 min : le cœur doit rester légèrement nacré.","Cuire les haricots verts 8 min à l'eau ou à la vapeur.","Sauce : le skyr, le jus d'½ citron, la ciboulette et du poivre."],
+ x:"Pas besoin d'huile : le saumon cuit dans son propre gras. Pavés surgelés : sors-les du congélateur la veille au soir."},
 {d:"Mercredi",s:"Midi",n:"Bowl teriyaki aux crevettes",t:25,k:[770,575],
  i:[["Riz basmati (cru)","100 g","75 g"],["Crevettes décortiquées","180 g","130 g"],["Carotte râpée","80 g","60 g"],["Petits pois (surgelés)","80 g","60 g"],["Avocat","40 g","30 g"],["Sauce soja salée","1 c.s.","1 c.s."],["Miel","1 c.c.","1 c.c."],["Huile de sésame et graines de sésame","1 c.c. de chaque","½ c.c. de chaque"]],
  e:["Lancer le riz. Passer les petits pois 4 min au micro-ondes.","Sauce : la sauce soja, le miel, l'ail râpé, 1 c.c. de vinaigre de riz et 2 c.s. d'eau.","Saisir les crevettes 3 min dans l'huile de sésame, verser la sauce et laisser réduire 1 à 2 min.","Dans un bol : riz, crevettes, carotte, petits pois, avocat et sésame."],
@@ -92,7 +92,7 @@ A: [
 ["Conserves",[["Tomates concassées","1 boîte",0.7],["Coulis de tomate (aussi pour B)","500 g",0.9],["Haricots rouges","1 boîte",0.8],["Maïs","1 boîte",0.9],["Pois chiches","1 boîte",0.8]]]
 ],
 B: [
-["Viandes et poisson",[["Filets de poulet","600 g",6.2],["Bœuf haché 5 %","500 g",5.7],["Cabillaud ou colin surgelé","400 g",4.5],["Crevettes décortiquées surgelées","300 g",5],["Jambon blanc","4 tranches",1.8]]],
+["Viandes et poisson",[["Filets de poulet","600 g",6.2],["Bœuf haché 5 %","500 g",5.7],["Pavés de saumon (surgelés ou frais)","2 pavés, 250 g",5.9],["Crevettes décortiquées surgelées","300 g",5],["Jambon blanc","4 tranches",1.8]]],
 ["Œufs et crèmerie",[["Œufs","×18",4.9],["Skyr nature","1 kg",3],["Fromage blanc 0 %","1 kg",1.7],["Feta","200 g",1.9],["Mozzarella light","2 boules",1.9],["Crème légère 15 %","20 cl",0.9]]],
 ["Féculents et pain",[["Riz basmati","1 kg",2.2],["Lentilles vertes","500 g",1.4],["Tortillas","1 paquet de 8",1.5],["Pain de mie complet","500 g",1.5]]],
 ["Fruits et légumes",[["Brocolis surgelés","1 kg",1.9],["Haricots verts surgelés","1 kg",1.8],["Épinards surgelés","450 g",1.3],["Petits pois surgelés","1 kg",1.5],["Champignons","500 g",2.2],["Poivron","×1",0.8],["Courgette","×1",0.8],["Salade","×1",1],["Tomates","×2",0.8],["Tomates cerises","250 g",1.5],["Concombre","×1",0.9],["Avocats","×2",1.8],["Citron","×1",0.4],["Pommes","1 kg",2],["Bananes","1 kg",1.7]]],
